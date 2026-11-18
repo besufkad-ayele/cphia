@@ -9,6 +9,7 @@ import {
   type PersonDayExportMode,
 } from '@/app/lib/admin/attendance-query';
 import { requireFeature } from '@/app/lib/admin/guard';
+import { EXPORT_SIGNED_URL_TTL_SECONDS } from '@/app/lib/admin/media-url';
 import {
   applyNameSort,
   applyRegistrationFilters,
@@ -173,7 +174,9 @@ export async function GET(request: NextRequest) {
     if (!path) return '';
     const cached = signedCache.get(path);
     if (cached) return cached;
-    const { data: signed } = await supabase.storage.from('volunteer-photos').createSignedUrl(path, 60 * 60 * 12);
+    const { data: signed } = await supabase.storage
+      .from('volunteer-photos')
+      .createSignedUrl(path, EXPORT_SIGNED_URL_TTL_SECONDS);
     const url = signed?.signedUrl ?? '';
     if (url) signedCache.set(path, url);
     return url;

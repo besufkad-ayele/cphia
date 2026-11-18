@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
 import { requireFeature } from '@/app/lib/admin/guard';
+import { adminRegistrationMediaUrl } from '@/app/lib/admin/media-url';
 import { deriveAdminStatus, isAdminStatus } from '@/app/lib/admin/status';
 import { parseReviewComments } from '@/app/lib/admin/types';
 import { extensionForMime, uploadVolunteerPhoto } from '@/app/lib/storage/volunteer-photos';
@@ -151,12 +152,6 @@ export async function GET(
   }
   if (!data) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
 
-  async function signed(path: string | null) {
-    if (!path) return null;
-    const { data: signedUrl } = await supabase.storage.from('volunteer-photos').createSignedUrl(path, 60 * 30);
-    return signedUrl?.signedUrl ?? null;
-  }
-
   const cohortCode = data.cohort || 'CPHIA-26';
   const cohortResult = await supabase
     .from('ops_cohorts')
@@ -168,12 +163,16 @@ export async function GET(
   return NextResponse.json({
     ...data,
     status: deriveAdminStatus(data.review_status, data.email_status, data.device_flag),
-    photoUrl: await signed(data.photo_path),
-    ureportUrl: await signed(data.ureport_screenshot_path),
-    fanPhotoUrl: await signed(data.fan_photo_path),
-    fanPhotoBackUrl: await signed((data as { fan_photo_back_path?: string | null }).fan_photo_back_path ?? null),
-    secondIdPhotoUrl: await signed(data.second_id_photo_path),
-    bankOwnerIdPhotoUrl: await signed(data.bank_owner_id_photo_path),
+    photoUrl: adminRegistrationMediaUrl(id, 'photo', data.photo_path),
+    ureportUrl: adminRegistrationMediaUrl(id, 'ureportScreenshot', data.ureport_screenshot_path),
+    fanPhotoUrl: adminRegistrationMediaUrl(id, 'fanPhoto', data.fan_photo_path),
+    fanPhotoBackUrl: adminRegistrationMediaUrl(
+      id,
+      'fanPhotoBack',
+      (data as { fan_photo_back_path?: string | null }).fan_photo_back_path ?? null,
+    ),
+    secondIdPhotoUrl: adminRegistrationMediaUrl(id, 'secondIdPhoto', data.second_id_photo_path),
+    bankOwnerIdPhotoUrl: adminRegistrationMediaUrl(id, 'bankOwnerIdPhoto', data.bank_owner_id_photo_path),
     cohortDetail: cohortRow
       ? {
           id: cohortRow.id,

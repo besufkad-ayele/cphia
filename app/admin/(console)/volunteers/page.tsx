@@ -3,7 +3,7 @@
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Copy, Download, Plus, Search } from 'lucide-react';
+import { Copy, Download, Image, Plus, Search } from 'lucide-react';
 import {
   SECTORS,
   isKnownSubsector,
@@ -151,6 +151,53 @@ function CopyFieldButton({
       }}
     >
       <Copy className="size-3.5" />
+    </button>
+  );
+}
+
+async function copyPhotoLink(volunteerId: string) {
+  try {
+    const response = await fetch(`/api/admin/registrations/${volunteerId}`);
+    if (!response.ok) throw new Error('Could not load photo link.');
+    const payload = (await response.json()) as { photoUrl?: string | null };
+    const url = (payload.photoUrl ?? '').trim();
+    if (!url) {
+      toast.error('No photo link to copy.');
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    toast.success('Photo link copied.');
+  } catch {
+    toast.error('Could not copy photo link.');
+  }
+}
+
+function CopyPhotoLinkButton({
+  volunteerId,
+  className,
+}: {
+  volunteerId: string;
+  className?: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      title="Copy photo link"
+      aria-label="Copy photo link"
+      disabled={busy}
+      className={cn(
+        'inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground transition hover:bg-white/10 hover:text-foreground disabled:opacity-50',
+        className,
+      )}
+      onClick={(event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        setBusy(true);
+        void copyPhotoLink(volunteerId).finally(() => setBusy(false));
+      }}
+    >
+      <Image className="size-3.5" />
     </button>
   );
 }
@@ -706,6 +753,7 @@ function VolunteersTable() {
                         <div className="flex items-center gap-1">
                           <p className="truncate font-medium text-white">{row.name}</p>
                           <CopyFieldButton label="Name" value={row.name} className="text-zinc-400 hover:text-white" />
+                          <CopyPhotoLinkButton volunteerId={row.id} className="text-zinc-400 hover:text-white" />
                         </div>
                         <div className="mt-0.5 flex items-center gap-1">
                           <p className="truncate font-mono text-[11px] text-zinc-400">{row.registrationId}</p>
@@ -832,6 +880,7 @@ function VolunteersTable() {
                               </button>
                             )}
                             <CopyFieldButton label="Name" value={row.name} />
+                            <CopyPhotoLinkButton volunteerId={row.id} />
                           </div>
                           <p className="text-xs text-muted-foreground">
                             {[row.firstName && `Name: ${row.firstName}`, row.middleName && `Father: ${row.middleName}`, row.lastName && `Grandfather: ${row.lastName}`]
