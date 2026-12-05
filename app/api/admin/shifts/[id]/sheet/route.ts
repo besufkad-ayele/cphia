@@ -4,7 +4,10 @@ import { logActivity } from '@/app/lib/admin/activity';
 import { seedAbsentRows } from '@/app/lib/admin/attendance-sheet';
 import { dbError, requireCapability } from '@/app/lib/admin/guard';
 import type { PermissionKey } from '@/app/lib/admin/permissions';
-import { assertSupervisorOwnsShift } from '@/app/lib/admin/team-scope';
+import {
+  assertSupervisorOwnsShift,
+  canLeadSubmitAttendance,
+} from '@/app/lib/admin/team-scope';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -83,6 +86,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     if (action === 'submit') {
+      if (!canLeadSubmitAttendance(gate.session)) {
+        return NextResponse.json(
+          {
+            error: 'FORBIDDEN',
+            message: 'Zone captains mark attendance. Supervisors or co-supervisors submit the sheet for admin review.',
+          },
+          { status: 403 },
+        );
+      }
       if (shift.sheet_status === 'verified') {
         return NextResponse.json({ error: 'LOCKED', message: 'Verified sheets cannot be submitted again.' }, { status: 400 });
       }

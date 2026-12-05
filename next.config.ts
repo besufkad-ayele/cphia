@@ -6,6 +6,9 @@ const STATIC_CACHE = "public, max-age=31536000, immutable";
 const nextConfig: NextConfig = {
   typedRoutes: true,
   transpilePackages: ['heic2any'],
+  // LAN / phone testing: without this, Next blocks RSC completion on non-localhost hosts
+  // so the public home stays on the loading skeleton and Status/Register never become clickable.
+  allowedDevOrigins: ['172.18.200.101', '127.0.0.1'],
   async headers() {
     return [
       {

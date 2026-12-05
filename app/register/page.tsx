@@ -284,7 +284,7 @@ function RegisterScreen() {
       localStorage.setItem(SESSION_KEY, idempotencyKey);
       const submission = toSubmissionPayload(form.getValues(), idempotencyKey);
       const deviceTokenHash = await hashValue(idempotencyKey);
-      const payload = buildRegistrationFormData(submission, photo, {
+      const payload = await buildRegistrationFormData(submission, photo, {
         deviceTokenHash,
         ureportScreenshot: ureportPhoto,
         fanPhoto,

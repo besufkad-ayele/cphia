@@ -20,8 +20,11 @@ import {
   DOCUMENT_ACCEPT,
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_LABEL,
+  PREPARED_IMAGE_HINT,
 } from '@/app/lib/uploads';
 import { prepareUploadFile } from '@/app/lib/prepare-upload';
+import { uploadFileDirect } from '@/app/lib/storage/direct-upload';
+import type { UploadSlot } from '@/app/lib/storage/volunteer-photos';
 import { href } from '@/lib/app-href';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -56,6 +59,7 @@ function FilePicker({
   required,
   file,
   onChange,
+  capture = 'environment',
 }: {
   label: string;
   hint: string;
@@ -63,14 +67,36 @@ function FilePicker({
   required?: boolean;
   file: File | null;
   onChange: (file: File | null) => void;
+  capture?: 'user' | 'environment';
 }) {
-  const ref = useRef<HTMLInputElement | null>(null);
+  const takeRef = useRef<HTMLInputElement | null>(null);
+  const chooseRef = useRef<HTMLInputElement | null>(null);
+  const imagesOnly = !accept.includes('application/pdf');
+
+  function handlePick(next: File | null) {
+    if (!next) return;
+    if (next.size > MAX_UPLOAD_BYTES) {
+      toast.error(`${label} is too large. Maximum allowed is ${MAX_UPLOAD_LABEL}.`);
+      return;
+    }
+    void prepareUploadFile(next, { imagesOnly, compress: true }).then((prepared) => {
+      if ('error' in prepared) {
+        toast.error(prepared.message);
+        return;
+      }
+      onChange(prepared.file);
+    });
+  }
+
   return (
     <div className="grid gap-1.5">
       <Label>{label}{required ? ' *' : ''}</Label>
-      <p className="text-xs text-muted-foreground">{hint} · max {MAX_UPLOAD_LABEL}</p>
+      <p className="text-xs text-muted-foreground">{hint} · {PREPARED_IMAGE_HINT}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" className="h-11" onClick={() => ref.current?.click()}>
+        <Button type="button" variant="outline" className="h-11" onClick={() => takeRef.current?.click()}>
+          Take photo
+        </Button>
+        <Button type="button" variant="outline" className="h-11" onClick={() => chooseRef.current?.click()}>
           {file ? 'Replace file' : 'Choose file'}
         </Button>
         {file ? (
@@ -79,28 +105,27 @@ function FilePicker({
         <span className="text-sm text-muted-foreground">{file ? file.name : 'No file selected'}</span>
       </div>
       <input
-        ref={ref}
+        ref={takeRef}
+        className="hidden"
+        type="file"
+        accept={accept}
+        capture={capture}
+        onChange={(event) => {
+          const next = event.target.files?.[0] ?? null;
+          event.target.value = '';
+          handlePick(next);
+        }}
+      />
+      <input
+        ref={chooseRef}
         className="hidden"
         type="file"
         accept={accept}
         onChange={(event) => {
           const next = event.target.files?.[0] ?? null;
           event.target.value = '';
-          if (!next) return;
-          if (next.size > MAX_UPLOAD_BYTES) {
-            toast.error(`${label} is too large. Maximum allowed is ${MAX_UPLOAD_LABEL}.`);
-            return;
-          }
-          const imagesOnly = !accept.includes('application/pdf');
-          void prepareUploadFile(next, { imagesOnly, compress: false }).then((prepared) => {
-            if ('error' in prepared) {
-              toast.error(prepared.message);
-              return;
-            }
-            onChange(prepared.file);
-          });
+          handlePick(next);
         }}
-
       />
     </div>
   );
@@ -242,12 +267,37 @@ export default function AdminRegisterVolunteerPage() {
     body.append('bankAccountOtherOwner', form.bankAccountOtherOwner);
     body.append('ureportRegistered', form.ureportRegistered);
     body.append('languages', JSON.stringify(languages));
-    body.append('photo', photo, photo.name);
-    body.append('fanPhoto', fanPhoto, fanPhoto.name);
-    if (fanPhotoBack) body.append('fanPhotoBack', fanPhotoBack, fanPhotoBack.name);
-    if (secondIdPhoto) body.append('secondIdPhoto', secondIdPhoto, secondIdPhoto.name);
-    if (bankOwnerIdPhoto) body.append('bankOwnerIdPhoto', bankOwnerIdPhoto, bankOwnerIdPhoto.name);
-    if (ureportScreenshot) body.append('ureportScreenshot', ureportScreenshot, ureportScreenshot.name);
+
+    try {
+      const prefix = `admin-new-${idempotencyKey}`;
+      async function putPath(slot: UploadSlot, file: File) {
+        const uploaded = await uploadFileDirect({
+          file,
+          slot,
+          intentUrl: '/api/admin/registrations/upload-intent',
+          objectPrefix: prefix,
+        });
+        body.append(`${slot}Path`, uploaded.path);
+      }
+      await putPath('photo', photo);
+      await putPath('fanPhoto', fanPhoto);
+      if (fanPhotoBack) await putPath('fanPhotoBack', fanPhotoBack);
+      if (secondIdPhoto) await putPath('secondIdPhoto', secondIdPhoto);
+      if (bankOwnerIdPhoto) {
+        const uploaded = await uploadFileDirect({
+          file: bankOwnerIdPhoto,
+          slot: 'bankOwnerIdPhoto',
+          intentUrl: '/api/admin/registrations/upload-intent',
+          objectPrefix: prefix,
+        });
+        body.append('bankOwnerIdPhotoPath', uploaded.path);
+      }
+      if (ureportScreenshot) await putPath('ureportScreenshot', ureportScreenshot);
+    } catch (reason) {
+      setSaving(false);
+      setError(reason instanceof Error ? reason.message : 'Photo upload failed.');
+      return;
+    }
 
     const response = await fetch('/api/admin/registrations', { method: 'POST', body });
     const payload = await response.json().catch(() => ({}));

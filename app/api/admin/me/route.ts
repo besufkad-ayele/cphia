@@ -55,13 +55,19 @@ export async function GET(request: NextRequest) {
         .select('id, email, full_name, role, role_key, permissions, status')
         .eq('id', session.id)
         .maybeSingle();
+      if (legacy.error) {
+        // Keep the desk signed in through a temporary DB blip.
+        return NextResponse.json(session);
+      }
       admin = legacy.data;
+    } else if (withVersion.error) {
+      return NextResponse.json(session);
     } else {
-      if (withVersion.error) return unauthorized();
       admin = withVersion.data;
     }
 
-    if (!admin || admin.status !== 'active') return unauthorized();
+    if (!admin) return unauthorized();
+    if (admin.status !== 'active') return unauthorized();
 
     const hasVersionColumn = Object.prototype.hasOwnProperty.call(admin, 'session_version');
     const liveVersion =

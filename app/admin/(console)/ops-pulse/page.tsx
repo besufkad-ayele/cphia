@@ -412,12 +412,19 @@ export default function OpsPulsePage() {
     }
 
     const timer = window.setInterval(() => {
+      if (document.hidden) return;
       void load();
-    }, 2000);
+    }, 15000);
+
+    function onVisibility() {
+      if (!document.hidden) void load();
+    }
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [live, q, actor, person, searching]);
 

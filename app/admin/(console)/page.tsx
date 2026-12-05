@@ -30,7 +30,7 @@ import { href } from '@/lib/app-href';
 import { canVolunteerManage } from '@/app/lib/admin/permissions';
 
 const emptyMetrics: RegistrationMetrics = { total: 0, pending: 0, approved: 0, review: 0, flagged: 0 };
-const POLL_MS = 2000;
+const POLL_MS = 15000;
 /** Overview often takes 1.5–3s on localhost; only warn when it clearly stalls. */
 const SLOW_MS = 4500;
 
@@ -172,13 +172,18 @@ export default function AdminDashboardPage() {
 
     void load(true);
     const timer = window.setInterval(() => {
+      if (document.hidden) return;
       void load(false);
     }, POLL_MS);
 
     function onOnline() {
       void load(false);
     }
+    function onVisibility() {
+      if (!document.hidden) void load(false);
+    }
     window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       cancelled = true;
@@ -186,6 +191,7 @@ export default function AdminDashboardPage() {
       if (slowTimer) clearTimeout(slowTimer);
       window.clearInterval(timer);
       window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisibility);
       setNotice(null);
     };
   }, [sector, subsector, setNotice]);

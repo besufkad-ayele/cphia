@@ -3,7 +3,7 @@
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Copy, Download, Image, Plus, Search } from 'lucide-react';
+import { ClipboardList, Copy, Download, Image, Plus, Search } from 'lucide-react';
 import {
   SECTORS,
   isKnownSubsector,
@@ -26,6 +26,7 @@ import type { RegistrationMetrics, RegistrationSummary } from '@/app/lib/admin/t
 import { downloadExportResponse, readExportError } from '@/app/lib/admin/download-export';
 import {
   EXPORT_ASSET_COLUMNS,
+  EXPORT_ATTENDANCE_LEAN_ASSET_COLUMNS,
   EXPORT_ATTENDANCE_LEAN_COLUMNS,
   EXPORT_COLUMNS,
 } from '@/app/lib/admin/types';
@@ -155,20 +156,66 @@ function CopyFieldButton({
   );
 }
 
+async function fetchPhotoSignedUrl(volunteerId: string) {
+  const response = await fetch(`/api/admin/registrations/${volunteerId}/share-link?slot=photo`);
+  if (!response.ok) {
+    if (response.status === 404) return '';
+    throw new Error('Could not load photo link.');
+  }
+  const payload = (await response.json()) as { url?: string | null };
+  return (payload.url ?? '').trim();
+}
+
 async function copyPhotoLink(volunteerId: string) {
   try {
-    const response = await fetch(`/api/admin/registrations/${volunteerId}`);
-    if (!response.ok) throw new Error('Could not load photo link.');
-    const payload = (await response.json()) as { photoUrl?: string | null };
-    const url = (payload.photoUrl ?? '').trim();
+    const url = await fetchPhotoSignedUrl(volunteerId);
     if (!url) {
       toast.error('No photo link to copy.');
       return;
     }
+    // Actual Supabase signed URL (max TTL) — same style as Excel export.
     await navigator.clipboard.writeText(url);
-    toast.success('Photo link copied.');
+    toast.success('Photo URL copied.');
   } catch {
-    toast.error('Could not copy photo link.');
+    toast.error('Could not copy photo URL.');
+  }
+}
+
+function formatVolunteerDetails(row: RegistrationSummary, photoUrl: string) {
+  const subsectors = [
+    ...(row.healthSubsectors ?? []),
+    ...(row.roleSubsectors ?? []),
+  ].filter(Boolean);
+  return [
+    `Name: ${row.name}`,
+    `Given name: ${row.firstName || '—'}`,
+    `Father name: ${row.middleName || '—'}`,
+    `Grandfather name: ${row.lastName || '—'}`,
+    `Registration ID: ${row.registrationId}`,
+    `Phone: ${row.phone || '—'}`,
+    `Secondary phone: ${row.secondaryPhone || '—'}`,
+    `Email: ${row.email || '—'}`,
+    `FAN: ${row.fanNumber || '—'}`,
+    `Sector: ${row.sector || '—'}`,
+    `Sub-category: ${subsectors.length ? subsectors.join(', ') : '—'}`,
+    `Region: ${row.residenceRegion || '—'}`,
+    `Bank: ${row.bankName || '—'}`,
+    `Cohort: ${row.cohort || '—'}`,
+    `Status: ${row.status}`,
+    row.reviewNote?.trim() ? `Review note: ${row.reviewNote.trim()}` : null,
+    photoUrl ? `Photo: ${photoUrl}` : 'Photo: —',
+  ]
+    .filter((line): line is string => Boolean(line))
+    .join('\n');
+}
+
+async function copyVolunteerDetails(row: RegistrationSummary) {
+  try {
+    const photoUrl = await fetchPhotoSignedUrl(row.id).catch(() => '');
+    await navigator.clipboard.writeText(formatVolunteerDetails(row, photoUrl));
+    toast.success('Details copied.');
+  } catch {
+    toast.error('Could not copy details.');
   }
 }
 
@@ -183,8 +230,8 @@ function CopyPhotoLinkButton({
   return (
     <button
       type="button"
-      title="Copy photo link"
-      aria-label="Copy photo link"
+      title="Copy photo URL"
+      aria-label="Copy photo URL"
       disabled={busy}
       className={cn(
         'inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground transition hover:bg-white/10 hover:text-foreground disabled:opacity-50',
@@ -198,6 +245,36 @@ function CopyPhotoLinkButton({
       }}
     >
       <Image className="size-3.5" />
+    </button>
+  );
+}
+
+function CopyDetailsButton({
+  row,
+  className,
+}: {
+  row: RegistrationSummary;
+  className?: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      title="Copy full details"
+      aria-label="Copy full details"
+      disabled={busy}
+      className={cn(
+        'inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground transition hover:bg-white/10 hover:text-foreground disabled:opacity-50',
+        className,
+      )}
+      onClick={(event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        setBusy(true);
+        void copyVolunteerDetails(row).finally(() => setBusy(false));
+      }}
+    >
+      <ClipboardList className="size-3.5" />
     </button>
   );
 }
@@ -326,7 +403,7 @@ function VolunteersTable() {
       return;
     }
     setLoading(true);
-    const params = new URLSearchParams({ mode: 'index', pageSize: '5000' });
+    const params = new URLSearchParams({ mode: 'index-lite', pageSize: '5000' });
     const response = await fetch(`/api/admin/registrations?${params}`);
     const payload = await response.json();
     const items = (payload.registrations ?? []) as RegistrationSummary[];
@@ -577,7 +654,11 @@ function VolunteersTable() {
       }
       if (includeDayColumns) parts.push('Day detail sheet (Came / Missed)');
       if (exportVerifiedOnly) parts.push('Verified sheets only');
-      parts.push('Lean identity columns');
+      parts.push(
+        isSuperAdmin
+          ? 'Lean identity columns (ID + phones + bank + ID images)'
+          : 'Lean identity columns (ID + phones + bank)',
+      );
     }
     return parts.join(' · ');
   }, [
@@ -590,13 +671,10 @@ function VolunteersTable() {
     exportVerifiedOnly,
     selectedExportBlocks,
     selectedShiftCount,
+    isSuperAdmin,
   ]);
 
   function openVolunteer(id: string) {
-    if (openFullRecord) {
-      router.push(href(volunteerHref(id)));
-      return;
-    }
     setPreviewId(id);
   }
 
@@ -753,10 +831,21 @@ function VolunteersTable() {
                         <div className="flex items-center gap-1">
                           <p className="truncate font-medium text-white">{row.name}</p>
                           <CopyFieldButton label="Name" value={row.name} className="text-zinc-400 hover:text-white" />
+                          <CopyDetailsButton row={row} className="text-zinc-400 hover:text-white" />
                           <CopyPhotoLinkButton volunteerId={row.id} className="text-zinc-400 hover:text-white" />
                         </div>
                         <div className="mt-0.5 flex items-center gap-1">
-                          <p className="truncate font-mono text-[11px] text-zinc-400">{row.registrationId}</p>
+                          <button
+                            type="button"
+                            className="truncate font-mono text-[11px] text-[#e7c15a] underline-offset-2 hover:underline"
+                            title="Open volunteer details"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openVolunteer(row.id);
+                            }}
+                          >
+                            {row.registrationId}
+                          </button>
                           <CopyFieldButton label="ID" value={row.registrationId} className="text-zinc-400 hover:text-white" />
                         </div>
                       </div>
@@ -788,11 +877,12 @@ function VolunteersTable() {
                       <p className="truncate">FAN {row.fanNumber || '—'}{row.cohort ? ` · ${row.cohort}` : ''}</p>
                     </div>
                     <div className="flex flex-wrap gap-1" onClick={(event) => event.stopPropagation()}>
+                      <Button size="sm" variant="outline" onClick={() => openVolunteer(row.id)}>View</Button>
                       {openFullRecord ? (
-                        <Link href={href(volunteerHref(row.id))} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>Open</Link>
-                      ) : (
-                        <Button size="sm" variant="outline" onClick={() => openVolunteer(row.id)}>View</Button>
-                      )}
+                        <Link href={href(volunteerHref(row.id))} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
+                          Full page
+                        </Link>
+                      ) : null}
                       {canUpdate ? (
                         <Button
                           size="sm"
@@ -859,27 +949,18 @@ function VolunteersTable() {
                       >
                         <TableCell>
                           <div className="flex items-center gap-1">
-                            {openFullRecord ? (
-                              <Link
-                                href={href(volunteerHref(row.id))}
-                                className="font-medium hover:underline"
-                                onClick={(event) => event.stopPropagation()}
-                              >
-                                {row.name}
-                              </Link>
-                            ) : (
-                              <button
-                                type="button"
-                                className="text-left font-medium hover:underline"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  openVolunteer(row.id);
-                                }}
-                              >
-                                {row.name}
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              className="text-left font-medium hover:underline"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                openVolunteer(row.id);
+                              }}
+                            >
+                              {row.name}
+                            </button>
                             <CopyFieldButton label="Name" value={row.name} />
+                            <CopyDetailsButton row={row} />
                             <CopyPhotoLinkButton volunteerId={row.id} />
                           </div>
                           <p className="text-xs text-muted-foreground">
@@ -891,7 +972,17 @@ function VolunteersTable() {
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
-                            <span className="font-mono text-xs">{row.registrationId}</span>
+                            <button
+                              type="button"
+                              className="font-mono text-xs text-[#e7c15a] underline-offset-2 hover:underline"
+                              title="Open volunteer details"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                openVolunteer(row.id);
+                              }}
+                            >
+                              {row.registrationId}
+                            </button>
                             <CopyFieldButton label="ID" value={row.registrationId} />
                           </div>
                         </TableCell>
@@ -925,11 +1016,12 @@ function VolunteersTable() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+                            <Button size="sm" variant="outline" onClick={() => openVolunteer(row.id)}>View</Button>
                             {openFullRecord ? (
-                              <Link href={href(volunteerHref(row.id))} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>Open</Link>
-                            ) : (
-                              <Button size="sm" variant="outline" onClick={() => openVolunteer(row.id)}>View</Button>
-                            )}
+                              <Link href={href(volunteerHref(row.id))} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
+                                Full page
+                              </Link>
+                            ) : null}
                             {canUpdate ? (
                               <Button
                                 size="sm"
@@ -1072,7 +1164,10 @@ function VolunteersTable() {
                 setIncludeAttendance(on);
                 if (on) {
                   setColumnsBeforeAttendance(selectedColumns);
-                  setSelectedColumns([...EXPORT_ATTENDANCE_LEAN_COLUMNS]);
+                  setSelectedColumns([
+                    ...EXPORT_ATTENDANCE_LEAN_COLUMNS,
+                    ...(isSuperAdmin ? [...EXPORT_ATTENDANCE_LEAN_ASSET_COLUMNS] : []),
+                  ]);
                   void loadExportBlocks({ selectAll: true });
                 } else {
                   setIncludeDayColumns(false);
@@ -1092,7 +1187,7 @@ function VolunteersTable() {
             <span>
               <span className="font-medium">Include shift attendance</span>
               <span className="mt-0.5 block text-xs text-muted-foreground">
-                Switches to lean identity columns and adds given vs came scores for the bulk sheet.
+                Switches to lean identity columns (ID, phones, bank details including “owned by someone else”, and ID images front/back/secondary/owner) and adds given vs came scores for the bulk sheet.
               </span>
             </span>
           </label>

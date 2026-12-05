@@ -223,9 +223,17 @@ function FloorPageInner() {
   useEffect(() => {
     load().catch((reason: Error) => setError(reason.message));
     const timer = window.setInterval(() => {
+      if (document.hidden) return;
       load().catch(() => undefined);
     }, 15000);
-    return () => window.clearInterval(timer);
+    function onVisibility() {
+      if (!document.hidden) load().catch(() => undefined);
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, cohortId, sector]);
 

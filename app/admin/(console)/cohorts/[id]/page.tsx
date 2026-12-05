@@ -86,6 +86,8 @@ export default function CohortDetailPage() {
   return (
     <div className="grid gap-6">
       <PageHeader kicker="COHORT DETAIL" title={cohort?.name || 'Cohort'} description="Venue, dates, capacity, the volunteer count on this code, and every shift under it.">
+        <Link href={href(`/admin/cohorts/${params.id}/ops`)} className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}>Ops board</Link>
+        <Link href={href('/admin/teams')} className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}>Operational spaces</Link>
         <Link href={href('/admin/shifts')} className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}>Add a shift</Link>
       </PageHeader>
       <Banner message={error} />

@@ -4,6 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import {
+  SECTORS,
+  subsectorFieldForSector,
+  subsectorLabelForSector,
+  subsectorOptionsForSector,
+} from '@cphia/shared/constants';
+import { downloadExportResponse, readExportError } from '@/app/lib/admin/download-export';
 import { adminFetch } from '@/app/lib/admin/messages';
 import { formatVolunteerName } from '@/app/lib/admin/types';
 import { Banner, controlClass, Field, PageHeader } from '@/components/admin/console';
@@ -20,10 +27,18 @@ type Person = {
   middle_name?: string | null;
   last_name: string;
   sector: string;
-  email: string;
+  health_subsectors?: string[] | null;
+  role_subsectors?: string[] | null;
+  email?: string;
   phone?: string;
 };
 type Member = { id: string; role: string; registrationId: string; person: Person | null };
+type Lead = {
+  id: string;
+  role: string;
+  adminId: string;
+  admin: Admin | null;
+};
 type Shift = { id: string; name: string; shift_date: string; start_time: string; end_time: string; kind: string; sheet_status: string };
 type Detail = {
   team: {
@@ -32,18 +47,49 @@ type Detail = {
     name: string;
     code: string;
     description: string;
+    sector: string;
+    subsector: string;
     supervisor_admin_id: string | null;
+    co_supervisor_admin_id: string | null;
     status: string;
     ops_cohorts: { id: string; name: string; code: string } | { id: string; name: string; code: string }[] | null;
   };
   members: Member[];
+  leads: Lead[];
   admins: Admin[];
   shifts: Shift[];
+  readOnly?: boolean;
 };
 
 function one<T>(value: T | T[] | null) {
   if (Array.isArray(value)) return value[0] ?? null;
   return value;
+}
+
+function roleHint(roleKey?: string | null) {
+  if (roleKey === 'supervisor') return ' · supervisor';
+  if (roleKey === 'co_supervisor') return ' · co-supervisor';
+  if (roleKey === 'zone_captain') return ' · zone captain';
+  if (roleKey === 'co_zone_captain') return ' · co-zone captain';
+  return '';
+}
+
+function leadLabel(role: string) {
+  if (role === 'zone_captain') return 'Zone captain';
+  if (role === 'co_zone_captain') return 'Co-zone captain';
+  return role;
+}
+
+function personSubsectors(person: Person) {
+  const field = subsectorFieldForSector(person.sector);
+  if (field === 'health_subsectors') return person.health_subsectors ?? [];
+  if (field === 'role_subsectors') return person.role_subsectors ?? [];
+  return [...(person.health_subsectors ?? []), ...(person.role_subsectors ?? [])];
+}
+
+function personMeta(person: Person) {
+  const subs = personSubsectors(person);
+  return [person.registration_id, person.sector, ...subs].filter(Boolean).join(' · ');
 }
 
 export default function TeamDetailPage() {
@@ -53,12 +99,23 @@ export default function TeamDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [sector, setSector] = useState('');
+  const [subsector, setSubsector] = useState('');
+  const [filtersReady, setFiltersReady] = useState(false);
   const [candidates, setCandidates] = useState<Person[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [searching, setSearching] = useState(false);
+  const [newLeadAdminId, setNewLeadAdminId] = useState('');
+  const [newLeadRole, setNewLeadRole] = useState<'zone_captain' | 'co_zone_captain'>('zone_captain');
+  const [exporting, setExporting] = useState(false);
 
   async function load() {
-    setDetail(await adminFetch<Detail>(`/api/admin/teams/${params.id}`));
+    const next = await adminFetch<Detail>(`/api/admin/teams/${params.id}`);
+    setDetail(next);
+    if (!filtersReady) {
+      setSector(next.team.sector || '');
+      setSubsector(next.team.subsector || '');
+      setFiltersReady(true);
+    }
   }
 
   useEffect(() => {
@@ -66,7 +123,7 @@ export default function TeamDetailPage() {
   }, [params.id]);
 
   useEffect(() => {
-    if (!detail) return;
+    if (!detail || !filtersReady) return;
     const handle = window.setTimeout(() => {
       setSearching(true);
       const search = new URLSearchParams({
@@ -75,23 +132,45 @@ export default function TeamDetailPage() {
       });
       if (query.trim()) search.set('q', query.trim());
       if (sector.trim()) search.set('sector', sector.trim());
+      if (subsector.trim()) search.set('subsector', subsector.trim());
       adminFetch<{ candidates: Person[] }>(`/api/admin/teams?${search}`)
         .then((payload) => setCandidates(payload.candidates ?? []))
         .catch((reason: Error) => setError(reason.message))
         .finally(() => setSearching(false));
     }, 250);
     return () => window.clearTimeout(handle);
-  }, [detail, query, sector]);
+  }, [detail, query, sector, subsector, filtersReady]);
 
   const memberIds = useMemo(() => new Set((detail?.members ?? []).map((row) => row.registrationId)), [detail]);
   const visibleCandidates = candidates.filter((person) => !memberIds.has(person.id));
+  const filterSubsectorOptions = useMemo(() => subsectorOptionsForSector(sector), [sector]);
+  const spaceSubsectorOptions = useMemo(
+    () => subsectorOptionsForSector(detail?.team.sector || ''),
+    [detail?.team.sector],
+  );
+  const assignedLeadIds = useMemo(() => {
+    const ids = new Set((detail?.leads ?? []).map((lead) => lead.adminId));
+    if (detail?.team.supervisor_admin_id) ids.add(detail.team.supervisor_admin_id);
+    if (detail?.team.co_supervisor_admin_id) ids.add(detail.team.co_supervisor_admin_id);
+    return ids;
+  }, [detail]);
+  const leadCandidates = (detail?.admins ?? []).filter((admin) => !assignedLeadIds.has(admin.id));
+  const readOnly = Boolean(detail?.readOnly);
 
   function patchTeam(partial: Partial<Detail['team']>) {
     setDetail((current) => (current ? { ...current, team: { ...current.team, ...partial } } : current));
   }
 
+  function selectAllVisible() {
+    setSelected(new Set(visibleCandidates.map((person) => person.id)));
+  }
+
+  function clearSelection() {
+    setSelected(new Set());
+  }
+
   async function saveTeam() {
-    if (!detail) return;
+    if (!detail || readOnly) return;
     try {
       await adminFetch(`/api/admin/teams/${params.id}`, {
         method: 'PATCH',
@@ -100,34 +179,41 @@ export default function TeamDetailPage() {
           name: detail.team.name,
           code: detail.team.code,
           description: detail.team.description,
+          sector: detail.team.sector,
+          subsector: detail.team.subsector,
           supervisorAdminId: detail.team.supervisor_admin_id,
+          coSupervisorAdminId: detail.team.co_supervisor_admin_id,
           status: detail.team.status,
         }),
       });
-      toast.success('Team saved.');
+      toast.success('Space saved.');
+      setSector(detail.team.sector || '');
+      setSubsector(detail.team.subsector || '');
       await load();
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : 'Could not save the team.');
+      toast.error(reason instanceof Error ? reason.message : 'Could not save the space.');
     }
   }
 
   async function removeTeam() {
-    if (!window.confirm('Delete this team and its memberships?')) return;
+    if (readOnly) return;
+    if (!window.confirm('Delete this operational space and its memberships?')) return;
     try {
       await adminFetch(`/api/admin/teams/${params.id}`, { method: 'DELETE' });
       router.push(href('/admin/teams'));
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : 'Could not delete the team.');
+      toast.error(reason instanceof Error ? reason.message : 'Could not delete the space.');
     }
   }
 
-  async function addSelected(role: 'member' | 'zone_captain' = 'member') {
+  async function addSelected() {
+    if (readOnly) return;
     const registrationIds = [...selected];
     if (!registrationIds.length) return;
     try {
       await adminFetch(`/api/admin/teams/${params.id}/members`, {
         method: 'POST',
-        body: JSON.stringify({ registrationIds, role }),
+        body: JSON.stringify({ registrationIds, role: 'member' }),
       });
       toast.success(`Added ${registrationIds.length} volunteer(s).`);
       setSelected(new Set());
@@ -137,19 +223,8 @@ export default function TeamDetailPage() {
     }
   }
 
-  async function setRole(memberId: string, role: string) {
-    try {
-      await adminFetch(`/api/admin/teams/${params.id}/members`, {
-        method: 'PATCH',
-        body: JSON.stringify({ memberId, role }),
-      });
-      await load();
-    } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : 'Could not update role.');
-    }
-  }
-
   async function removeMember(memberId: string) {
+    if (readOnly) return;
     try {
       await adminFetch(`/api/admin/teams/${params.id}/members?memberId=${memberId}`, { method: 'DELETE' });
       await load();
@@ -158,34 +233,126 @@ export default function TeamDetailPage() {
     }
   }
 
+  async function addLead() {
+    if (readOnly || !newLeadAdminId) return;
+    try {
+      await adminFetch(`/api/admin/teams/${params.id}/leads`, {
+        method: 'POST',
+        body: JSON.stringify({ adminId: newLeadAdminId, role: newLeadRole }),
+      });
+      toast.success('Zone lead assigned.');
+      setNewLeadAdminId('');
+      await load();
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : 'Could not assign zone lead.');
+    }
+  }
+
+  async function setLeadRole(leadId: string, role: string) {
+    if (readOnly) return;
+    try {
+      await adminFetch(`/api/admin/teams/${params.id}/leads`, {
+        method: 'PATCH',
+        body: JSON.stringify({ leadId, role }),
+      });
+      await load();
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : 'Could not update lead role.');
+    }
+  }
+
+  async function removeLead(leadId: string) {
+    if (readOnly) return;
+    try {
+      await adminFetch(`/api/admin/teams/${params.id}/leads?leadId=${leadId}`, { method: 'DELETE' });
+      await load();
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : 'Could not remove lead.');
+    }
+  }
+
+  async function exportSpace() {
+    setExporting(true);
+    try {
+      const response = await fetch(href(`/api/admin/teams/${params.id}/export`), { credentials: 'include' });
+      if (!response.ok) throw new Error(await readExportError(response));
+      await downloadExportResponse(response, `operational-space-${params.id}.xlsx`);
+      toast.success('Export downloaded.');
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : 'Could not export.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const team = detail?.team;
   const cohort = team ? one(team.ops_cohorts) : null;
+  const dedication = team ? [team.sector, team.subsector].filter(Boolean).join(' · ') : '';
 
   return (
     <div className="grid gap-6">
       <PageHeader
-        kicker="TEAM"
-        title={team?.name || 'Team'}
+        kicker="OPERATIONAL SPACE"
+        title={team?.name || 'Space'}
         description={
           cohort
-            ? `${cohort.code} · assign a Floor supervisor (desk login), then promote zone captains on the roster (info only — no login).`
-            : 'Floor team detail'
+            ? `${cohort.code}${dedication ? ` · ${dedication}` : ''} · filter volunteers by sector/subsector and assign them here.`
+            : 'Operational space detail'
         }
       >
+        <Button variant="outline" className="h-11" disabled={exporting} onClick={() => void exportSpace()}>
+          {exporting ? 'Exporting…' : 'Export Excel'}
+        </Button>
         <Link href={href('/admin/shifts')} className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}>Create ops shift</Link>
+        {cohort ? (
+          <Link href={href(`/admin/cohorts/${cohort.id}/ops`)} className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}>
+            Event ops board
+          </Link>
+        ) : null}
       </PageHeader>
       <Banner message={error} />
       {team ? (
         <>
           <Card>
-            <CardHeader><CardTitle>Team record</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Space record</CardTitle></CardHeader>
             <CardContent className="grid gap-3 md:grid-cols-2">
-              <Field label="Name"><input className={controlClass} value={team.name} onChange={(event) => patchTeam({ name: event.target.value })} /></Field>
-              <Field label="Code"><input className={controlClass} value={team.code} onChange={(event) => patchTeam({ code: event.target.value })} /></Field>
+              <Field label="Name">
+                <input className={controlClass} value={team.name} disabled={readOnly} onChange={(event) => patchTeam({ name: event.target.value })} />
+              </Field>
+              <Field label="Code">
+                <input className={controlClass} value={team.code} disabled={readOnly} onChange={(event) => patchTeam({ code: event.target.value })} />
+              </Field>
+              <Field label="Dedicated sector">
+                <select
+                  className={controlClass}
+                  value={team.sector || ''}
+                  disabled={readOnly}
+                  onChange={(event) => patchTeam({ sector: event.target.value, subsector: '' })}
+                >
+                  <option value="">Any sector</option>
+                  {SECTORS.map((item) => (
+                    <option key={item} value={item}>{item}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={subsectorLabelForSector(team.sector)}>
+                <select
+                  className={controlClass}
+                  value={team.subsector || ''}
+                  disabled={readOnly || !spaceSubsectorOptions.length}
+                  onChange={(event) => patchTeam({ subsector: event.target.value })}
+                >
+                  <option value="">{spaceSubsectorOptions.length ? 'Any subsector' : 'No subsectors for this sector'}</option>
+                  {spaceSubsectorOptions.map((item) => (
+                    <option key={item} value={item}>{item}</option>
+                  ))}
+                </select>
+              </Field>
               <Field label="Supervisor (desk login)">
                 <select
                   className={controlClass}
                   value={team.supervisor_admin_id || ''}
+                  disabled={readOnly}
                   onChange={(event) => patchTeam({ supervisor_admin_id: event.target.value || null })}
                 >
                   <option value="">Unassigned</option>
@@ -194,24 +361,110 @@ export default function TeamDetailPage() {
                     .sort((a, b) => Number(b.role_key === 'supervisor') - Number(a.role_key === 'supervisor'))
                     .map((admin) => (
                       <option key={admin.id} value={admin.id}>
-                        {admin.full_name || admin.email}
-                        {admin.role_key === 'supervisor' ? ' · supervisor' : ''}
+                        {admin.full_name || admin.email}{roleHint(admin.role_key)}
                       </option>
                     ))}
                 </select>
               </Field>
+              <Field label="Co-supervisor (desk login)">
+                <select
+                  className={controlClass}
+                  value={team.co_supervisor_admin_id || ''}
+                  disabled={readOnly}
+                  onChange={(event) => patchTeam({ co_supervisor_admin_id: event.target.value || null })}
+                >
+                  <option value="">Unassigned</option>
+                  {(detail?.admins ?? []).map((admin) => (
+                    <option key={admin.id} value={admin.id}>
+                      {admin.full_name || admin.email}{roleHint(admin.role_key)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
               <Field label="Status">
-                <select className={controlClass} value={team.status} onChange={(event) => patchTeam({ status: event.target.value })}>
+                <select className={controlClass} value={team.status} disabled={readOnly} onChange={(event) => patchTeam({ status: event.target.value })}>
                   <option value="active">active</option>
                   <option value="archived">archived</option>
                 </select>
               </Field>
               <div className="md:col-span-2">
-                <Field label="Detail"><textarea className={`${controlClass} min-h-24 py-3`} value={team.description} onChange={(event) => patchTeam({ description: event.target.value })} /></Field>
+                <Field label="Detail">
+                  <textarea
+                    className={`${controlClass} min-h-24 py-3`}
+                    value={team.description}
+                    disabled={readOnly}
+                    onChange={(event) => patchTeam({ description: event.target.value })}
+                  />
+                </Field>
               </div>
-              <div className="flex gap-2">
-                <Button className="h-11" onClick={() => void saveTeam()}>Save team</Button>
-                <Button variant="ghost" className="h-11" onClick={() => void removeTeam()}>Delete</Button>
+              {!readOnly ? (
+                <div className="flex gap-2">
+                  <Button className="h-11" onClick={() => void saveTeam()}>Save space</Button>
+                  <Button variant="ghost" className="h-11" onClick={() => void removeTeam()}>Delete</Button>
+                </div>
+              ) : (
+                <p className="text-sm text-zinc-400 md:col-span-2">You can view this space because you are assigned to it. Editing is for desk admins.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Zone captains</CardTitle>
+              <p className="text-sm text-zinc-400">
+                Desk logins that mark attendance on this space. Supervisors submit for admin review. One person cannot hold two leadership slots here.
+              </p>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              {!readOnly ? (
+                <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+                  <select className={controlClass} value={newLeadAdminId} onChange={(event) => setNewLeadAdminId(event.target.value)}>
+                    <option value="">Pick a desk account</option>
+                    {leadCandidates.map((admin) => (
+                      <option key={admin.id} value={admin.id}>
+                        {admin.full_name || admin.email}{roleHint(admin.role_key)}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className={controlClass}
+                    value={newLeadRole}
+                    onChange={(event) => setNewLeadRole(event.target.value as 'zone_captain' | 'co_zone_captain')}
+                  >
+                    <option value="zone_captain">Zone captain</option>
+                    <option value="co_zone_captain">Co-zone captain</option>
+                  </select>
+                  <Button className="h-11" disabled={!newLeadAdminId} onClick={() => void addLead()}>Assign</Button>
+                </div>
+              ) : null}
+              <div className="grid gap-2">
+                {(detail?.leads ?? []).map((lead) => (
+                  <div key={lead.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/25 px-3 py-3">
+                    <div>
+                      <p className="text-sm font-medium text-white">{lead.admin?.full_name || lead.admin?.email || 'Lead'}</p>
+                      <p className="text-xs text-zinc-400">{lead.admin?.email}{roleHint(lead.admin?.role_key)}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <select
+                        className={`${controlClass} h-9 w-auto`}
+                        value={lead.role}
+                        disabled={readOnly}
+                        onChange={(event) => void setLeadRole(lead.id, event.target.value)}
+                      >
+                        <option value="zone_captain">zone captain</option>
+                        <option value="co_zone_captain">co-zone captain</option>
+                      </select>
+                      {!readOnly ? (
+                        <Button size="sm" variant="ghost" onClick={() => void removeLead(lead.id)}>Remove</Button>
+                      ) : (
+                        <span className="self-center text-xs text-zinc-500">{leadLabel(lead.role)}</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {(detail?.leads.length ?? 0) === 0 ? (
+                  <p className="text-sm text-zinc-400">No zone captains yet. Create desk users with the zone captain role, then assign them here.</p>
+                ) : null}
               </div>
             </CardContent>
           </Card>
@@ -219,18 +472,67 @@ export default function TeamDetailPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>Add volunteers</CardTitle>
-                <p className="text-sm text-zinc-400">Search by name, ID, phone. Filter by sector.</p>
+                <CardTitle>Assign by sector / subsector</CardTitle>
+                <p className="text-sm text-zinc-400">
+                  Filter approved volunteers for this event, select them, and add them to this dedicated space.
+                </p>
               </CardHeader>
               <CardContent className="grid gap-3">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <input className={controlClass} value={query} placeholder="Search approved volunteers" onChange={(event) => setQuery(event.target.value)} />
-                  <input className={controlClass} value={sector} placeholder="Sector filter" onChange={(event) => setSector(event.target.value)} />
+                  <Field label="Sector">
+                    <select
+                      className={controlClass}
+                      value={sector}
+                      disabled={readOnly}
+                      onChange={(event) => {
+                        setSector(event.target.value);
+                        setSubsector('');
+                        setSelected(new Set());
+                      }}
+                    >
+                      <option value="">All sectors</option>
+                      {SECTORS.map((item) => (
+                        <option key={item} value={item}>{item}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={subsectorLabelForSector(sector)}>
+                    <select
+                      className={controlClass}
+                      value={subsector}
+                      disabled={readOnly || !filterSubsectorOptions.length}
+                      onChange={(event) => {
+                        setSubsector(event.target.value);
+                        setSelected(new Set());
+                      }}
+                    >
+                      <option value="">{filterSubsectorOptions.length ? 'All subsectors' : 'No subsectors'}</option>
+                      {filterSubsectorOptions.map((item) => (
+                        <option key={item} value={item}>{item}</option>
+                      ))}
+                    </select>
+                  </Field>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" disabled={!selected.size} onClick={() => void addSelected('member')}>Add as members ({selected.size})</Button>
-                  <Button size="sm" variant="outline" disabled={!selected.size} onClick={() => void addSelected('zone_captain')}>Add as zone captains</Button>
-                </div>
+                <input
+                  className={controlClass}
+                  value={query}
+                  disabled={readOnly}
+                  placeholder="Search name, ID, phone"
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+                {!readOnly ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" disabled={!visibleCandidates.length} onClick={selectAllVisible}>
+                      Select all ({visibleCandidates.length})
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={!selected.size} onClick={clearSelection}>
+                      Clear
+                    </Button>
+                    <Button size="sm" disabled={!selected.size} onClick={() => void addSelected()}>
+                      Assign to this space ({selected.size})
+                    </Button>
+                  </div>
+                ) : null}
                 <div className="grid max-h-[420px] gap-2 overflow-y-auto">
                   {visibleCandidates.map((person) => {
                     const checked = selected.has(person.id);
@@ -239,6 +541,7 @@ export default function TeamDetailPage() {
                         <input
                           type="checkbox"
                           className="mt-1"
+                          disabled={readOnly}
                           checked={checked}
                           onChange={() => {
                             setSelected((current) => {
@@ -251,13 +554,19 @@ export default function TeamDetailPage() {
                         />
                         <span>
                           <span className="block text-sm font-medium text-white">{formatVolunteerName(person)}</span>
-                          <span className="block text-xs text-zinc-400">{person.registration_id} · {person.sector}{person.phone ? ` · ${person.phone}` : ''}</span>
+                          <span className="block text-xs text-zinc-400">{personMeta(person)}</span>
                         </span>
                       </label>
                     );
                   })}
                   {searching ? <p className="text-sm text-zinc-400">Searching…</p> : null}
-                  {!searching && visibleCandidates.length === 0 ? <p className="text-sm text-zinc-400">No matching approved volunteers left to add.</p> : null}
+                  {!searching && visibleCandidates.length === 0 ? (
+                    <p className="text-sm text-zinc-400">
+                      {sector || subsector || query
+                        ? 'No matching approved volunteers left to add for this filter.'
+                        : 'Pick a sector / subsector to find volunteers for this space.'}
+                    </p>
+                  ) : null}
                 </div>
               </CardContent>
             </Card>
@@ -265,39 +574,43 @@ export default function TeamDetailPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Roster · {detail?.members.length ?? 0}</CardTitle>
-                <p className="text-sm text-zinc-400">Zone captain is a roster label only — no desk password. Supervisors mark attendance with their own login.</p>
+                <p className="text-sm text-zinc-400">Volunteers assigned to this operational space for attendance.</p>
               </CardHeader>
               <CardContent className="grid gap-2">
                 {(detail?.members ?? []).map((member) => (
                   <div key={member.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/25 px-3 py-3">
                     <div>
                       <p className="text-sm font-medium text-white">{member.person ? formatVolunteerName(member.person) : 'Volunteer'}</p>
-                      <p className="text-xs text-zinc-400">{member.person?.registration_id} · {member.person?.sector}</p>
+                      <p className="text-xs text-zinc-400">{member.person ? personMeta(member.person) : member.registrationId}</p>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <select className={`${controlClass} h-9 w-auto`} value={member.role} onChange={(event) => void setRole(member.id, event.target.value)}>
-                        <option value="member">member</option>
-                        <option value="zone_captain">zone captain (info)</option>
-                      </select>
+                    {!readOnly ? (
                       <Button size="sm" variant="ghost" onClick={() => void removeMember(member.id)}>Remove</Button>
-                    </div>
+                    ) : null}
                   </div>
                 ))}
-                {(detail?.members.length ?? 0) === 0 ? <p className="text-sm text-zinc-400">No members yet. Search on the left and add them.</p> : null}
+                {(detail?.members.length ?? 0) === 0 ? <p className="text-sm text-zinc-400">No members yet. Filter by sector/subsector on the left and assign them.</p> : null}
               </CardContent>
             </Card>
           </div>
 
           <Card>
-            <CardHeader><CardTitle>Ops shifts for this team</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Ops shifts for this space</CardTitle></CardHeader>
             <CardContent className="grid gap-2">
               {(detail?.shifts ?? []).map((shift) => (
-                <div key={shift.id} className="rounded-2xl border border-white/10 bg-black/25 px-3 py-3 text-sm">
+                <Link
+                  key={shift.id}
+                  href={href(`/admin/attendance?shiftId=${shift.id}`)}
+                  className="rounded-2xl border border-white/10 bg-black/25 px-3 py-3 text-sm transition hover:ring-[#e7c15a]/30"
+                >
                   <p className="font-medium text-white">{shift.name}</p>
-                  <p className="text-zinc-400">{shift.shift_date} · {String(shift.start_time).slice(0, 5)}–{String(shift.end_time).slice(0, 5)} · {shift.kind} · sheet {shift.sheet_status}</p>
-                </div>
+                  <p className="text-zinc-400">
+                    {shift.shift_date} · {String(shift.start_time).slice(0, 5)}–{String(shift.end_time).slice(0, 5)} · {shift.kind} · sheet {shift.sheet_status}
+                  </p>
+                </Link>
               ))}
-              {(detail?.shifts.length ?? 0) === 0 ? <p className="text-sm text-zinc-400">No ops shifts yet. Create one under Shifts and attach this team.</p> : null}
+              {(detail?.shifts.length ?? 0) === 0 ? (
+                <p className="text-sm text-zinc-400">No ops shifts yet. Create one under Shifts and attach this space.</p>
+              ) : null}
             </CardContent>
           </Card>
         </>

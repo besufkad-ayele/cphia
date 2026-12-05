@@ -15,6 +15,7 @@ import {
   sectorFilterValues,
   subsectorStorageColumn,
 } from '@/app/lib/admin/registration-filters';
+import { matchesSearch, personSearchFields } from '@/app/lib/admin/search';
 
 export type AttendancePeriodFilter = 'morning' | 'afternoon';
 
@@ -235,20 +236,7 @@ export async function loadAttendanceRows(
 
     if (search) {
       if (!person) continue;
-      const haystack = [
-        person.first_name,
-        person.middle_name,
-        person.last_name,
-        person.registration_id,
-        person.email,
-        person.phone,
-        person.fan_number,
-        person.sector,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-      if (!search.split(/\s+/).every((token) => haystack.includes(token))) continue;
+      if (!matchesSearch(search, personSearchFields(person))) continue;
     }
 
     const cohort = one(shift.ops_cohorts);
@@ -360,7 +348,7 @@ export async function loadApprovedVolunteers(
     return query as never;
   });
 
-  const search = (filters.search || '').trim().toLowerCase();
+  const search = (filters.search || '').trim();
   let rows = data;
   // Canonicalize sector labels so report grouping / client filters stay consistent.
   rows = rows.map((person) => ({
@@ -369,23 +357,7 @@ export async function loadApprovedVolunteers(
   }));
   if (!search) return rows;
 
-  const tokens = search.split(/\s+/).filter(Boolean);
-  return rows.filter((person) => {
-    const haystack = [
-      person.first_name,
-      person.middle_name,
-      person.last_name,
-      person.registration_id,
-      person.email,
-      person.phone,
-      person.fan_number,
-      person.sector,
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-    return tokens.every((token) => haystack.includes(token));
-  });
+  return rows.filter((person) => matchesSearch(search, personSearchFields(person)));
 }
 
 export function attendedCount(status: string) {

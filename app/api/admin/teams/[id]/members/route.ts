@@ -51,8 +51,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
     if (error) return dbError(error);
 
-    // Upsert with role update: PostgREST upsert may not update role on conflict depending on config.
-    // Explicitly set role for each id to keep zone_captain promotions working.
     await Promise.all(
       rows.map((row: { team_id: string; registration_id: string; role: typeof role }) =>
         supabase
@@ -81,35 +79,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireCapability(request, 'teams.members');
   if (!gate.ok) return gate.error;
-  const { id: teamId } = await params;
-  const body = await request.json().catch(() => ({}));
-  const memberId = String(body.memberId ?? '');
-  const roleRaw = String(body.role ?? '');
-  if (!memberId || !isTeamMemberRole(roleRaw)) {
-    return NextResponse.json({ error: 'INVALID' }, { status: 400 });
-  }
-
-  try {
-    const supabase = getSupabaseAdmin();
-    const { error } = await supabase
-      .from('ops_team_members')
-      .update({ role: roleRaw })
-      .eq('id', memberId)
-      .eq('team_id', teamId);
-    if (error) return dbError(error);
-    await logActivity({
-      actor: gate.session,
-      action: 'team.member.role',
-      summary: `${gate.session.fullName} set a team member role to ${roleRaw}`,
-      entityType: 'team',
-      entityId: teamId,
-      metadata: { memberId, role: roleRaw },
-      request,
-    });
-    return NextResponse.json({ ok: true });
-  } catch (error) {
-    return dbError(error as { message?: string });
-  }
+  void params;
+  void request;
+  return NextResponse.json(
+    {
+      error: 'INVALID',
+      message: 'Volunteer roster roles are members only. Assign supervisors and zone captains as desk accounts on the space.',
+    },
+    { status: 400 },
+  );
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

@@ -4,9 +4,16 @@ import { logActivity } from '@/app/lib/admin/activity';
 import { seedAbsentRows } from '@/app/lib/admin/attendance-sheet';
 import { dbError, requireCapability } from '@/app/lib/admin/guard';
 import { hasCapability, hasFeature } from '@/app/lib/admin/permissions';
-import { isAttendanceStatus, sanitizeSearch } from '@/app/lib/admin/ops';
+import { isAttendanceStatus, sanitizeSearch, type AttendanceStatus } from '@/app/lib/admin/ops';
+import { filterAndRankBySearch, personSearchFields } from '@/app/lib/admin/search';
 import { unauthorized, verifyAdminSession } from '@/app/lib/admin/session';
-import { assertSupervisorOwnsShift, supervisedTeamIds } from '@/app/lib/admin/team-scope';
+import {
+  assertSupervisorOwnsShift,
+  canLeadMarkAttendance,
+  canLeadSubmitAttendance,
+  isTeamScopedLead,
+  supervisedTeamIds,
+} from '@/app/lib/admin/team-scope';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -61,15 +68,17 @@ export async function GET(request: NextRequest) {
 
   const shiftId = request.nextUrl.searchParams.get('shiftId') || '';
   const search = sanitizeSearch(request.nextUrl.searchParams.get('q') || '');
-  const mode = request.nextUrl.searchParams.get('mode');
+  const scope = request.nextUrl.searchParams.get('scope') || '';
   const statusFilter = request.nextUrl.searchParams.get('status') || '';
+  const searchOnly = scope === 'search';
+  const metaOnly = scope === 'meta';
 
   try {
     const supabase = getSupabaseAdmin();
     const scopedTeamIds = await supervisedTeamIds(supabase, session);
     let shifts: ShiftListRow[] = [];
     let blocks: BlockListRow[] = [];
-    if (canAttendance) {
+    if (canAttendance && !searchOnly) {
       let shiftQuery = supabase
         .from('ops_shifts')
         .select('id, name, shift_date, start_time, end_time, location, capacity, kind, team_id, block_id, sheet_status, is_floor_default, cohort_id, ops_cohorts(name, code), ops_teams(name, code)')
@@ -120,7 +129,7 @@ export async function GET(request: NextRequest) {
       counts: Record<string, number>;
     } | null = null;
 
-    if (canAttendance && shiftId) {
+    if (canAttendance && shiftId && !searchOnly && !metaOnly) {
       const { data: shift, error: shiftError } = await supabase
         .from('ops_shifts')
         .select('id, name, kind, team_id, cohort_id, sheet_status, ops_cohorts(code), ops_teams(name, code)')
@@ -142,7 +151,7 @@ export async function GET(request: NextRequest) {
 
       const attendance = await supabase
         .from('ops_attendance')
-        .select('id, status, notes, checked_in_at, marked_by, registration_id, updated_at, registrations(id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)')
+        .select('id, status, notes, checked_in_at, marked_by, registration_id, updated_at, registrations(id, registration_id, first_name, middle_name, last_name, sector, email, phone, review_status)')
         .eq('shift_id', shiftId)
         .order('updated_at', { ascending: false });
       if (attendance.error) return dbError(attendance.error);
@@ -174,15 +183,26 @@ export async function GET(request: NextRequest) {
         }
       }
 
+      const redactCredentials = !isSuperAdmin;
       const allRows = approvedRows.map((row) => {
+        const personRaw = Array.isArray(row.registrations) ? row.registrations[0] : row.registrations;
+        let person: Record<string, unknown> | null =
+          personRaw && typeof personRaw === 'object' ? { ...(personRaw as Record<string, unknown>) } : null;
+        if (redactCredentials && person) {
+          delete person.email;
+          delete person.phone;
+        }
+
         if (!isSuperAdmin) {
-          const { marked_by: _markedBy, ...rest } = row;
+          const { marked_by: _markedBy, registrations: _regs, ...rest } = row;
           void _markedBy;
-          return rest;
+          void _regs;
+          return { ...rest, registrations: person };
         }
         const markedByName = row.marked_by ? markerNames.get(row.marked_by) || null : null;
         return {
           ...row,
+          registrations: person,
           marked_by_name: markedByName,
         };
       });
@@ -231,41 +251,35 @@ export async function GET(request: NextRequest) {
     }
 
     let matches: unknown[] = [];
-    if (search || mode === 'approved') {
-      let peopleQuery = supabase
+    // Search-only: never return the full approved cohort (was mode=approved / 5k preload).
+    if (search) {
+      const peopleQuery = supabase
         .from('registrations')
         .select('id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone')
         .eq('review_status', 'approved')
         .order('first_name', { ascending: true })
         .order('middle_name', { ascending: true })
-        .order('last_name', { ascending: true });
-
-      if (search) {
-        const tokens = search.split(/\s+/).filter(Boolean);
-        const clauses = [
-          `first_name.ilike.%${search}%`,
-          `middle_name.ilike.%${search}%`,
-          `last_name.ilike.%${search}%`,
-          `email.ilike.%${search}%`,
-          `registration_id.ilike.%${search}%`,
-          `phone.ilike.%${search}%`,
-          ...tokens.flatMap((token) => [
-            `first_name.ilike.%${token}%`,
-            `middle_name.ilike.%${token}%`,
-            `last_name.ilike.%${token}%`,
-            `registration_id.ilike.%${token}%`,
-            `phone.ilike.%${token}%`,
-            `email.ilike.%${token}%`,
-          ]),
-        ];
-        peopleQuery = peopleQuery.or([...new Set(clauses)].join(',')).limit(40);
-      } else {
-        peopleQuery = peopleQuery.limit(5000);
-      }
+        .order('last_name', { ascending: true })
+        .limit(2000);
 
       const people = await peopleQuery;
       if (people.error) return NextResponse.json({ error: 'FETCH_FAILED' }, { status: 500 });
-      matches = people.data ?? [];
+      const pool = people.data ?? [];
+      const ranked = filterAndRankBySearch(pool, search, (person) => [
+        ...personSearchFields(person),
+        ...(person.health_subsectors ?? []),
+        ...(person.role_subsectors ?? []),
+      ], { limit: 40 });
+      if (session.role === 'super_admin') {
+        matches = ranked;
+      } else {
+        matches = ranked.map((person) => {
+          const { email: _email, phone: _phone, ...safe } = person;
+          void _email;
+          void _phone;
+          return safe;
+        });
+      }
     }
 
     return NextResponse.json({
@@ -277,23 +291,72 @@ export async function GET(request: NextRequest) {
       defaultShiftId,
       defaultBlockId,
       lastPresentByPerson,
+      leadAccess: {
+        scoped: isTeamScopedLead(session),
+        canMark: canLeadMarkAttendance(session),
+        canSubmit: canLeadSubmitAttendance(session),
+      },
     });
   } catch (error) {
     return dbError(error as { message?: string });
   }
 }
 
+type MarkInput = {
+  registrationId: string;
+  status: AttendanceStatus;
+  notes: string;
+};
+
+function parseMarks(body: Record<string, unknown>): { shiftId: string; marks: MarkInput[] } | null {
+  const shiftId = String(body.shiftId ?? '').trim();
+  if (!shiftId) return null;
+
+  if (Array.isArray(body.marks)) {
+    const marks: MarkInput[] = [];
+    for (const item of body.marks) {
+      if (!item || typeof item !== 'object') continue;
+      const row = item as Record<string, unknown>;
+      const registrationId = String(row.registrationId ?? '').trim();
+      const status = String(row.status ?? '');
+      if (!registrationId || !isAttendanceStatus(status)) continue;
+      marks.push({
+        registrationId,
+        status,
+        notes: String(row.notes ?? '').trim().slice(0, 400),
+      });
+    }
+    return marks.length ? { shiftId, marks } : null;
+  }
+
+  const registrationId = String(body.registrationId ?? '').trim();
+  const status = String(body.status ?? '');
+  if (!registrationId || !isAttendanceStatus(status)) return null;
+  return {
+    shiftId,
+    marks: [{
+      registrationId,
+      status,
+      notes: String(body.notes ?? '').trim().slice(0, 400),
+    }],
+  };
+}
+
 export async function POST(request: NextRequest) {
   const gate = await requireCapability(request, 'attendance.mark');
   if (!gate.ok) return gate.error;
-  const body = await request.json().catch(() => ({}));
-  const shiftId = String(body.shiftId ?? '');
-  const registrationId = String(body.registrationId ?? '');
-  const status = String(body.status ?? '');
-  const notes = String(body.notes ?? '').trim().slice(0, 400);
-  if (!shiftId || !registrationId || !isAttendanceStatus(status)) {
+  if (!canLeadMarkAttendance(gate.session)) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN', message: 'Your role cannot mark attendance on operational spaces.' },
+      { status: 403 },
+    );
+  }
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const parsed = parseMarks(body);
+  if (!parsed) {
     return NextResponse.json({ error: 'INVALID' }, { status: 400 });
   }
+  const { shiftId, marks } = parsed;
 
   try {
     const supabase = getSupabaseAdmin();
@@ -326,15 +389,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const registrationIds = [...new Set(marks.map((mark) => mark.registrationId))];
     if (shift.kind === 'ops' && shift.team_id) {
-      const { data: member, error: memberError } = await supabase
+      const { data: members, error: memberError } = await supabase
         .from('ops_team_members')
-        .select('id')
+        .select('registration_id')
         .eq('team_id', shift.team_id)
-        .eq('registration_id', registrationId)
-        .maybeSingle();
+        .in('registration_id', registrationIds);
       if (memberError) return dbError(memberError);
-      if (!member) {
+      const allowed = new Set((members ?? []).map((member) => member.registration_id));
+      const outsider = registrationIds.find((id) => !allowed.has(id));
+      if (outsider) {
         return NextResponse.json(
           { error: 'NOT_ON_TEAM', message: 'That volunteer is not on this floor team.' },
           { status: 400 },
@@ -342,62 +407,110 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const { data: volunteer, error: volunteerError } = await supabase
+    const { data: volunteers, error: volunteerError } = await supabase
       .from('registrations')
       .select('id, first_name, middle_name, last_name, registration_id, review_status')
-      .eq('id', registrationId)
-      .maybeSingle();
+      .in('id', registrationIds);
     if (volunteerError) return dbError(volunteerError);
-    if (!volunteer) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
-    if (volunteer.review_status !== 'approved') {
-      return NextResponse.json({ error: 'NOT_APPROVED', message: 'Only approved volunteers can be marked on attendance.' }, { status: 400 });
+    const volunteerById = new Map((volunteers ?? []).map((volunteer) => [volunteer.id, volunteer]));
+    for (const id of registrationIds) {
+      const volunteer = volunteerById.get(id);
+      if (!volunteer) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+      if (volunteer.review_status !== 'approved') {
+        return NextResponse.json(
+          { error: 'NOT_APPROVED', message: 'Only approved volunteers can be marked on attendance.' },
+          { status: 400 },
+        );
+      }
     }
 
-    const { data: existing } = await supabase
-      .from('ops_attendance')
-      .select('status')
-      .eq('shift_id', shiftId)
-      .eq('registration_id', registrationId)
-      .maybeSingle();
+    const now = new Date().toISOString();
+    const rows = marks.map((mark) => ({
+      shift_id: shiftId,
+      registration_id: mark.registrationId,
+      status: mark.status,
+      notes: mark.notes,
+      marked_by: gate.session.id,
+      checked_in_at: mark.status === 'present' || mark.status === 'late' ? now : null,
+      updated_at: now,
+    }));
 
-    const { error } = await supabase.from('ops_attendance').upsert(
-      {
-        shift_id: shiftId,
-        registration_id: registrationId,
-        status,
-        notes,
-        marked_by: gate.session.id,
-        checked_in_at: status === 'present' || status === 'late' ? new Date().toISOString() : null,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'shift_id,registration_id' },
-    );
+    const { error } = await supabase.from('ops_attendance').upsert(rows, {
+      onConflict: 'shift_id,registration_id',
+    });
     if (error) return dbError(error);
-    const personName = volunteerDisplayName(volunteer);
-    const publicId = String(volunteer.registration_id || '');
+
+    if (marks.length === 1) {
+      const mark = marks[0]!;
+      const volunteer = volunteerById.get(mark.registrationId)!;
+      const personName = volunteerDisplayName(volunteer);
+      const publicId = String(volunteer.registration_id || '');
+      await logActivity({
+        actor: gate.session,
+        action: 'attendance.mark',
+        summary: `${gate.session.fullName} marked ${personName}${publicId ? ` (${publicId})` : ''} as ${mark.status}`,
+        entityType: 'registration',
+        entityId: mark.registrationId,
+        subject: {
+          id: volunteer.id,
+          registrationId: publicId,
+          name: personName,
+        },
+        metadata: {
+          shiftId,
+          registrationId: mark.registrationId,
+          status: mark.status,
+          notes: mark.notes,
+          publicId,
+          personName,
+        },
+        request,
+      });
+      return NextResponse.json({
+        ok: true,
+        status: mark.status,
+        count: 1,
+        person: {
+          id: volunteer.id,
+          registration_id: volunteer.registration_id,
+          name: personName,
+        },
+      });
+    }
+
     await logActivity({
       actor: gate.session,
-      action: 'attendance.mark',
-      summary: `${gate.session.fullName} marked ${personName}${publicId ? ` (${publicId})` : ''} as ${status}`,
-      entityType: 'registration',
-      entityId: registrationId,
-      subject: {
-        id: volunteer.id,
-        registrationId: publicId,
-        name: personName,
+      action: 'attendance.mark_batch',
+      summary: `${gate.session.fullName} submitted ${marks.length} attendance marks`,
+      entityType: 'shift',
+      entityId: shiftId,
+      subject: { id: shiftId, name: `Shift ${shiftId}` },
+      metadata: {
+        shiftId,
+        count: marks.length,
+        statuses: marks.reduce<Record<string, number>>((acc, mark) => {
+          acc[mark.status] = (acc[mark.status] || 0) + 1;
+          return acc;
+        }, {}),
       },
-      metadata: { shiftId, registrationId, status, notes, publicId, personName },
       request,
     });
+
     return NextResponse.json({
       ok: true,
-      status,
-      previousStatus: existing?.status ?? null,
-      person: {
-        id: volunteer.id,
-        registration_id: volunteer.registration_id,
-        name: volunteerDisplayName(volunteer),
-      },
+      count: marks.length,
+      marks: marks.map((mark) => {
+        const volunteer = volunteerById.get(mark.registrationId)!;
+        return {
+          registrationId: mark.registrationId,
+          status: mark.status,
+          person: {
+            id: volunteer.id,
+            registration_id: volunteer.registration_id,
+            name: volunteerDisplayName(volunteer),
+          },
+        };
+      }),
     });
   } catch (error) {
     return dbError(error as { message?: string });

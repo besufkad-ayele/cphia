@@ -1,7 +1,26 @@
+import { uploadFileDirect } from '@/app/lib/storage/direct-upload';
+import type { UploadSlot } from '@/app/lib/storage/volunteer-photos';
 import type { StoredPhoto } from '../types';
 import type { RegistrationSubmissionPayload } from '../schema';
 
-export function buildRegistrationFormData(
+async function uploadStored(slot: UploadSlot, stored: StoredPhoto, objectPrefix: string) {
+  const mime = stored.type || 'image/jpeg';
+  const file =
+    stored.blob instanceof File && stored.blob.type
+      ? stored.blob
+      : new File([stored.blob], stored.fileName || 'upload.jpg', {
+          type: mime,
+          lastModified: Date.now(),
+        });
+  return uploadFileDirect({
+    file,
+    slot,
+    intentUrl: '/api/register/upload-intent',
+    objectPrefix,
+  });
+}
+
+export async function buildRegistrationFormData(
   payload: RegistrationSubmissionPayload,
   photo: StoredPhoto | null,
   extras?: {
@@ -13,47 +32,7 @@ export function buildRegistrationFormData(
     secondIdPhoto?: StoredPhoto | null;
     bankOwnerIdPhoto?: StoredPhoto | null;
   },
-): FormData {
-  const keys: { [K in keyof RegistrationSubmissionPayload]: true } = {
-    agree: true,
-    firstName: true,
-    middleName: true,
-    lastName: true,
-    fullNameAmharic: true,
-    sex: true,
-    age: true,
-    nationality: true,
-    fanNumber: true,
-    secondIdType: true,
-    secondIdNumber: true,
-    phone: true,
-    secondaryPhone: true,
-    phoneIsWhatsApp: true,
-    whatsappNumber: true,
-    whatsappNo: true,
-    email: true,
-    confirmEmail: true,
-    residenceRegion: true,
-    residenceCity: true,
-    residenceDetail: true,
-    profession: true,
-    educationLevel: true,
-    emergencyName: true,
-    emergencyPhone: true,
-    emergencyRelationship: true,
-    languages: true,
-    sector: true,
-    healthSubsectors: true,
-    bankName: true,
-    bankAccountName: true,
-    bankAccountNumber: true,
-    bankAccountOtherOwner: true,
-    ureportRegistered: true,
-    uiLanguage: true,
-    idempotencyKey: true,
-  };
-  void keys;
-
+): Promise<FormData> {
   const formData = new FormData();
   formData.append('agree', String(payload.agree));
   formData.append('firstName', payload.firstName);
@@ -98,24 +77,33 @@ export function buildRegistrationFormData(
   if (extras?.deviceFingerprintHash) {
     formData.append('deviceFingerprintHash', extras.deviceFingerprintHash);
   }
-  function appendStored(key: string, stored: StoredPhoto) {
-    const mime = stored.type || 'image/jpeg';
-    const file =
-      stored.blob instanceof File && stored.blob.type
-        ? stored.blob
-        : new File([stored.blob], stored.fileName || 'upload.bin', {
-            type: mime,
-            lastModified: Date.now(),
-          });
-    formData.append(key, file, stored.fileName || file.name);
-  }
 
-  if (photo) appendStored('photo', photo);
-  if (extras?.ureportScreenshot) appendStored('ureportScreenshot', extras.ureportScreenshot);
-  if (extras?.fanPhoto) appendStored('fanPhoto', extras.fanPhoto);
-  if (extras?.fanPhotoBack) appendStored('fanPhotoBack', extras.fanPhotoBack);
-  if (extras?.secondIdPhoto) appendStored('secondIdPhoto', extras.secondIdPhoto);
-  if (extras?.bankOwnerIdPhoto) appendStored('bankOwnerIdPhoto', extras.bankOwnerIdPhoto);
+  const prefix = payload.idempotencyKey;
+
+  if (!photo) throw new Error('Volunteer photo is required.');
+  const photoUpload = await uploadStored('photo', photo, prefix);
+  formData.append('photoPath', photoUpload.path);
+
+  if (extras?.fanPhoto) {
+    const uploaded = await uploadStored('fanPhoto', extras.fanPhoto, prefix);
+    formData.append('fanPhotoPath', uploaded.path);
+  }
+  if (extras?.fanPhotoBack) {
+    const uploaded = await uploadStored('fanPhotoBack', extras.fanPhotoBack, prefix);
+    formData.append('fanPhotoBackPath', uploaded.path);
+  }
+  if (extras?.secondIdPhoto) {
+    const uploaded = await uploadStored('secondIdPhoto', extras.secondIdPhoto, prefix);
+    formData.append('secondIdPhotoPath', uploaded.path);
+  }
+  if (extras?.bankOwnerIdPhoto) {
+    const uploaded = await uploadStored('bankOwnerIdPhoto', extras.bankOwnerIdPhoto, prefix);
+    formData.append('bankOwnerIdPhotoPath', uploaded.path);
+  }
+  if (extras?.ureportScreenshot) {
+    const uploaded = await uploadStored('ureportScreenshot', extras.ureportScreenshot, prefix);
+    formData.append('ureportScreenshotPath', uploaded.path);
+  }
 
   return formData;
 }

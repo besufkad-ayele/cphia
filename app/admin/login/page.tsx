@@ -63,7 +63,9 @@ export default function AdminLoginPage() {
         <CphiaLogo href="/admin/login" className="h-12 w-auto max-w-[210px] object-contain object-left" alt="CPHIA desk" />
         <p className="mt-6 text-[11px] font-semibold tracking-[0.22em] text-[#e7c15a]">VOLUNTEER DESK</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">Sign in</h1>
-        <p className="mt-2 text-sm leading-6 text-zinc-400">Open the CPHIA-26 cohort: attendance, shifts, forms, and the people running them.</p>
+        <p className="mt-2 text-sm leading-6 text-zinc-400">
+          Open the CPHIA-26 cohort: attendance, shifts, forms, and the people running them. Desk sessions last 12 hours on this device.
+        </p>
 
         <form method="post" action="/admin/login" onSubmit={handleSubmit} autoComplete="on" className="mt-7 grid gap-4">
           <label className="grid gap-1.5 text-sm text-zinc-300" htmlFor="email">
@@ -110,8 +112,10 @@ export default function AdminLoginPage() {
               className="mt-0.5 size-4 accent-[#e7c15a]"
             />
             <span>
-              Remember email and password on this browser
-              <span className="mt-0.5 block text-xs text-zinc-500">Stored only on this device. Uncheck to forget them after sign-in.</span>
+              Save local password on this device
+              <span className="mt-0.5 block text-xs text-zinc-500">
+                Keeps email and password in this browser so you can sign back in quickly. The desk session itself lasts 12 hours.
+              </span>
             </span>
           </label>
           {error ? <p className="text-sm font-medium text-red-300">{error}</p> : null}

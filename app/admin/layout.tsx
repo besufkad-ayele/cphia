@@ -24,8 +24,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     if (pathname === '/admin/login') return;
+    let cancelled = false;
     fetch('/api/admin/me')
       .then(async (response) => {
+        if (cancelled) return null;
+        // Only a real auth rejection should bounce to login — network/DB blips keep the desk open.
         if (response.status === 401) {
           window.location.replace('/admin/login');
           return null;
@@ -33,17 +36,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         return response.ok ? response.json() : null;
       })
       .then((payload) => {
-        if (payload?.email) {
-          setAdmin({
-            fullName: payload.fullName,
-            email: payload.email,
-            role: payload.role,
-            roleKey: payload.roleKey || payload.role,
-            permissions: Array.isArray(payload.permissions) ? payload.permissions : [],
-          });
-        }
+        if (cancelled || !payload?.email) return;
+        setAdmin({
+          fullName: payload.fullName,
+          email: payload.email,
+          role: payload.role,
+          roleKey: payload.roleKey || payload.role,
+          permissions: Array.isArray(payload.permissions) ? payload.permissions : [],
+        });
       })
       .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
   }, [pathname]);
 
   return (

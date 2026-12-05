@@ -19,7 +19,11 @@ import {
   mapRpcFailure,
   messageForRegisterCode,
 } from '@/app/lib/registration-errors';
-import { extensionForMime, uploadVolunteerPhoto } from '@/app/lib/storage/volunteer-photos';
+import {
+  extensionForMime,
+  uploadVolunteerPhoto,
+  volunteerPhotoExists,
+} from '@/app/lib/storage/volunteer-photos';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -87,6 +91,10 @@ function toSummary(row: RegistrationRow): RegistrationSummary {
 const SELECT_COLS =
   'id, registration_id, first_name, middle_name, last_name, email, sector, health_subsectors, role_subsectors, residence_region, email_status, device_flag, review_status, review_note, created_at, ui_language, phone, secondary_phone, fan_number, bank_name, cohort';
 
+/** List/index chips — omit bank / secondary phone / ui language from the cohort dump. */
+const SELECT_COLS_LITE =
+  'id, registration_id, first_name, middle_name, last_name, email, sector, health_subsectors, role_subsectors, residence_region, email_status, device_flag, review_status, review_note, created_at, phone, fan_number, cohort';
+
 export async function GET(request: NextRequest) {
   const gate = await requireFeature(request, 'volunteers');
   if (!gate.ok) return gate.error;
@@ -95,45 +103,53 @@ export async function GET(request: NextRequest) {
   const statusParam = url.searchParams.get('status');
   const searchParam = url.searchParams.get('search');
   const mode = url.searchParams.get('mode');
+  const indexMode = mode === 'index' || mode === 'index-lite';
   const page = Math.max(1, Number(url.searchParams.get('page') || 1));
-  const pageSize = Math.min(mode === 'index' ? 20000 : 100, Math.max(10, Number(url.searchParams.get('pageSize') || 25)));
+  const pageSize = Math.min(indexMode ? 20000 : 100, Math.max(10, Number(url.searchParams.get('pageSize') || 25)));
   const status = statusParam && isAdminStatus(statusParam) ? statusParam : null;
   const search = searchParam ? sanitizeSearch(searchParam) : '';
   const sector = parseSector(url.searchParams.get('sector'));
   const subsector = parseSubsector(url.searchParams.get('subsector'));
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
-  const filters = { status, search: mode === 'index' ? '' : search, sector, subsector };
+  const filters = { status, search: indexMode ? '' : search, sector, subsector };
 
   try {
     const supabase = getSupabaseAdmin();
 
-    function buildListQuery() {
-      let query = supabase.from('registrations').select(SELECT_COLS, { count: 'exact' });
+    function buildListQuery(lite: boolean) {
+      const cols = lite ? SELECT_COLS_LITE : SELECT_COLS;
+      let query = supabase.from('registrations').select(cols, { count: 'exact' });
       query = applyNameSort(query as never) as typeof query;
       query = applyRegistrationFilters(query as never, filters) as typeof query;
       return query;
     }
 
-    if (mode === 'index') {
+    if (indexMode) {
+      const lite = mode === 'index-lite';
       const [{ rows, total }, metrics] = await Promise.all([
-        fetchAllPaged<RegistrationRow>(() => buildListQuery() as never),
+        fetchAllPaged<RegistrationRow>(() => buildListQuery(lite) as never),
         registrationStatusMetrics(supabase, { search: '', sector, subsector }),
       ]);
 
       return NextResponse.json({
-        registrations: rows.map((row) => toSummary(row)),
+        registrations: rows.map((row) => toSummary({
+          ...row,
+          secondary_phone: row.secondary_phone ?? null,
+          bank_name: row.bank_name ?? null,
+          ui_language: row.ui_language ?? null,
+        })),
         metrics,
         page: 1,
         pageSize: rows.length,
         total,
-        mode: 'index',
+        mode: lite ? 'index-lite' : 'index',
         filters: { sector, subsector, status, search: '' },
       });
     }
 
     const [{ data, error, count }, metrics] = await Promise.all([
-      buildListQuery().range(from, to),
+      buildListQuery(false).range(from, to),
       registrationStatusMetrics(supabase, { search, sector, subsector }),
     ]);
 
@@ -143,7 +159,7 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({
-      registrations: ((data ?? []) as RegistrationRow[]).map((row) => toSummary(row)),
+      registrations: ((data ?? []) as unknown as RegistrationRow[]).map((row) => toSummary(row)),
       metrics,
       page,
       pageSize,
@@ -173,6 +189,12 @@ export async function POST(request: NextRequest) {
         || key === 'fanPhotoBack'
         || key === 'secondIdPhoto'
         || key === 'bankOwnerIdPhoto'
+        || key === 'photoPath'
+        || key === 'ureportScreenshotPath'
+        || key === 'fanPhotoPath'
+        || key === 'fanPhotoBackPath'
+        || key === 'secondIdPhotoPath'
+        || key === 'bankOwnerIdPhotoPath'
       ) continue;
       if (key === 'languages' || key === 'healthSubsectors') {
         payload[key] = JSON.parse(String(value));
@@ -210,49 +232,70 @@ export async function POST(request: NextRequest) {
       ? String(formData.get('reviewStatus'))
       : 'approved';
 
-    async function requireUpload(
-      field: string,
+    async function resolveUpload(
+      pathField: string,
+      fileField: string,
       suffix: string,
       missingCode: string,
+      required: boolean,
       options?: { imagesOnly?: boolean },
-    ) {
-      const file = formData.get(field);
-      if (!file || typeof file === 'string') return { error: missingCode };
-      const attachment = file as File;
-      const extension = extensionForMime(attachment.type);
-      return uploadVolunteerPhoto(attachment, `admin-new-${registration.idempotencyKey}${suffix}.${extension}`, options);
-    }
-
-    const uploaded = await requireUpload('photo', '', 'PHOTO_REQUIRED', { imagesOnly: true });
-    if ('error' in uploaded) {
-      const code = String(uploaded.error || 'REGISTRATION_FAILED');
-      return jsonError(code, code === 'UPLOAD_FAILED' ? 502 : 400);
-    }
-
-    const fanUploaded = await requireUpload('fanPhoto', '-fan', 'FAN_PHOTO_REQUIRED');
-    if ('error' in fanUploaded) {
-      const code = String(fanUploaded.error || 'REGISTRATION_FAILED');
-      return jsonError(code, code === 'UPLOAD_FAILED' ? 502 : 400);
-    }
-
-    let fanBackPath: string | null = null;
-    const fanBackFile = formData.get('fanPhotoBack');
-    if (fanBackFile && typeof fanBackFile !== 'string' && (fanBackFile as File).size) {
-      const attachment = fanBackFile as File;
-      const extension = extensionForMime(attachment.type);
-      const fanBackUploaded = await uploadVolunteerPhoto(attachment, `admin-new-${registration.idempotencyKey}-fan-back.${extension}`);
-      if ('error' in fanBackUploaded) {
-        const code = String(fanBackUploaded.error || 'REGISTRATION_FAILED');
-        return jsonError(code, code === 'UPLOAD_FAILED' ? 502 : 400);
+    ): Promise<{ path: string } | { error: string } | { path: null }> {
+      const directPath = String(formData.get(pathField) || '').trim();
+      if (directPath) {
+        if (!(await volunteerPhotoExists(directPath))) return { error: 'UPLOAD_FAILED' };
+        return { path: directPath };
       }
-      fanBackPath = fanBackUploaded.path;
+      const file = formData.get(fileField);
+      if (file && typeof file !== 'string' && (file as File).size) {
+        const attachment = file as File;
+        const extension = extensionForMime(attachment.type);
+        const uploaded = await uploadVolunteerPhoto(
+          attachment,
+          `admin-new-${registration.idempotencyKey}${suffix}.${extension}`,
+          options,
+        );
+        if ('error' in uploaded) return { error: String(uploaded.error || 'UPLOAD_FAILED') };
+        return { path: uploaded.path };
+      }
+      if (required) return { error: missingCode };
+      return { path: null };
     }
+
+    const uploaded = await resolveUpload('photoPath', 'photo', '', 'PHOTO_REQUIRED', true, { imagesOnly: true });
+    if ('error' in uploaded || !uploaded.path) {
+      const code = String(('error' in uploaded && uploaded.error) || 'PHOTO_REQUIRED');
+      return jsonError(code, code === 'UPLOAD_FAILED' ? 502 : 400);
+    }
+
+    const fanUploaded = await resolveUpload('fanPhotoPath', 'fanPhoto', '-fan', 'FAN_PHOTO_REQUIRED', true);
+    if ('error' in fanUploaded || !fanUploaded.path) {
+      const code = String(('error' in fanUploaded && fanUploaded.error) || 'FAN_PHOTO_REQUIRED');
+      return jsonError(code, code === 'UPLOAD_FAILED' ? 502 : 400);
+    }
+
+    const fanBackResolved = await resolveUpload(
+      'fanPhotoBackPath',
+      'fanPhotoBack',
+      '-fan-back',
+      'INVALID_PHOTO',
+      false,
+    );
+    if ('error' in fanBackResolved) {
+      return jsonError(fanBackResolved.error, fanBackResolved.error === 'UPLOAD_FAILED' ? 502 : 400);
+    }
+    const fanBackPath = fanBackResolved.path;
 
     let secondIdPath: string | null = null;
     if (registration.secondIdType && registration.secondIdNumber) {
-      const secondUploaded = await requireUpload('secondIdPhoto', '-second-id', 'SECOND_ID_PHOTO_REQUIRED');
-      if ('error' in secondUploaded) {
-        const code = String(secondUploaded.error || 'REGISTRATION_FAILED');
+      const secondUploaded = await resolveUpload(
+        'secondIdPhotoPath',
+        'secondIdPhoto',
+        '-second-id',
+        'SECOND_ID_PHOTO_REQUIRED',
+        true,
+      );
+      if ('error' in secondUploaded || !secondUploaded.path) {
+        const code = String(('error' in secondUploaded && secondUploaded.error) || 'SECOND_ID_PHOTO_REQUIRED');
         return jsonError(code, code === 'UPLOAD_FAILED' ? 502 : 400);
       }
       secondIdPath = secondUploaded.path;
@@ -260,9 +303,15 @@ export async function POST(request: NextRequest) {
 
     let bankOwnerPath: string | null = null;
     if (registration.bankAccountOtherOwner) {
-      const ownerUploaded = await requireUpload('bankOwnerIdPhoto', '-bank-owner', 'BANK_OWNER_ID_REQUIRED');
-      if ('error' in ownerUploaded) {
-        const code = String(ownerUploaded.error || 'REGISTRATION_FAILED');
+      const ownerUploaded = await resolveUpload(
+        'bankOwnerIdPhotoPath',
+        'bankOwnerIdPhoto',
+        '-bank-owner',
+        'BANK_OWNER_ID_REQUIRED',
+        true,
+      );
+      if ('error' in ownerUploaded || !ownerUploaded.path) {
+        const code = String(('error' in ownerUploaded && ownerUploaded.error) || 'BANK_OWNER_ID_REQUIRED');
         return jsonError(code, code === 'UPLOAD_FAILED' ? 502 : 400);
       }
       bankOwnerPath = ownerUploaded.path;
@@ -270,9 +319,15 @@ export async function POST(request: NextRequest) {
 
     let ureportPath: string | null = null;
     if (registration.ureportRegistered) {
-      const ureportUpload = await requireUpload('ureportScreenshot', '-ureport', 'UREPORT_SCREENSHOT_REQUIRED');
-      if ('error' in ureportUpload) {
-        const code = String(ureportUpload.error || 'REGISTRATION_FAILED');
+      const ureportUpload = await resolveUpload(
+        'ureportScreenshotPath',
+        'ureportScreenshot',
+        '-ureport',
+        'UREPORT_SCREENSHOT_REQUIRED',
+        true,
+      );
+      if ('error' in ureportUpload || !ureportUpload.path) {
+        const code = String(('error' in ureportUpload && ureportUpload.error) || 'UREPORT_SCREENSHOT_REQUIRED');
         return jsonError(code, code === 'UPLOAD_FAILED' ? 502 : 400);
       }
       ureportPath = ureportUpload.path;

@@ -109,8 +109,9 @@ export async function isDeviceSessionActive(adminId: string, sessionId: string) 
       .eq('id', sessionId)
       .eq('admin_id', adminId)
       .maybeSingle();
-    if (isMissingDeviceSessionsTable(error)) return true;
-    if (error || !data) return false;
+    // Transient DB / schema issues must not force a desk logout.
+    if (error || isMissingDeviceSessionsTable(error)) return true;
+    if (!data) return false;
     return !data.revoked_at;
   } catch {
     return true;

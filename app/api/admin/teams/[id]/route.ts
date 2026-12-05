@@ -2,11 +2,21 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
 import { dbError, requireCapability } from '@/app/lib/admin/guard';
-import { isTeamStatus } from '@/app/lib/admin/ops';
-import { isTeamScopedSupervisor, supervisedTeamIds } from '@/app/lib/admin/team-scope';
+import { teamPayload } from '@/app/lib/admin/team-payload';
+import { isTeamScopedLead, supervisedTeamIds } from '@/app/lib/admin/team-scope';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 export const runtime = 'nodejs';
+
+function assertNoDualSupervisor(
+  supervisorAdminId: string | null,
+  coSupervisorAdminId: string | null,
+) {
+  if (supervisorAdminId && coSupervisorAdminId && supervisorAdminId === coSupervisorAdminId) {
+    return 'The same account cannot be both supervisor and co-supervisor on one space.';
+  }
+  return null;
+}
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireCapability(request, 'teams.view');
@@ -17,7 +27,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const supabase = getSupabaseAdmin();
     const { data: team, error } = await supabase
       .from('ops_teams')
-      .select('id, cohort_id, name, code, description, supervisor_admin_id, status, created_at, ops_cohorts(id, name, code)')
+      .select(
+        'id, cohort_id, name, code, description, sector, subsector, supervisor_admin_id, co_supervisor_admin_id, status, created_at, ops_cohorts(id, name, code)',
+      )
       .eq('id', id)
       .maybeSingle();
     if (error) return dbError(error);
@@ -25,13 +37,23 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     const scopedTeamIds = await supervisedTeamIds(supabase, gate.session);
     if (scopedTeamIds && !scopedTeamIds.includes(id)) {
-      return NextResponse.json({ error: 'FORBIDDEN', message: 'You can only open teams you supervise.' }, { status: 403 });
+      return NextResponse.json(
+        { error: 'FORBIDDEN', message: 'You can only open operational spaces you are assigned to.' },
+        { status: 403 },
+      );
     }
 
-    const [members, admins, shifts] = await Promise.all([
+    const [members, leads, admins, shifts] = await Promise.all([
       supabase
         .from('ops_team_members')
-        .select('id, role, registration_id, registrations(id, registration_id, first_name, middle_name, last_name, sector, email, phone, review_status)')
+        .select(
+          'id, role, registration_id, registrations(id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
+        )
+        .eq('team_id', id)
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('ops_team_leads')
+        .select('id, role, admin_id, admins(id, full_name, email, role_key, status)')
         .eq('team_id', id)
         .order('created_at', { ascending: true }),
       supabase.from('admins').select('id, full_name, email, status, role_key').eq('status', 'active').order('full_name'),
@@ -42,23 +64,49 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         .order('shift_date', { ascending: true }),
     ]);
     if (members.error) return dbError(members.error);
+    if (leads.error) return dbError(leads.error);
+
+    const isScoped = isTeamScopedLead(gate.session);
+    const isSuperAdmin = gate.session.role === 'super_admin';
 
     return NextResponse.json({
       team,
       members: (members.data ?? []).map((row) => {
         const person = Array.isArray(row.registrations) ? row.registrations[0] : row.registrations;
+        if (!person) {
+          return { id: row.id, role: row.role, registrationId: row.registration_id, person: null };
+        }
+        if (isSuperAdmin) {
+          return { id: row.id, role: row.role, registrationId: row.registration_id, person };
+        }
+        // Leads see roster identity for attendance; credentials stay superadmin-only.
+        const { email: _email, phone: _phone, ...safe } = person as typeof person & {
+          email?: string;
+          phone?: string;
+        };
+        void _email;
+        void _phone;
         return {
           id: row.id,
           role: row.role,
           registrationId: row.registration_id,
-          person,
+          person: isScoped ? safe : person,
         };
       }),
-      admins: isTeamScopedSupervisor(gate.session)
+      leads: (leads.data ?? []).map((row) => {
+        const admin = Array.isArray(row.admins) ? row.admins[0] : row.admins;
+        return {
+          id: row.id,
+          role: row.role,
+          adminId: row.admin_id,
+          admin,
+        };
+      }),
+      admins: isScoped
         ? (admins.data ?? []).filter((admin) => admin.id === gate.session.id)
         : admins.data ?? [],
       shifts: shifts.data ?? [],
-      readOnly: isTeamScopedSupervisor(gate.session),
+      readOnly: isScoped,
     });
   } catch (error) {
     return dbError(error as { message?: string });
@@ -70,32 +118,55 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!gate.ok) return gate.error;
   const { id } = await params;
   const body = await request.json().catch(() => ({}));
-  const status = String(body.status ?? 'active');
-  const payload = {
-    cohort_id: String(body.cohortId ?? ''),
-    name: String(body.name ?? '').trim().slice(0, 120),
-    code: String(body.code ?? '').trim().slice(0, 40),
-    description: String(body.description ?? '').trim().slice(0, 2000),
-    supervisor_admin_id: body.supervisorAdminId ? String(body.supervisorAdminId) : null,
-    status: isTeamStatus(status) ? status : 'active',
-  };
+  const parsed = teamPayload(body);
+  if ('error' in parsed) {
+    return NextResponse.json({ error: 'DUAL_ROLE', message: parsed.error }, { status: 400 });
+  }
+  const payload = parsed;
+  const dual = assertNoDualSupervisor(payload.supervisor_admin_id, payload.co_supervisor_admin_id);
+  if (dual) {
+    return NextResponse.json({ error: 'DUAL_ROLE', message: dual }, { status: 400 });
+  }
   if (!payload.cohort_id || !payload.name) {
     return NextResponse.json({ error: 'INVALID', message: 'Name and cohort are required.' }, { status: 400 });
   }
 
   try {
     const supabase = getSupabaseAdmin();
+
+    const leadAdminIds = [payload.supervisor_admin_id, payload.co_supervisor_admin_id].filter(Boolean) as string[];
+    if (leadAdminIds.length) {
+      const { data: existingLeads, error: leadError } = await supabase
+        .from('ops_team_leads')
+        .select('admin_id, role')
+        .eq('team_id', id)
+        .in('admin_id', leadAdminIds);
+      if (leadError) return dbError(leadError);
+      if ((existingLeads ?? []).length) {
+        return NextResponse.json(
+          {
+            error: 'DUAL_ROLE',
+            message: 'That account is already a zone captain on this space. No dual roles.',
+          },
+          { status: 400 },
+        );
+      }
+    }
+
     const { error } = await supabase.from('ops_teams').update(payload).eq('id', id);
     if (error) {
       if (error.code === '23505') {
-        return NextResponse.json({ error: 'DUPLICATE', message: 'That team name already exists on this event.' }, { status: 400 });
+        return NextResponse.json(
+          { error: 'DUPLICATE', message: 'That space name already exists on this event.' },
+          { status: 400 },
+        );
       }
       return dbError(error);
     }
     await logActivity({
       actor: gate.session,
       action: 'team.update',
-      summary: `${gate.session.fullName} updated team “${payload.name}”`,
+      summary: `${gate.session.fullName} updated operational space “${payload.name}”`,
       entityType: 'team',
       entityId: id,
       metadata: payload,
@@ -118,7 +189,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     await logActivity({
       actor: gate.session,
       action: 'team.delete',
-      summary: `${gate.session.fullName} deleted a floor team`,
+      summary: `${gate.session.fullName} deleted an operational space`,
       entityType: 'team',
       entityId: id,
       request,

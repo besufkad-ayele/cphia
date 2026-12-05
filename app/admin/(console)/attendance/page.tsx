@@ -1,15 +1,17 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Settings2 } from 'lucide-react';
+import { ClipboardList, IdCard, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { subsectorFieldForSector } from '@cphia/shared/constants';
 import { ATTENDANCE_STATUSES, type AttendanceStatus } from '@/app/lib/admin/ops';
 import { adminFetch } from '@/app/lib/admin/messages';
-import { hasCapability } from '@/app/lib/admin/permissions';
+import { hasCapability, volunteerAccess } from '@/app/lib/admin/permissions';
+import { matchesSearch, personSearchFields, scoreFields } from '@/app/lib/admin/search';
 import { formatVolunteerName } from '@/app/lib/admin/types';
+import { AttendanceDetailsDialog } from '@/components/admin/attendance-details-dialog';
 import {
   AttendanceIdentityPanel,
   AttendanceIdentitySheet,
@@ -101,15 +103,6 @@ function one<T>(value: T | T[] | null) {
   return value;
 }
 
-function normalizeSearchText(value: string) {
-  return value
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9+]+/g, ' ')
-    .trim();
-}
-
 function personSubsectors(person: Person) {
   const field = subsectorFieldForSector(person.sector);
   if (field === 'health_subsectors') return person.health_subsectors ?? [];
@@ -123,31 +116,64 @@ function personSectorLine(person: Person | null | undefined) {
   return [person.sector, subs.length ? subs.join(', ') : null].filter(Boolean).join(' · ');
 }
 
-function personMatches(person: Person, query: string) {
-  const q = normalizeSearchText(query);
-  if (!q) return true;
-  const haystack = normalizeSearchText(
-    [
-      person.first_name,
-      person.middle_name,
-      person.last_name,
-      `${person.first_name || ''} ${person.last_name || ''}`,
-      person.email,
-      person.registration_id,
-      person.sector,
-      ...(personSubsectors(person)),
-      person.phone,
-      (person.phone || '').replace(/\D+/g, ''),
-    ]
-      .filter(Boolean)
-      .join(' '),
+function personInlineDetail(person: Person | null | undefined) {
+  if (!person) return '';
+  return [person.phone, personSectorLine(person)].filter(Boolean).join(' · ');
+}
+
+function PersonRowActions({
+  activeIdentity,
+  onOpenIdentity,
+  onOpenDetails,
+}: {
+  activeIdentity?: boolean;
+  onOpenIdentity: () => void;
+  onOpenDetails: () => void;
+}) {
+  return (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <Button
+        type="button"
+        size="sm"
+        variant={activeIdentity ? 'default' : 'outline'}
+        className={cn(
+          'h-8 gap-1.5 px-2.5 text-xs',
+          activeIdentity && 'border-[#e7c15a]/50 bg-[#e7c15a]/20 text-[#f6e7b2] hover:bg-[#e7c15a]/25',
+        )}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpenIdentity();
+        }}
+        title="Verify identity"
+        aria-label="Verify identity"
+      >
+        <IdCard className="size-3.5" />
+        Person
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="h-8 gap-1.5 px-2.5 text-xs"
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpenDetails();
+        }}
+        title="Previous attendance and details"
+        aria-label="Open volunteer details"
+      >
+        <ClipboardList className="size-3.5" />
+        Details
+      </Button>
+    </div>
   );
-  return q.split(/\s+/).every((token) => {
-    if (!token) return true;
-    if (haystack.includes(token)) return true;
-    const digits = token.replace(/\D+/g, '');
-    return Boolean(digits && haystack.includes(digits));
-  });
+}
+
+function personMatches(person: Person, query: string) {
+  return matchesSearch(query, [
+    ...personSearchFields(person),
+    ...personSubsectors(person),
+  ]);
 }
 
 function rowMatches(row: Row, query: string) {
@@ -318,83 +344,47 @@ function notePlaceholder(lastPresentAt?: string | null) {
   })}`;
 }
 
-function showMarkToast(options: {
-  name: string;
-  registrationId?: string;
-  status: AttendanceStatus;
-}) {
-  const { name, registrationId, status } = options;
-  const tone =
-    status === 'present'
-      ? 'border-emerald-500/50 bg-emerald-950 text-emerald-50'
-      : status === 'late'
-        ? 'border-amber-500/50 bg-amber-950 text-amber-50'
-        : status === 'excused'
-          ? 'border-sky-500/40 bg-sky-950 text-sky-50'
-          : 'border-zinc-500/40 bg-zinc-900 text-zinc-50';
-
-  toast.custom(
-    (id) => (
-      <div
-        className={cn(
-          'w-[min(92vw,24rem)] rounded-2xl border px-4 py-4 shadow-xl',
-          tone,
-        )}
-        role="status"
-      >
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] opacity-80">Attendance updated</p>
-        <p className="mt-1 text-lg font-semibold leading-snug">{name}</p>
-        {registrationId ? <p className="mt-0.5 text-xs opacity-75">{registrationId}</p> : null}
-        <p className="mt-3 text-sm">
-          Marked as{' '}
-          <span className="font-semibold capitalize">{status}</span>
-        </p>
-        <button
-          type="button"
-          className="mt-3 text-xs underline opacity-70 hover:opacity-100"
-          onClick={() => toast.dismiss(id)}
-        >
-          Dismiss
-        </button>
-      </div>
-    ),
-    { duration: 4500 },
-  );
-}
-
 function MarkButtons({
   currentStatus,
+  savedStatus,
+  pending,
   locked,
   canMark = true,
   onMark,
   compact,
 }: {
   currentStatus?: AttendanceStatus | null;
+  savedStatus?: AttendanceStatus | null;
+  pending?: boolean;
   locked: boolean;
   canMark?: boolean;
   onMark: (status: AttendanceStatus) => void;
   compact?: boolean;
 }) {
   if (!canMark) return null;
-  const alreadyPresent = currentStatus === 'present';
+  // Lock uses the saved sheet mark so Present can only be changed to Absent after submit.
+  const alreadyPresent = savedStatus === 'present';
   return (
     <div className={cn('grid gap-1', compact ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2')}>
       {ATTENDANCE_STATUSES.map((status) => {
         const disabled = locked || (alreadyPresent && status !== 'absent');
+        const selected = currentStatus === status;
         const activeTone =
-          currentStatus === status
+          selected
             ? status === 'late'
               ? 'border-amber-500/50 bg-amber-500/20 text-amber-100'
               : status === 'present'
                 ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-100'
-                : undefined
+                : pending
+                  ? 'border-[#e7c15a]/60 bg-[#e7c15a]/15 text-[#f6e7b2]'
+                  : undefined
             : undefined;
         return (
           <Button
             key={status}
             size="sm"
-            className={cn('w-full capitalize', activeTone)}
-            variant={currentStatus === status ? 'default' : status === 'present' ? 'default' : compact ? 'outline' : 'ghost'}
+            className={cn('w-full capitalize', activeTone, pending && selected && 'ring-1 ring-[#e7c15a]/50')}
+            variant={selected ? 'default' : status === 'present' ? 'default' : compact ? 'outline' : 'ghost'}
             onClick={() => onMark(status)}
             disabled={disabled}
           >
@@ -420,25 +410,32 @@ function AttendanceDesk() {
   const [tab, setTab] = useState<SheetTab>('waiting');
   const [statusFilter, setStatusFilter] = useState<AttendanceStatus | 'all'>('all');
   const [notesByPerson, setNotesByPerson] = useState<Record<string, string>>({});
-  const [approved, setApproved] = useState<Person[]>([]);
+  const [draftMarks, setDraftMarks] = useState<Record<string, AttendanceStatus>>({});
+  const [submittingDrafts, setSubmittingDrafts] = useState(false);
   const [serverMatches, setServerMatches] = useState<Person[]>([]);
   const [lastPresentByPerson, setLastPresentByPerson] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [identityId, setIdentityId] = useState<string | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
   const [session, setSession] = useState<AdminSession | null>(null);
   const [bootstrapped, setBootstrapped] = useState(false);
-  const approvedLoaded = useRef(false);
+  const [leadAccess, setLeadAccess] = useState<{ scoped: boolean; canMark: boolean; canSubmit: boolean } | null>(null);
 
   const attendanceOnly = isAttendanceOnlyRole(session);
-  const canMark = session ? hasCapability(session, 'attendance.mark') : true;
+  const canMark = session
+    ? hasCapability(session, 'attendance.mark') && (leadAccess?.canMark ?? true)
+    : true;
   const canSeed = session ? hasCapability(session, 'attendance.mark') : false;
-  const canSubmit = session ? hasCapability(session, 'attendance.submit') : false;
+  const canSubmit = session
+    ? hasCapability(session, 'attendance.submit') && (leadAccess?.canSubmit ?? true)
+    : false;
   const canVerify = session ? hasCapability(session, 'attendance.verify') : false;
   const canReopen = session ? hasCapability(session, 'attendance.reopen') : false;
   const canSetDefault = session
     ? session.role === 'super_admin' && hasCapability(session, 'attendance.default')
     : false;
   const canReports = session ? hasCapability(session, 'attendance.reports') : false;
+  const canViewVolunteerLink = session ? volunteerAccess(session) !== 'none' : false;
   const isSuperAdmin = session?.role === 'super_admin';
   const hasSheetActions = canSeed || canSubmit || canVerify || canReopen || canSetDefault;
 
@@ -482,12 +479,14 @@ function AttendanceDesk() {
       defaultShiftId?: string | null;
       defaultBlockId?: string | null;
       lastPresentByPerson?: Record<string, string>;
+      leadAccess?: { scoped: boolean; canMark: boolean; canSubmit: boolean };
     }>(`/api/admin/attendance?${params}`);
 
     const nextShifts = payload.shifts ?? [];
     const nextBlocks = payload.blocks ?? [];
     setAllShifts(nextShifts);
     setAllBlocks(nextBlocks);
+    setLeadAccess(payload.leadAccess ?? null);
     setDefaultShiftId(payload.defaultShiftId ?? null);
     setDefaultBlockId(payload.defaultBlockId ?? null);
     setRows((payload.rows ?? []).filter((row) => {
@@ -560,13 +559,6 @@ function AttendanceDesk() {
     return preferred;
   }
 
-  async function loadApprovedIndex() {
-    if (approvedLoaded.current && approved.length) return;
-    const payload = await adminFetch<{ matches: Person[] }>('/api/admin/attendance?mode=approved');
-    setApproved(payload.matches ?? []);
-    approvedLoaded.current = true;
-  }
-
   useEffect(() => {
     fetch('/api/admin/me')
       .then((response) => (response.ok ? response.json() : null))
@@ -599,10 +591,6 @@ function AttendanceDesk() {
   }, [bootstrapped, shiftId, session?.role]);
 
   useEffect(() => {
-    loadApprovedIndex().catch((reason: Error) => setError(reason.message));
-  }, []);
-
-  useEffect(() => {
     const q = query.trim();
     if (!q) {
       setServerMatches([]);
@@ -611,13 +599,13 @@ function AttendanceDesk() {
     const handle = window.setTimeout(() => {
       const params = new URLSearchParams();
       params.set('q', q);
-      if (shiftId) params.set('shiftId', shiftId);
+      params.set('scope', 'search');
       adminFetch<{ matches: Person[] }>(`/api/admin/attendance?${params}`)
         .then((payload) => setServerMatches(payload.matches ?? []))
         .catch(() => setServerMatches([]));
     }, 220);
     return () => window.clearTimeout(handle);
-  }, [query, shiftId]);
+  }, [query]);
 
   const waitingRows = useMemo(
     () => rows.filter((row) => row.status === 'absent').filter((row) => rowMatches(row, query)),
@@ -646,10 +634,9 @@ function AttendanceDesk() {
       .filter((item) => item.person);
 
     const sheetIds = new Set(fromSheet.map((item) => item.person.id));
-    const approvedPool = [...serverMatches, ...approved];
     const seen = new Set<string>();
     const fromApproved: SearchHit[] = [];
-    for (const person of approvedPool) {
+    for (const person of serverMatches) {
       if (seen.has(person.id) || sheetIds.has(person.id)) continue;
       if (!personMatches(person, q)) continue;
       if (sheet?.kind === 'ops' && !onSheetById.has(person.id)) continue;
@@ -658,9 +645,15 @@ function AttendanceDesk() {
     }
 
     return [...fromSheet, ...fromApproved]
-      .sort((a, b) => statusRank(a.row?.status) - statusRank(b.row?.status))
+      .sort((a, b) => {
+        const scoreDelta =
+          scoreFields(q, [...personSearchFields(b.person), ...personSubsectors(b.person)])
+          - scoreFields(q, [...personSearchFields(a.person), ...personSubsectors(a.person)]);
+        if (scoreDelta) return scoreDelta;
+        return statusRank(a.row?.status) - statusRank(b.row?.status);
+      })
       .slice(0, 24);
-  }, [approved, query, rows, serverMatches, sheet?.kind]);
+  }, [query, rows, serverMatches, sheet?.kind]);
 
   const searchHitIds = useMemo(() => new Set(searchHits.map((hit) => hit.person.id)), [searchHits]);
 
@@ -682,6 +675,10 @@ function AttendanceDesk() {
     ? null
     : allBlocks.find((block) => block.id === blockId) || null;
   const noOpenShiftForMarkers = attendanceOnly && shifts.length === 0;
+
+  function clearDrafts() {
+    setDraftMarks({});
+  }
 
   function selectBlock(nextId: string) {
     setBlockId(nextId);
@@ -707,8 +704,10 @@ function AttendanceDesk() {
     setTab('waiting');
     setQuery('');
     setIdentityId(null);
+    setDetailsId(null);
     setStatusFilter('all');
     setServerMatches([]);
+    clearDrafts();
   }
 
   function selectShift(nextId: string) {
@@ -718,8 +717,10 @@ function AttendanceDesk() {
     setTab('waiting');
     setQuery('');
     setIdentityId(null);
+    setDetailsId(null);
     setStatusFilter('all');
     setServerMatches([]);
+    clearDrafts();
   }
 
   async function setDefaultBlock() {
@@ -736,7 +737,16 @@ function AttendanceDesk() {
     }
   }
 
-  async function mark(registrationId: string, status: AttendanceStatus, person?: Person | null) {
+  function savedStatusFor(registrationId: string): AttendanceStatus | null {
+    const row = rows.find((item) => item.registration_id === registrationId);
+    return row?.status ?? null;
+  }
+
+  function displayStatusFor(registrationId: string, saved?: AttendanceStatus | null) {
+    return draftMarks[registrationId] ?? saved ?? savedStatusFor(registrationId);
+  }
+
+  function queueMark(registrationId: string, status: AttendanceStatus) {
     if (locked) {
       toast.error(
         sheet?.sheetStatus === 'submitted'
@@ -745,31 +755,54 @@ function AttendanceDesk() {
       );
       return;
     }
+    const saved = savedStatusFor(registrationId);
+    setDraftMarks((current) => {
+      const next = { ...current };
+      if (saved === status) {
+        delete next[registrationId];
+      } else {
+        next[registrationId] = status;
+      }
+      return next;
+    });
+  }
+
+  async function submitDraftMarks() {
+    if (!shiftId || locked) return;
+    const entries = Object.entries(draftMarks);
+    if (!entries.length) {
+      toast.error('Select at least one status before submitting.');
+      return;
+    }
+    setSubmittingDrafts(true);
     try {
-      const notes = (notesByPerson[registrationId] || '').trim();
       const result = await adminFetch<{
         ok: boolean;
-        status: AttendanceStatus;
-        person?: { id: string; registration_id: string; name: string };
+        count?: number;
       }>('/api/admin/attendance', {
         method: 'POST',
-        body: JSON.stringify({ shiftId, registrationId, status, notes }),
+        body: JSON.stringify({
+          shiftId,
+          marks: entries.map(([registrationId, status]) => ({
+            registrationId,
+            status,
+            notes: (notesByPerson[registrationId] || '').trim(),
+          })),
+        }),
       });
-      const name = result.person?.name
-        || (person ? formatVolunteerName(person) : 'Volunteer');
-      showMarkToast({
-        name,
-        registrationId: result.person?.registration_id || person?.registration_id,
-        status: result.status || status,
-      });
+      toast.success(`Submitted ${result.count ?? entries.length} attendance mark${(result.count ?? entries.length) === 1 ? '' : 's'}.`);
+      clearDrafts();
       setQuery('');
       setServerMatches([]);
-      // Keep the same shift selected after mark — do not fall back to the first chronological shift.
       await loadShift(shiftId);
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : 'Could not mark attendance.');
+      toast.error(reason instanceof Error ? reason.message : 'Could not submit attendance.');
+    } finally {
+      setSubmittingDrafts(false);
     }
   }
+
+  const draftCount = Object.keys(draftMarks).length;
 
   function formatCheckIn(value?: string | null) {
     if (!value) return null;
@@ -808,7 +841,7 @@ function AttendanceDesk() {
         <PageHeader
           kicker="FLOOR"
           title="Attendance"
-          description="Waiting tab stays on absents. After you mark present / late / excused they move to Checked in. Search works across the full approved list. Reports and export use verified sheets only."
+          description="Select statuses for people on this shift, then Submit attendance once. Waiting stays on absents until you submit. Reports and export use verified sheets only."
         />
         {canReports ? (
           <Link href={href('/admin/attendance/reports')} className={cn(buttonVariants({ variant: 'outline' }), 'h-11 shrink-0')}>
@@ -1058,6 +1091,7 @@ function AttendanceDesk() {
                   const checkIn = formatCheckIn(row?.checked_in_at);
                   const lastPresent = lastPresentByPerson[person.id] || row?.checked_in_at || null;
                   const markedBy = markerLabel(row);
+                  const inlineDetail = personInlineDetail(person);
                   return (
                     <div
                       key={person.id}
@@ -1072,29 +1106,32 @@ function AttendanceDesk() {
                               : 'border-[#e7c15a]/30 bg-[#e7c15a]/5',
                       )}
                     >
-                      <button
-                        type="button"
-                        className="min-w-0 rounded-xl text-left transition hover:bg-white/5"
-                        onClick={() => setIdentityId(person.id)}
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-sm text-white">{formatVolunteerName(person)}</p>
-                          {alreadyPresent ? <PresentBadge checkedInAt={checkIn} /> : null}
-                          {isLate ? <LateBadge checkedInAt={checkIn} /> : null}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-sm text-white">{formatVolunteerName(person)}</p>
+                            {alreadyPresent ? <PresentBadge checkedInAt={checkIn} /> : null}
+                            {isLate ? <LateBadge checkedInAt={checkIn} /> : null}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400">
+                            <span className="font-mono text-[#e7c15a]">{person.registration_id}</span>
+                            {inlineDetail ? <span>· {inlineDetail}</span> : null}
+                            {row && !alreadyPresent && !isLate ? <span>· {row.status}</span> : null}
+                            {!row ? <span>· not on sheet yet</span> : null}
+                            {row?.checked_in_at && !alreadyPresent && !isLate ? <span>· in {checkIn}</span> : null}
+                          </div>
+                          {markedBy ? (
+                            <p className="mt-1 text-[11px] text-zinc-500">
+                              Marked by <span className="text-zinc-300">{markedBy}</span>
+                            </p>
+                          ) : null}
                         </div>
-                        <p className="mt-1 text-xs text-zinc-400">
-                          {person.registration_id} · {personSectorLine(person)}
-                          {row && !alreadyPresent && !isLate ? ` · ${row.status}` : null}
-                          {!row ? ' · not on sheet yet' : null}
-                          {row?.checked_in_at && !alreadyPresent && !isLate ? ` · in ${checkIn}` : ''}
-                          <span className="ml-1 text-[#e7c15a]">· tap for ID</span>
-                        </p>
-                        {markedBy ? (
-                          <p className="mt-1 text-[11px] text-zinc-500">
-                            Marked by <span className="text-zinc-300">{markedBy}</span>
-                          </p>
-                        ) : null}
-                      </button>
+                        <PersonRowActions
+                          activeIdentity={identityId === person.id}
+                          onOpenIdentity={() => setIdentityId(person.id)}
+                          onOpenDetails={() => setDetailsId(person.id)}
+                        />
+                      </div>
                       {alreadyPresent ? (
                         <p className="text-xs text-emerald-300/90">
                           Already presented for this shift. Only Absent can change this mark.
@@ -1109,12 +1146,17 @@ function AttendanceDesk() {
                         />
                       )}
                       <MarkButtons
-                        currentStatus={row?.status}
-                        locked={locked}
+                        currentStatus={displayStatusFor(person.id, row?.status)}
+                        savedStatus={row?.status}
+                        pending={Boolean(draftMarks[person.id])}
+                        locked={locked || submittingDrafts}
                         canMark={canMark}
                         compact
-                        onMark={(status) => void mark(person.id, status, person)}
+                        onMark={(status) => queueMark(person.id, status)}
                       />
+                      {draftMarks[person.id] ? (
+                        <p className="text-[11px] text-[#e7c15a]">Selected · not submitted yet</p>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -1139,6 +1181,7 @@ function AttendanceDesk() {
                       ? lastPresentByPerson[person.id] || row.checked_in_at || null
                       : row.checked_in_at || null;
                     const markedBy = markerLabel(row);
+                    const inlineDetail = personInlineDetail(person);
                     return (
                       <div
                         key={row.id}
@@ -1153,30 +1196,36 @@ function AttendanceDesk() {
                                 : 'border-white/10 bg-black/25',
                         )}
                       >
-                        <button
-                          type="button"
-                          className="min-w-0 rounded-xl text-left transition hover:bg-white/5 disabled:cursor-default"
-                          disabled={!person}
-                          onClick={() => person && setIdentityId(person.id)}
-                        >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-sm font-medium text-white">{person ? formatVolunteerName(person) : 'Volunteer'}</p>
-                            {alreadyPresent ? <PresentBadge checkedInAt={checkIn} /> : null}
-                            {isLate ? <LateBadge checkedInAt={checkIn} /> : null}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="truncate text-sm font-medium text-white">{person ? formatVolunteerName(person) : 'Volunteer'}</p>
+                              {alreadyPresent ? <PresentBadge checkedInAt={checkIn} /> : null}
+                              {isLate ? <LateBadge checkedInAt={checkIn} /> : null}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400">
+                              {person?.registration_id ? (
+                                <span className="font-mono text-[#e7c15a]">{person.registration_id}</span>
+                              ) : null}
+                              {inlineDetail ? <span>· {inlineDetail}</span> : null}
+                              {!alreadyPresent && !isLate ? <span>· {row.status}</span> : null}
+                              {row.checked_in_at && !alreadyPresent && !isLate ? <span>· in {checkIn}</span> : null}
+                              {row.notes ? <span>· note: {row.notes}</span> : null}
+                            </div>
+                            {markedBy ? (
+                              <p className="mt-1 text-[11px] text-zinc-500">
+                                Marked by <span className="text-zinc-300">{markedBy}</span>
+                              </p>
+                            ) : null}
                           </div>
-                          <p className="mt-1 text-xs text-zinc-400">
-                            {person?.registration_id} · {personSectorLine(person)}
-                            {!alreadyPresent && !isLate ? ` · ${row.status}` : null}
-                            {row.checked_in_at && !alreadyPresent && !isLate ? ` · in ${checkIn}` : ''}
-                            {row.notes ? ` · note: ${row.notes}` : ''}
-                            {person ? <span className="ml-1 text-[#e7c15a]">· tap for ID</span> : null}
-                          </p>
-                          {markedBy ? (
-                            <p className="mt-1 text-[11px] text-zinc-500">
-                              Marked by <span className="text-zinc-300">{markedBy}</span>
-                            </p>
+                          {person ? (
+                            <PersonRowActions
+                              activeIdentity={selectedPerson}
+                              onOpenIdentity={() => setIdentityId(person.id)}
+                              onOpenDetails={() => setDetailsId(person.id)}
+                            />
                           ) : null}
-                        </button>
+                        </div>
                         {alreadyPresent ? (
                           <p className="text-xs text-emerald-300/90">
                             Already presented. Only Absent can change this mark.
@@ -1191,11 +1240,16 @@ function AttendanceDesk() {
                           />
                         ) : null}
                         <MarkButtons
-                          currentStatus={row.status}
-                          locked={locked}
+                          currentStatus={displayStatusFor(row.registration_id, row.status)}
+                          savedStatus={row.status}
+                          pending={Boolean(draftMarks[row.registration_id])}
+                          locked={locked || submittingDrafts}
                           canMark={canMark}
-                          onMark={(status) => void mark(row.registration_id, status, person)}
+                          onMark={(status) => queueMark(row.registration_id, status)}
                         />
+                        {draftMarks[row.registration_id] ? (
+                          <p className="text-[11px] text-[#e7c15a]">Selected · not submitted yet</p>
+                        ) : null}
                       </div>
                     );
                   })}
@@ -1216,12 +1270,56 @@ function AttendanceDesk() {
         />
       </div>
 
+      {canMark && draftCount > 0 ? (
+        <div className="sticky bottom-3 z-20 rounded-2xl border border-[#e7c15a]/40 bg-zinc-950/95 p-3 shadow-lg backdrop-blur">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-[#f6e7b2]">
+                {draftCount} pending mark{draftCount === 1 ? '' : 's'} on this shift
+              </p>
+              <p className="text-xs text-zinc-400">
+                Statuses stay local until you submit. Changing bulk/shift clears the selection.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                disabled={submittingDrafts}
+                onClick={clearDrafts}
+              >
+                Clear
+              </Button>
+              <Button
+                type="button"
+                className="h-11 min-w-36"
+                disabled={submittingDrafts || locked}
+                onClick={() => void submitDraftMarks()}
+              >
+                {submittingDrafts ? 'Submitting…' : 'Submit attendance'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <AttendanceIdentitySheet
         volunteerId={identityId}
         open={Boolean(identityId)}
         onOpenChange={(open) => {
           if (!open) setIdentityId(null);
         }}
+      />
+
+      <AttendanceDetailsDialog
+        volunteerId={detailsId}
+        open={Boolean(detailsId)}
+        onOpenChange={(open) => {
+          if (!open) setDetailsId(null);
+        }}
+        canEditAttendance={canMark}
+        showVolunteerLink={canViewVolunteerLink}
       />
     </div>
   );

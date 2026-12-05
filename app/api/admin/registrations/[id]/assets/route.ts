@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import JSZip from 'jszip';
 import { logActivity } from '@/app/lib/admin/activity';
 import { requireFeature } from '@/app/lib/admin/guard';
+import { DOWNLOAD_SIGNED_URL_TTL_SECONDS } from '@/app/lib/admin/media-url';
 import { ASSET_SLOTS } from '@/app/lib/admin/types';
+import { signVolunteerPhotoUrl } from '@/app/lib/storage/volunteer-photos';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -48,67 +49,63 @@ export async function GET(
     return NextResponse.json({ error: 'INVALID_SLOT' }, { status: 400 });
   }
 
-  // Single file download
-  if (slot && slots.length === 1) {
-    const item = slots[0]!;
-    const path = record[item.pathKey];
-    if (!path) return NextResponse.json({ error: 'NOT_FOUND', message: 'That file is not on this registration.' }, { status: 404 });
-    const downloaded = await supabase.storage.from('volunteer-photos').download(path);
-    if (downloaded.error || !downloaded.data) {
-      return NextResponse.json({ error: 'DOWNLOAD_FAILED' }, { status: 502 });
-    }
-    const bytes = await downloaded.data.arrayBuffer();
-    const filename = `${registrationId}-${item.label}.${extensionFromPath(path)}`;
-    await logActivity({
-      actor: gate.session,
-      action: 'export.volunteer_asset',
-      summary: `${gate.session.fullName} downloaded ${item.label} for ${registrationId}`,
-      entityType: 'registration',
-      entityId: id,
-      subject: { id, registrationId, name: registrationId },
-      metadata: { slot: item.key, path, publicId: registrationId },
-      request,
-    });
-    return new NextResponse(bytes, {
-      headers: {
-        'Content-Type': downloaded.data.type || 'application/octet-stream',
-        'Content-Disposition': `attachment; filename="${filename}"`,
-      },
-    });
-  }
+  const files: Array<{
+    slot: string;
+    label: string;
+    url: string;
+    filename: string;
+  }> = [];
 
-  const zip = new JSZip();
-  let added = 0;
   for (const item of slots) {
     const path = record[item.pathKey];
     if (!path) continue;
-    const downloaded = await supabase.storage.from('volunteer-photos').download(path);
-    if (downloaded.error || !downloaded.data) continue;
-    const bytes = new Uint8Array(await downloaded.data.arrayBuffer());
-    zip.file(`${registrationId}-${item.label}.${extensionFromPath(path)}`, bytes);
-    added += 1;
+    const url = await signVolunteerPhotoUrl(path, DOWNLOAD_SIGNED_URL_TTL_SECONDS);
+    if (!url) continue;
+    files.push({
+      slot: item.key,
+      label: item.label,
+      url,
+      filename: `${registrationId}-${item.label}.${extensionFromPath(path)}`,
+    });
   }
 
-  if (!added) {
-    return NextResponse.json({ error: 'NOT_FOUND', message: 'No files are attached to this volunteer.' }, { status: 404 });
+  if (!files.length) {
+    return NextResponse.json(
+      { error: 'NOT_FOUND', message: slot ? 'That file is not on this registration.' : 'No files are attached to this volunteer.' },
+      { status: 404 },
+    );
   }
 
-  const buffer = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+  // Single-slot: redirect straight to storage (no bytes through Vercel).
+  if (slot && files.length === 1) {
+    const file = files[0]!;
+    await logActivity({
+      actor: gate.session,
+      action: 'export.volunteer_asset',
+      summary: `${gate.session.fullName} downloaded ${file.label} for ${registrationId}`,
+      entityType: 'registration',
+      entityId: id,
+      subject: { id, registrationId, name: registrationId },
+      metadata: { slot: file.slot, publicId: registrationId },
+      request,
+    });
+    return NextResponse.redirect(file.url, 302);
+  }
+
   await logActivity({
     actor: gate.session,
     action: 'export.volunteer_assets',
-    summary: `${gate.session.fullName} downloaded ${added} asset file${added === 1 ? '' : 's'} for ${registrationId}`,
+    summary: `${gate.session.fullName} fetched ${files.length} asset link${files.length === 1 ? '' : 's'} for ${registrationId}`,
     entityType: 'registration',
     entityId: id,
     subject: { id, registrationId, name: registrationId },
-    metadata: { count: added, publicId: registrationId },
+    metadata: { count: files.length, publicId: registrationId },
     request,
   });
 
-  return new NextResponse(buffer, {
-    headers: {
-      'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename="${registrationId}-assets.zip"`,
-    },
+  return NextResponse.json({
+    registrationId,
+    expiresInSeconds: DOWNLOAD_SIGNED_URL_TTL_SECONDS,
+    files,
   });
 }

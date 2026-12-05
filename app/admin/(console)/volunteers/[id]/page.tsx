@@ -30,9 +30,12 @@ import {
   DOCUMENT_ACCEPT,
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_LABEL,
+  PREPARED_IMAGE_HINT,
   isPdfUrl,
 } from '@/app/lib/uploads';
 import { prepareUploadFile } from '@/app/lib/prepare-upload';
+import { uploadFileDirect } from '@/app/lib/storage/direct-upload';
+import type { UploadSlot } from '@/app/lib/storage/volunteer-photos';
 import { ExportColumnsDialog } from '@/components/admin/export-columns-dialog';
 import { ImageLightbox } from '@/components/admin/image-lightbox';
 import { ReviewCommentsCard } from '@/components/admin/review-comments-card';
@@ -210,7 +213,8 @@ function ImageEditor({
   onDownload?: () => void;
   onPreview?: (src: string, alt: string) => void;
 }) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const takeRef = useRef<HTMLInputElement | null>(null);
+  const chooseRef = useRef<HTMLInputElement | null>(null);
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [localIsPdf, setLocalIsPdf] = useState(false);
   const preview = localPreview || url;
@@ -231,6 +235,34 @@ function ImageEditor({
       setLocalIsPdf(false);
     }
   }, [busy, url]);
+
+  async function handlePick(next: File | null) {
+    if (!next) return;
+    if (next.size > MAX_UPLOAD_BYTES) {
+      toast.error(`${label} is too large. Maximum allowed is ${MAX_UPLOAD_LABEL}.`);
+      return;
+    }
+    const imagesOnly = !accept.includes('application/pdf');
+    const prepared = await prepareUploadFile(next, { imagesOnly, compress: true });
+    if ('error' in prepared) {
+      toast.error(prepared.message);
+      return;
+    }
+    setLocalPreview((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return URL.createObjectURL(prepared.file);
+    });
+    setLocalIsPdf(prepared.mime === 'application/pdf');
+    try {
+      await onUpload(prepared.file);
+    } catch {
+      setLocalPreview((current) => {
+        if (current) URL.revokeObjectURL(current);
+        return null;
+      });
+      setLocalIsPdf(false);
+    }
+  }
 
   return (
     <div className="grid gap-2 border-b border-border/60 pb-4 last:border-b-0 last:pb-0">
@@ -263,14 +295,23 @@ function ImageEditor({
       ) : (
         <p className="text-sm text-muted-foreground">No file</p>
       )}
-      <p className="text-xs text-muted-foreground">{hint} · max {MAX_UPLOAD_LABEL}</p>
+      <p className="text-xs text-muted-foreground">{hint} · {PREPARED_IMAGE_HINT}</p>
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           variant="outline"
           className="h-10"
           disabled={busy}
-          onClick={() => inputRef.current?.click()}
+          onClick={() => takeRef.current?.click()}
+        >
+          Take photo
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10"
+          disabled={busy}
+          onClick={() => chooseRef.current?.click()}
         >
           <Upload className="size-4" />
           {url ? 'Replace' : 'Upload'}
@@ -288,40 +329,26 @@ function ImageEditor({
         ) : null}
       </div>
       <input
-        ref={inputRef}
+        ref={takeRef}
+        className="hidden"
+        type="file"
+        accept={accept}
+        capture="environment"
+        onChange={(event) => {
+          const next = event.target.files?.[0] ?? null;
+          event.target.value = '';
+          void handlePick(next);
+        }}
+      />
+      <input
+        ref={chooseRef}
         className="hidden"
         type="file"
         accept={accept}
         onChange={(event) => {
           const next = event.target.files?.[0] ?? null;
           event.target.value = '';
-          if (!next) return;
-          if (next.size > MAX_UPLOAD_BYTES) {
-            toast.error(`${label} is too large. Maximum allowed is ${MAX_UPLOAD_LABEL}.`);
-            return;
-          }
-          void (async () => {
-            const imagesOnly = !accept.includes('application/pdf');
-            const prepared = await prepareUploadFile(next, { imagesOnly, compress: true });
-            if ('error' in prepared) {
-              toast.error(prepared.message);
-              return;
-            }
-            setLocalPreview((current) => {
-              if (current) URL.revokeObjectURL(current);
-              return URL.createObjectURL(prepared.file);
-            });
-            setLocalIsPdf(prepared.mime === 'application/pdf');
-            try {
-              await onUpload(prepared.file);
-            } catch {
-              setLocalPreview((current) => {
-                if (current) URL.revokeObjectURL(current);
-                return null;
-              });
-              setLocalIsPdf(false);
-            }
-          })();
+          void handlePick(next);
         }}
       />
     </div>
@@ -445,7 +472,14 @@ function VolunteerDetailPageInner() {
 
   async function uploadImage(slotKey: string, file: File) {
     const form = new FormData();
-    form.append(slotKey, file, file.name);
+    const uploaded = await uploadFileDirect({
+      file,
+      slot: slotKey as UploadSlot,
+      intentUrl: '/api/admin/registrations/upload-intent',
+      objectPrefix: `admin-${params.id}-${Date.now()}`,
+      // PDFs allowed on document slots that use DOCUMENT_ACCEPT
+    });
+    form.append(`${slotKey}Path`, uploaded.path);
     await patchImage(slotKey, form);
   }
 
@@ -548,9 +582,31 @@ function VolunteerDetailPageInner() {
     setExportOpen(false);
   }
 
-  function downloadAsset(slot?: string) {
-    const query = slot ? `?slot=${encodeURIComponent(slot)}` : '';
-    window.location.assign(`/api/admin/registrations/${params.id}/assets${query}`);
+  async function downloadAsset(slot?: string) {
+    if (slot) {
+      window.location.assign(`/api/admin/registrations/${params.id}/assets?slot=${encodeURIComponent(slot)}`);
+      return;
+    }
+    const response = await fetch(`/api/admin/registrations/${params.id}/assets`);
+    const payload = await response.json().catch(() => null) as {
+      files?: Array<{ url: string; filename: string }>;
+      message?: string;
+    } | null;
+    if (!response.ok || !payload?.files?.length) {
+      toast.error(payload?.message || 'Could not fetch asset links.');
+      return;
+    }
+    for (const file of payload.files) {
+      const anchor = document.createElement('a');
+      anchor.href = file.url;
+      anchor.download = file.filename;
+      anchor.target = '_blank';
+      anchor.rel = 'noreferrer';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    }
+    toast.success(`Opened ${payload.files.length} file link${payload.files.length === 1 ? '' : 's'}.`);
   }
 
   function cancelEdit() {
@@ -659,7 +715,7 @@ function VolunteerDetailPageInner() {
             </Button>
           ) : null}
           {isSuperAdmin ? (
-            <Button variant="outline" className="h-11" onClick={() => downloadAsset()}>
+            <Button variant="outline" className="h-11" onClick={() => void downloadAsset()}>
               <Download className="size-4" />
               Download assets
             </Button>
@@ -760,7 +816,7 @@ function VolunteerDetailPageInner() {
         <Card>
           <CardHeader>
             <CardTitle>Photos & files</CardTitle>
-            <CardDescription>Upload or replace any file anytime. Changes save immediately. Max {MAX_UPLOAD_LABEL}.</CardDescription>
+            <CardDescription>Upload or replace any file anytime. Changes save immediately. {PREPARED_IMAGE_HINT}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
             {IMAGE_SLOTS.map((slot) => (
@@ -772,7 +828,7 @@ function VolunteerDetailPageInner() {
                 hint={slot.requiredHint}
                 busy={Boolean(imageBusy[slot.key])}
                 onPreview={(src, alt) => setLightbox({ src, alt })}
-                onDownload={detail[slot.urlKey] ? () => downloadAsset(slot.key) : undefined}
+                onDownload={detail[slot.urlKey] ? () => void downloadAsset(slot.key) : undefined}
                 onUpload={async (file) => {
                   try {
                     await uploadImage(slot.key, file);

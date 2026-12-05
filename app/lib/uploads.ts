@@ -1,6 +1,10 @@
-/** Max upload size before reject — generous for phone camera photos. */
+/** Max raw pick size before convert — generous so gallery HEICs can be prepared. */
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 export const MAX_UPLOAD_LABEL = '20 MB';
+/** After client prepare, images must be under this (hard fail). */
+export const MAX_IMAGE_OUTPUT_BYTES = 1024 * 1024;
+export const PREPARED_IMAGE_HINT =
+  'Photos are compressed to under ~350 KB. On iPhone prefer Take photo, or Camera → Formats → Most Compatible.';
 
 /**
  * Include extensions — some Android pickers ignore MIME-only accept lists.
@@ -87,7 +91,7 @@ export function isLikelyHeic(file: { name?: string; type?: string }, bytes?: Uin
 }
 
 export const HEIC_UPLOAD_MESSAGE =
-  'Could not convert this iPhone HEIC photo. Try Take photo, or set iPhone Camera → Formats → Most Compatible.';
+  'Could not convert this iPhone HEIC photo. Use Take photo instead, or set iPhone Camera → Formats → Most Compatible.';
 
 export function isPdfUrl(url?: string | null) {
   if (!url) return false;
@@ -168,8 +172,8 @@ export function uploadRejectMessage(
   if (error === 'PHOTO_TOO_LARGE') return `File is too large. Maximum allowed is ${MAX_UPLOAD_LABEL}.`;
   if (error === 'PROCESS_FAILED') {
     return options?.imagesOnly
-      ? 'File could not be processed. Please try another photo.'
-      : 'File could not be processed. Please try another photo or PDF.';
+      ? `File could not be processed. ${PREPARED_IMAGE_HINT}`
+      : `File could not be processed. Try another photo or PDF. ${PREPARED_IMAGE_HINT}`;
   }
   return options?.imagesOnly
     ? 'File must be a JPG, PNG, WEBP, or HEIC image.'

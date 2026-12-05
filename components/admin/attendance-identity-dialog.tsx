@@ -61,7 +61,7 @@ function useIdentityDetail(volunteerId: string | null, active: boolean) {
     setLoading(true);
     setError(null);
     setDetail(null);
-    fetch(`/api/admin/registrations/${volunteerId}`)
+    fetch(`/api/admin/registrations/${volunteerId}?view=identity`)
       .then(async (response) => {
         if (!response.ok) throw new Error('Could not load volunteer identity.');
         return response.json();
@@ -242,7 +242,7 @@ export function AttendanceIdentityPanel({
               <p className="mt-1 text-sm text-zinc-400">
                 {volunteerId
                   ? 'Match the person in front of you to this ID, then mark status.'
-                  : 'Tap a name in the list to open their volunteer ID here.'}
+                  : 'Use Person beside a name to preview identity here and in the popup.'}
               </p>
             </div>
             {volunteerId && onClose ? (
@@ -276,7 +276,10 @@ export function AttendanceIdentityPanel({
   );
 }
 
-/** Mobile / tablet: bottom sheet with the same ID card. */
+/**
+ * Identity sheet for phones only.
+ * Large screens use the side panel (`AttendanceIdentityPanel`) instead of a modal.
+ */
 export function AttendanceIdentitySheet({
   volunteerId,
   open,
@@ -287,10 +290,19 @@ export function AttendanceIdentitySheet({
   onOpenChange: (open: boolean) => void;
 }) {
   const isLarge = useIsLargeScreen();
-  // Wait until breakpoint is known so desktop never flashes a bottom sheet.
+  // Desktop keeps identity in the side panel; phones get this bottom sheet.
   const sheetOpen = open && isLarge === false;
   const { detail, loading, error } = useIdentityDetail(volunteerId, sheetOpen);
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
+
+  const body = (
+    <IdentityBody
+      detail={detail}
+      loading={loading}
+      error={error}
+      onPreviewPhoto={(src, alt) => setLightbox({ src, alt })}
+    />
+  );
 
   return (
     <>
@@ -309,14 +321,7 @@ export function AttendanceIdentitySheet({
             </SheetHeader>
           </div>
 
-          <div className="grid gap-3 p-4">
-            <IdentityBody
-              detail={detail}
-              loading={loading}
-              error={error}
-              onPreviewPhoto={(src, alt) => setLightbox({ src, alt })}
-            />
-          </div>
+          <div className="grid gap-3 p-4">{body}</div>
 
           <SheetFooter className="border-t border-white/10 p-4">
             <Button variant="outline" className="w-full" onClick={() => onOpenChange(false)}>
@@ -335,7 +340,7 @@ export function AttendanceIdentitySheet({
   );
 }
 
-/** @deprecated Prefer AttendanceIdentityPanel + AttendanceIdentitySheet */
+/** Alias — popup opens from the registration ID in the attendance list. */
 export function AttendanceIdentityDialog({
   volunteerId,
   open,

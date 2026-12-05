@@ -87,6 +87,7 @@ export const DEFAULT_PERSON_DAY_EXPORT_COLUMNS: AttendancePersonColumnId[] = [
   'health_subsectors',
   'role_subsectors',
   'age',
+  'bank_name',
   'bank_account_name',
   'bank_account_number',
 ];

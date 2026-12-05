@@ -28,6 +28,7 @@ import {
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 export const runtime = 'nodejs';
+export const maxDuration = 300;
 
 const standardAllowed = new Set<string>(EXPORT_COLUMNS.map((column) => column.id));
 const assetAllowed = new Set<string>(EXPORT_ASSET_COLUMNS.map((column) => column.id));
@@ -36,6 +37,18 @@ const allLabels = new Map<string, string>([
   ...EXPORT_COLUMNS.map((column) => [column.id, column.label] as const),
   ...EXPORT_ASSET_COLUMNS.map((column) => [column.id, column.label] as const),
 ]);
+
+type AssetCell = {
+  kind: 'asset';
+  label: string;
+  url: string;
+};
+
+type ExportCell = string | AssetCell;
+
+function isAssetCell(value: ExportCell): value is AssetCell {
+  return typeof value === 'object' && value?.kind === 'asset';
+}
 
 function csvCell(value: unknown) {
   const text = Array.isArray(value) ? value.join('; ') : value == null ? '' : String(value);
@@ -47,6 +60,42 @@ function cellValue(value: unknown) {
   if (value == null) return '';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   return String(value);
+}
+
+function personLinkName(row: Record<string, unknown>) {
+  const first = String(row.first_name || '').trim();
+  const last = String(row.last_name || '').trim();
+  const name = [first, last].filter(Boolean).join(' ');
+  if (name) return name;
+  return String(row.registration_id || row.id || 'volunteer').trim();
+}
+
+function extensionFromPath(path: string) {
+  const match = path.match(/\.([a-z0-9]+)(?:\?|$)/i);
+  return (match?.[1] || 'jpg').toLowerCase();
+}
+
+function uniqueAssetLabel(
+  row: Record<string, unknown>,
+  storagePath: string,
+  fileSuffix: string,
+  used: Set<string>,
+) {
+  const ext = extensionFromPath(storagePath);
+  const baseName = personLinkName(row);
+  // Photo column: "First Last.jpg" as visible link text (URL stays Supabase signed).
+  const preferred = fileSuffix === 'photo'
+    ? `${baseName}.${ext}`
+    : `${baseName} (${fileSuffix}).${ext}`;
+  let label = preferred;
+  let attempt = 2;
+  while (used.has(label.toLowerCase())) {
+    const stem = preferred.replace(new RegExp(`\\.${ext}$`, 'i'), '');
+    label = `${stem} ${attempt}.${ext}`;
+    attempt += 1;
+  }
+  used.add(label.toLowerCase());
+  return label;
 }
 
 function formatLanguages(value: unknown): string {
@@ -169,22 +218,25 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'EXPORT_FAILED' }, { status: 500 });
   }
 
+  const usedAssetNames = new Set<string>();
   const signedCache = new Map<string, string>();
-  async function signedUrl(path: string | null | undefined) {
-    if (!path) return '';
+  async function signedUrl(path: string) {
     const cached = signedCache.get(path);
     if (cached) return cached;
-    const { data: signed } = await supabase.storage
+    const { data: signed, error } = await supabase.storage
       .from('volunteer-photos')
       .createSignedUrl(path, EXPORT_SIGNED_URL_TTL_SECONDS);
-    const url = signed?.signedUrl ?? '';
-    if (url) signedCache.set(path, url);
-    return url;
+    if (error || !signed?.signedUrl) {
+      console.error('admin_export_sign_error', path, error);
+      return '';
+    }
+    signedCache.set(path, signed.signedUrl);
+    return signed.signedUrl;
   }
 
-  const identityRows: Array<{ id: string; cells: string[] }> = [];
+  const identityRows: Array<{ id: string; cells: ExportCell[] }> = [];
   for (const row of data) {
-    const cells: string[] = [];
+    const cells: ExportCell[] = [];
     for (const col of selected) {
       if (col === 'languages') {
         cells.push(formatLanguages(row.registration_languages));
@@ -192,11 +244,23 @@ export async function GET(request: NextRequest) {
       }
       if (assetAllowed.has(col)) {
         const asset = assetById.get(col as (typeof EXPORT_ASSET_COLUMNS)[number]['id']);
-        cells.push(
-          asset && wantsAssets
-            ? await signedUrl(row[asset.pathKey] as string | null | undefined)
-            : '',
-        );
+        const storagePath = asset && wantsAssets
+          ? String(row[asset.pathKey] || '').trim()
+          : '';
+        if (!asset || !storagePath) {
+          cells.push('');
+          continue;
+        }
+        const url = await signedUrl(storagePath);
+        if (!url) {
+          cells.push('');
+          continue;
+        }
+        cells.push({
+          kind: 'asset',
+          label: uniqueAssetLabel(row, storagePath, asset.fileSuffix, usedAssetNames),
+          url,
+        });
         continue;
       }
       cells.push(cellValue(row[col]));
@@ -295,13 +359,9 @@ export async function GET(request: NextRequest) {
   const identityHeaders = selected.map((col) => allLabels.get(col) ?? col);
   // Main sheet: identity + score summary only (day detail goes on a second Excel sheet).
   const mainHeaders = [...identityHeaders, ...summaryHeaders];
-  const mainRecords = identityRows.map((row) => [
-    ...row.cells,
-    ...(summaryByPersonId.get(row.id) ?? summaryHeaders.map(() => '')),
-  ]);
 
   const stamp = new Date().toISOString().slice(0, 10);
-  const rowCount = mainRecords.length;
+  const rowCount = identityRows.length;
   const filenameBase = [
     'cphia-volunteers',
     statusSlug(status),
@@ -342,8 +402,20 @@ export async function GET(request: NextRequest) {
     sheet.getRow(1).font = { bold: true };
     sheet.views = [{ state: 'frozen', xSplit: Math.min(freezeCols, headers.length), ySplit: 1 }];
     for (let index = 0; index < headers.length; index += 1) {
-      sheet.getColumn(index + 1).width = Math.max(12, Math.min(28, String(headers[index]).length + 2));
+      sheet.getColumn(index + 1).width = Math.max(12, Math.min(36, String(headers[index]).length + 2));
     }
+  }
+
+  function writeDataRow(sheet: ExcelJS.Worksheet, values: ExportCell[]) {
+    const row = sheet.addRow(values.map((value) => (isAssetCell(value) ? value.label : value)));
+    values.forEach((value, index) => {
+      if (!isAssetCell(value)) return;
+      const cell = row.getCell(index + 1);
+      // Visible text = First Last.jpg ; target = max-TTL Supabase signed URL (not /api/...).
+      cell.value = { text: value.label, hyperlink: value.url };
+      cell.font = { color: { argb: 'FF0563C1' }, underline: true };
+    });
+    return row;
   }
 
   if (format === 'xlsx') {
@@ -351,7 +423,12 @@ export async function GET(request: NextRequest) {
     workbook.creator = 'CPHIA Admin';
     const sheet = workbook.addWorksheet(includeAttendance ? 'Volunteers + score' : 'Volunteers');
     sheet.addRow(mainHeaders);
-    for (const row of mainRecords) sheet.addRow(row);
+    for (const row of identityRows) {
+      writeDataRow(sheet, [
+        ...row.cells,
+        ...(summaryByPersonId.get(row.id) ?? summaryHeaders.map(() => '')),
+      ]);
+    }
     // Freeze ID + name columns so score stays readable while scrolling.
     styleSheet(sheet, mainHeaders, Math.min(4, identityHeaders.length));
 
@@ -360,7 +437,7 @@ export async function GET(request: NextRequest) {
       const daySheetHeaders = [...identityHeaders, ...dayHeaders];
       daySheet.addRow(daySheetHeaders);
       for (const row of identityRows) {
-        daySheet.addRow([
+        writeDataRow(daySheet, [
           ...row.cells,
           ...(dayByPersonId.get(row.id) ?? dayHeaders.map(() => '')),
         ]);
@@ -368,8 +445,8 @@ export async function GET(request: NextRequest) {
       styleSheet(daySheet, daySheetHeaders, Math.min(4, identityHeaders.length));
     }
 
-    const buffer = await workbook.xlsx.writeBuffer();
-    return new NextResponse(Buffer.from(buffer as ArrayBuffer), {
+    const xlsxBuffer = Buffer.from(await workbook.xlsx.writeBuffer());
+    return new NextResponse(new Uint8Array(xlsxBuffer), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': `attachment; filename="${filenameBase}.xlsx"`,
@@ -377,10 +454,15 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  // CSV keeps one flat file: summary first, then optional day columns.
+  // CSV: Sheets-friendly HYPERLINK so the cell shows the name, not the raw signed URL.
   const csvHeaders = [...mainHeaders, ...dayHeaders];
   const csvRecords = identityRows.map((row) => [
-    ...row.cells,
+    ...row.cells.map((cell) => {
+      if (!isAssetCell(cell)) return cell;
+      const safeUrl = cell.url.replace(/"/g, '""');
+      const safeLabel = cell.label.replace(/"/g, '""');
+      return `=HYPERLINK("${safeUrl}","${safeLabel}")`;
+    }),
     ...(summaryByPersonId.get(row.id) ?? summaryHeaders.map(() => '')),
     ...(includeDayColumns ? (dayByPersonId.get(row.id) ?? dayHeaders.map(() => '')) : []),
   ]);

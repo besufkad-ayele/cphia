@@ -160,7 +160,7 @@ export const EXPORT_COLUMNS = [
 
 /**
  * Short identity set used when exporting with shift attendance
- * so the score columns stay readable.
+ * so the score columns stay readable — ID, phones, bank payout fields.
  */
 export const EXPORT_ATTENDANCE_LEAN_COLUMNS = [
   'registration_id',
@@ -168,23 +168,40 @@ export const EXPORT_ATTENDANCE_LEAN_COLUMNS = [
   'middle_name',
   'last_name',
   'phone',
+  'secondary_phone',
+  'emergency_phone',
   'email',
   'sector',
   'health_subsectors',
   'role_subsectors',
+  'bank_name',
+  'bank_account_name',
+  'bank_account_number',
+  'bank_account_other_owner',
   'review_status',
   'cohort',
 ] as const satisfies ReadonlyArray<(typeof EXPORT_COLUMNS)[number]['id']>;
 
-/** Signed asset URL columns — export UI + API for super admins only. */
+/** Asset columns — export UI + API for super admins only. Excel uses named file links. */
 export const EXPORT_ASSET_COLUMNS = [
-  { id: 'photo_url', label: 'Volunteer photo URL', pathKey: 'photo_path' },
-  { id: 'fan_photo_url', label: 'National ID front URL', pathKey: 'fan_photo_path' },
-  { id: 'fan_photo_back_url', label: 'National ID back URL', pathKey: 'fan_photo_back_path' },
-  { id: 'second_id_photo_url', label: 'Second ID URL', pathKey: 'second_id_photo_path' },
-  { id: 'bank_owner_id_photo_url', label: 'Account owner ID URL', pathKey: 'bank_owner_id_photo_path' },
-  { id: 'ureport_url', label: 'U-Report screenshot URL', pathKey: 'ureport_screenshot_path' },
+  { id: 'photo_url', label: 'Photo', pathKey: 'photo_path', fileSuffix: 'photo' },
+  { id: 'fan_photo_url', label: 'National ID front', pathKey: 'fan_photo_path', fileSuffix: 'id-front' },
+  { id: 'fan_photo_back_url', label: 'National ID back', pathKey: 'fan_photo_back_path', fileSuffix: 'id-back' },
+  { id: 'second_id_photo_url', label: 'Second ID', pathKey: 'second_id_photo_path', fileSuffix: 'second-id' },
+  { id: 'bank_owner_id_photo_url', label: 'Account owner ID', pathKey: 'bank_owner_id_photo_path', fileSuffix: 'owner-id' },
+  { id: 'ureport_url', label: 'U-Report', pathKey: 'ureport_screenshot_path', fileSuffix: 'ureport' },
 ] as const;
+
+/**
+ * ID images auto-selected with attendance exports (super admin only).
+ * National ID front/back, secondary ID, and bank account owner ID.
+ */
+export const EXPORT_ATTENDANCE_LEAN_ASSET_COLUMNS = [
+  'fan_photo_url',
+  'fan_photo_back_url',
+  'second_id_photo_url',
+  'bank_owner_id_photo_url',
+] as const satisfies ReadonlyArray<(typeof EXPORT_ASSET_COLUMNS)[number]['id']>;
 
 export type ExportColumnId =
   | (typeof EXPORT_COLUMNS)[number]['id']

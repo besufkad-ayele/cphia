@@ -4,7 +4,8 @@ export const ATTENDANCE_STATUSES = ['present', 'late', 'absent', 'excused'] as c
 export const SHIFT_KINDS = ['training', 'ops'] as const;
 export const SHEET_STATUSES = ['open', 'submitted', 'verified'] as const;
 export const TEAM_STATUSES = ['active', 'archived'] as const;
-export const TEAM_MEMBER_ROLES = ['member', 'zone_captain'] as const;
+/** Volunteer roster roles on an operational space (leadership is admin accounts). */
+export const TEAM_MEMBER_ROLES = ['member'] as const;
 export const FIELD_TYPES = ['short_text', 'long_text', 'number', 'date', 'select', 'checkbox'] as const;
 
 export type CohortStatus = (typeof COHORT_STATUSES)[number];
@@ -68,6 +69,4 @@ export function cleanFields(value: unknown): FormField[] {
   });
 }
 
-export function sanitizeSearch(value: string) {
-  return value.replace(/[,.%()\\]/g, ' ').trim().slice(0, 80);
-}
+export { sanitizeSearch } from '@/app/lib/admin/search';

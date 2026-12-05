@@ -310,7 +310,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       generatedAt: new Date().toISOString(),
-      pollMs: searching ? 0 : 2000,
+      pollMs: searching ? 0 : 15000,
       filters: { q, actor, person, searching },
       feed: feed.map(mapFeedItem),
       stats: {

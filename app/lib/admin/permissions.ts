@@ -4,7 +4,7 @@ export const ADMIN_FEATURES = [
   { key: 'floor', label: 'Live floor', detail: 'Live present counts by team and shift', href: '/admin/floor' },
   { key: 'attendance', label: 'Attendance', detail: 'Mark present, late, absent, or excused', href: '/admin/attendance' },
   { key: 'shifts', label: 'Shifts', detail: 'Build the duty roster and capacities', href: '/admin/shifts' },
-  { key: 'teams', label: 'Floor teams', detail: 'Protocol, marshal, registration crews and supervisors', href: '/admin/teams' },
+  { key: 'teams', label: 'Operational spaces', detail: 'Assign volunteers, supervisors, and zone captains per event', href: '/admin/teams' },
   { key: 'cohorts', label: 'Events & cohorts', detail: 'Venues, dates, and cohort detail', href: '/admin/cohorts' },
   { key: 'forms', label: 'Forms', detail: 'Build briefings, checklists, and responses', href: '/admin/forms' },
   { key: 'users', label: 'Team', detail: 'Create admin accounts and assign a role', href: '/admin/users' },
@@ -75,9 +75,9 @@ export const MODULE_CAPABILITIES = {
   teams: [
     { key: 'teams.view', label: 'View teams', detail: 'Open the team list and roster' },
     { key: 'teams.create', label: 'Create teams', detail: 'Add new floor teams under an event' },
-    { key: 'teams.edit', label: 'Edit teams', detail: 'Rename, set supervisor, archive' },
-    { key: 'teams.members', label: 'Manage members', detail: 'Add, remove, and set zone captains' },
-    { key: 'teams.delete', label: 'Delete teams', detail: 'Remove a team and its memberships' },
+    { key: 'teams.edit', label: 'Edit spaces', detail: 'Rename, set supervisors and zone captains, archive' },
+    { key: 'teams.members', label: 'Manage members', detail: 'Add or remove volunteer roster members' },
+    { key: 'teams.delete', label: 'Delete spaces', detail: 'Remove an operational space and its memberships' },
   ],
   attendance: [
     { key: 'attendance.view', label: 'View sheets', detail: 'Open shift attendance lists' },

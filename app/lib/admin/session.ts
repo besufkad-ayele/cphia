@@ -6,7 +6,8 @@ import { cleanPermissions, defaultPermissions, type PermissionKey } from '@/app/
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 export const ADMIN_SESSION_COOKIE = 'cphia_admin_session';
-export const ADMIN_SESSION_MAX_AGE = 28800;
+/** Desk stays signed in for 12 hours (sliding — refreshed on /api/admin/me). */
+export const ADMIN_SESSION_MAX_AGE = 60 * 60 * 12;
 
 export type AdminSession = {
   id: string;
@@ -109,8 +110,9 @@ export async function verifyAdminSession(request: NextRequest): Promise<AdminSes
       .eq('id', session.id)
       .maybeSingle();
 
-    if (isMissingSessionVersionColumn(error)) return session;
-    if (error || !data || data.status !== 'active') return null;
+    // Temporary DB/schema issues should not wipe an otherwise valid desk cookie.
+    if (error || isMissingSessionVersionColumn(error)) return session;
+    if (!data || data.status !== 'active') return null;
 
     const liveVersion = normalizeSessionVersion(data.session_version);
     if (session.sessionVersion !== liveVersion) return null;

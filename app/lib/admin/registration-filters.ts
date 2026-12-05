@@ -5,8 +5,16 @@ import {
   subsectorOptionsForSector,
 } from '@cphia/shared/constants';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  matchesSearch,
+  normalizeSearchKey,
+  personSearchFields,
+  sanitizeSearch,
+} from '@/app/lib/admin/search';
 import { deriveAdminStatus } from './status';
 import type { RegistrationMetrics } from './types';
+
+export { sanitizeSearch, normalizeSearchKey } from '@/app/lib/admin/search';
 
 export type RegistrationFilterParams = {
   status?: string | null;
@@ -44,15 +52,6 @@ export function parseSubsector(value: string | null) {
 export function subsectorStorageColumn(subsector: string): 'health_subsectors' | 'role_subsectors' {
   if ((HEALTH_SUBSECTORS as readonly string[]).includes(subsector)) return 'health_subsectors';
   return 'role_subsectors';
-}
-
-export function sanitizeSearch(value: string) {
-  return value.replace(/[,.%()\\]/g, ' ').trim().slice(0, 80);
-}
-
-/** Collapse punctuation so CPHIA-26-123, CPHIA 26 123, and 123 all compare cleanly. */
-export function normalizeSearchKey(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
 /** Spellings that may still exist on older registration rows for one canonical sector. */
@@ -171,41 +170,7 @@ export function matchesVolunteerSearch(
   },
   search: string,
 ) {
-  const q = search.trim().toLowerCase();
-  if (!q) return true;
-
-  const identityFields = [row.id, row.registrationId, row.fanNumber, row.phone, row.secondaryPhone, row.email]
-    .filter(Boolean)
-    .map((value) => String(value).toLowerCase());
-  const identityCompact = identityFields.map(normalizeSearchKey).join(' ');
-  const queryCompact = normalizeSearchKey(q);
-
-  // Public ID / UUID / FAN / phone: match even with different spacing or hyphens.
-  if (queryCompact.length >= 4 && identityCompact.includes(queryCompact)) return true;
-  if (identityFields.some((field) => field.includes(q))) return true;
-
-  const haystack = [
-    row.firstName,
-    row.middleName,
-    row.lastName,
-    row.name,
-    row.email,
-    row.phone,
-    row.secondaryPhone,
-    row.fanNumber,
-    row.registrationId,
-    row.id,
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
-  const haystackCompact = normalizeSearchKey(haystack);
-
-  return q.split(/\s+/).every((token) => {
-    if (haystack.includes(token)) return true;
-    const compact = normalizeSearchKey(token);
-    return compact.length > 0 && haystackCompact.includes(compact);
-  });
+  return matchesSearch(search, personSearchFields(row));
 }
 
 /** PostgREST/Supabase usually hard-caps one response at 1000 rows. */

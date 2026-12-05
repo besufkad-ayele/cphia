@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
-import { IMAGE_ACCEPT, MAX_UPLOAD_LABEL } from '@/app/lib/uploads';
+import { IMAGE_ACCEPT, PREPARED_IMAGE_HINT } from '@/app/lib/uploads';
 import { Field, PhotoUpload } from './ui';
 import type { StoredPhoto } from '../types';
 
@@ -32,10 +32,10 @@ export function ImageField({
 }) {
   const takeRef = useRef<HTMLInputElement | null>(null);
   const chooseRef = useRef<HTMLInputElement | null>(null);
-  const formatHint = `JPG, PNG, WEBP, or HEIC · max ${MAX_UPLOAD_LABEL}`;
+  const formatHint = `JPG, PNG, WEBP, or HEIC · ${PREPARED_IMAGE_HINT}`;
   const sizeLabel = photo
-    ? `${Math.round(photo.size / 1024)} KB · max ${MAX_UPLOAD_LABEL}`
-    : `Max ${MAX_UPLOAD_LABEL}`;
+    ? `${Math.round(photo.size / 1024)} KB after compress`
+    : 'Compressed to ~350 KB';
 
   function pick(file: File | null, input: HTMLInputElement | null) {
     onUpload(file);

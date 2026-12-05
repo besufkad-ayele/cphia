@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache';
 import { isMissingTable } from '@/app/lib/admin/guard';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
@@ -78,5 +79,6 @@ export async function setRegistrationOpen(options: {
     { onConflict: 'key' },
   );
   if (error) throw error;
+  revalidatePath('/api/registration-open');
   return { open: options.open };
 }

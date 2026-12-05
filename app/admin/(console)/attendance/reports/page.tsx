@@ -23,6 +23,7 @@ import { adminFetch } from '@/app/lib/admin/messages';
 import { Banner, controlClass, Field, PageHeader } from '@/components/admin/console';
 import { ExportColumnsDialog } from '@/components/admin/export-columns-dialog';
 import { SectorMultiSelect } from '@/components/admin/sector-multi-select';
+import { VolunteerPreviewDialog } from '@/components/admin/volunteer-preview-dialog';
 import { CphiaLoader } from '@/components/brand/cphia-loader';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -420,6 +421,7 @@ function AttendanceReportsPageInner() {
     initial.filters.sector ? [initial.filters.sector] : [],
   );
   const [exportSubsector, setExportSubsector] = useState(initial.filters.subsector);
+  const [previewId, setPreviewId] = useState<string | null>(null);
 
   const uiState = useMemo<ReportsUiState>(() => ({
     view,
@@ -1146,7 +1148,16 @@ function AttendanceReportsPageInner() {
                           <TableCell className="text-[#f6e7b2]">
                             {person.name || 'Volunteer'}
                           </TableCell>
-                          <TableCell className="font-mono text-xs">{person.publicId}</TableCell>
+                          <TableCell className="font-mono text-xs">
+                            <button
+                              type="button"
+                              className="text-[#e7c15a] underline-offset-2 hover:underline"
+                              title="Open volunteer details"
+                              onClick={() => setPreviewId(person.registrationId)}
+                            >
+                              {person.publicId}
+                            </button>
+                          </TableCell>
                           <TableCell>{person.sector}</TableCell>
                           <TableCell>
                             {person.daysAttended}/{person.daysTotal}
@@ -1305,7 +1316,20 @@ function AttendanceReportsPageInner() {
                       <TableCell className={person.registrationId ? 'text-[#f6e7b2]' : undefined}>
                         {person.name || person.publicId || '—'}
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{person.publicId}</TableCell>
+                      <TableCell className="font-mono text-xs">
+                        {person.registrationId ? (
+                          <button
+                            type="button"
+                            className="text-[#e7c15a] underline-offset-2 hover:underline"
+                            title="Open volunteer details"
+                            onClick={() => setPreviewId(person.registrationId)}
+                          >
+                            {person.publicId}
+                          </button>
+                        ) : (
+                          person.publicId || '—'
+                        )}
+                      </TableCell>
                       <TableCell>{person.sector || '—'}</TableCell>
                       <TableCell className="capitalize">{person.status}</TableCell>
                       <TableCell>
@@ -1421,6 +1445,14 @@ function AttendanceReportsPageInner() {
           </p>
         </div>
       </ExportColumnsDialog>
+
+      <VolunteerPreviewDialog
+        volunteerId={previewId}
+        open={Boolean(previewId)}
+        onOpenChange={(open) => {
+          if (!open) setPreviewId(null);
+        }}
+      />
     </div>
   );
 }

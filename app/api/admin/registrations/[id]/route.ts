@@ -2,10 +2,14 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
 import { requireFeature } from '@/app/lib/admin/guard';
-import { adminRegistrationMediaUrl } from '@/app/lib/admin/media-url';
 import { deriveAdminStatus, isAdminStatus } from '@/app/lib/admin/status';
 import { parseReviewComments } from '@/app/lib/admin/types';
-import { extensionForMime, uploadVolunteerPhoto } from '@/app/lib/storage/volunteer-photos';
+import {
+  extensionForMime,
+  signVolunteerPhotoUrls,
+  uploadVolunteerPhoto,
+  volunteerPhotoExists,
+} from '@/app/lib/storage/volunteer-photos';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -152,7 +156,47 @@ export async function GET(
   }
   if (!data) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
 
+  const view = request.nextUrl.searchParams.get('view');
   const cohortCode = data.cohort || 'CPHIA-26';
+  const fanBackPath =
+    (data as { fan_photo_back_path?: string | null }).fan_photo_back_path ?? null;
+
+  const mediaUrls = await signVolunteerPhotoUrls({
+    photoUrl: data.photo_path,
+    ureportUrl: data.ureport_screenshot_path,
+    fanPhotoUrl: data.fan_photo_path,
+    fanPhotoBackUrl: fanBackPath,
+    secondIdPhotoUrl: data.second_id_photo_path,
+    bankOwnerIdPhotoUrl: data.bank_owner_id_photo_path,
+  });
+
+  if (view === 'identity') {
+    return NextResponse.json({
+      id: data.id,
+      registration_id: data.registration_id,
+      first_name: data.first_name,
+      middle_name: data.middle_name,
+      last_name: data.last_name,
+      full_name_amharic: data.full_name_amharic,
+      sex: data.sex,
+      age: data.age,
+      fan_number: data.fan_number,
+      phone: data.phone,
+      secondary_phone: data.secondary_phone,
+      email: data.email,
+      sector: data.sector,
+      health_subsectors: data.health_subsectors,
+      role_subsectors: data.role_subsectors,
+      residence_region: data.residence_region,
+      residence_detail: data.residence_detail,
+      profession: data.profession,
+      nationality: data.nationality,
+      registration_languages: data.registration_languages,
+      photoUrl: mediaUrls.photoUrl,
+      fanPhotoUrl: mediaUrls.fanPhotoUrl,
+    });
+  }
+
   const cohortResult = await supabase
     .from('ops_cohorts')
     .select('id, name, code, venue, starts_on, ends_on, description, status, capacity')
@@ -163,16 +207,12 @@ export async function GET(
   return NextResponse.json({
     ...data,
     status: deriveAdminStatus(data.review_status, data.email_status, data.device_flag),
-    photoUrl: adminRegistrationMediaUrl(id, 'photo', data.photo_path),
-    ureportUrl: adminRegistrationMediaUrl(id, 'ureportScreenshot', data.ureport_screenshot_path),
-    fanPhotoUrl: adminRegistrationMediaUrl(id, 'fanPhoto', data.fan_photo_path),
-    fanPhotoBackUrl: adminRegistrationMediaUrl(
-      id,
-      'fanPhotoBack',
-      (data as { fan_photo_back_path?: string | null }).fan_photo_back_path ?? null,
-    ),
-    secondIdPhotoUrl: adminRegistrationMediaUrl(id, 'secondIdPhoto', data.second_id_photo_path),
-    bankOwnerIdPhotoUrl: adminRegistrationMediaUrl(id, 'bankOwnerIdPhoto', data.bank_owner_id_photo_path),
+    photoUrl: mediaUrls.photoUrl,
+    ureportUrl: mediaUrls.ureportUrl,
+    fanPhotoUrl: mediaUrls.fanPhotoUrl,
+    fanPhotoBackUrl: mediaUrls.fanPhotoBackUrl,
+    secondIdPhotoUrl: mediaUrls.secondIdPhotoUrl,
+    bankOwnerIdPhotoUrl: mediaUrls.bankOwnerIdPhotoUrl,
     cohortDetail: cohortRow
       ? {
           id: cohortRow.id,
@@ -286,6 +326,15 @@ export async function PATCH(
       const clearKey = `clear_${photo.formKey}`;
       if (String(body[clearKey] ?? '') === 'true') {
         updates[photo.column] = null;
+        continue;
+      }
+      const pathKey = `${photo.formKey}Path`;
+      const directPath = String(form.get(pathKey) || body[pathKey] || '').trim();
+      if (directPath) {
+        if (!(await volunteerPhotoExists(directPath))) {
+          return NextResponse.json({ error: 'UPLOAD_FAILED' }, { status: 502 });
+        }
+        updates[photo.column] = directPath;
         continue;
       }
       const file = form.get(photo.formKey);
