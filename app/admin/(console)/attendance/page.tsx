@@ -1341,7 +1341,9 @@ function AttendanceDesk() {
         open={scanOpen}
         onOpenChange={setScanOpen}
         shiftId={shiftId}
-        onMarked={() => loadShift(shiftId)}
+        onMarked={async () => {
+          await loadShift(shiftId);
+        }}
       />
     </div>
   );
