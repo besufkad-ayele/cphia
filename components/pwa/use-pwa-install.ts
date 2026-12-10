@@ -26,24 +26,34 @@ function isIos() {
 function isStandalone() {
   if (typeof window === 'undefined') return false;
   const media = window.matchMedia('(display-mode: standalone)').matches;
-  const iosStandalone = 'standalone' in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+  const iosStandalone = 'standalone' in navigator
+    && Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
   return media || iosStandalone;
+}
+
+function isSecureInstallContext() {
+  if (typeof window === 'undefined') return false;
+  if (window.isSecureContext) return true;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1';
 }
 
 export function usePwaInstall(app: PwaApp) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [ios, setIos] = useState(false);
+  const [secure, setSecure] = useState(true);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const config = CONFIG[app];
     setIos(isIos());
+    setSecure(isSecureInstallContext());
     const already = isStandalone() || window.localStorage.getItem(config.storageKey) === '1';
     setInstalled(already);
     setReady(true);
 
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && isSecureInstallContext()) {
       void navigator.serviceWorker.register(config.sw, { scope: config.scope }).catch(() => undefined);
     }
 
@@ -83,6 +93,7 @@ export function usePwaInstall(app: PwaApp) {
     installed,
     canPrompt: Boolean(deferred) && !installed,
     ios,
+    secure,
     install,
   };
 }
