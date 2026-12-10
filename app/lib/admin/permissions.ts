@@ -7,6 +7,9 @@ export const ADMIN_FEATURES = [
   { key: 'teams', label: 'Operational spaces', detail: 'Assign volunteers, supervisors, and zone captains per event', href: '/admin/teams' },
   { key: 'cohorts', label: 'Events & cohorts', detail: 'Venues, dates, and cohort detail', href: '/admin/cohorts' },
   { key: 'forms', label: 'Forms', detail: 'Build briefings, checklists, and responses', href: '/admin/forms' },
+  { key: 'staffing', label: 'Staffing', detail: 'Sector demand versus present volunteers', href: '/admin/staffing' },
+  { key: 'hours', label: 'Hours', detail: 'Shift hours ledger for stipends and certificates', href: '/admin/hours' },
+  { key: 'broadcasts', label: 'Broadcasts', detail: 'Message a shift or cohort', href: '/admin/broadcasts' },
   { key: 'users', label: 'Team', detail: 'Create admin accounts and assign a role', href: '/admin/users' },
   { key: 'roles', label: 'Roles', detail: 'Choose which modules a role can open', href: '/admin/roles' },
 ] as const;
@@ -111,6 +114,18 @@ export const MODULE_CAPABILITIES = {
     { key: 'forms.responses', label: 'View responses', detail: 'Read submitted answers' },
     { key: 'forms.delete', label: 'Delete forms', detail: 'Remove a form and its responses' },
   ],
+  staffing: [
+    { key: 'staffing.view', label: 'View staffing', detail: 'Sector demand versus present' },
+  ],
+  hours: [
+    { key: 'hours.view', label: 'View hours', detail: 'Read the hours ledger' },
+    { key: 'hours.close', label: 'Close shifts', detail: 'Snap scheduled hours when a shift ends' },
+    { key: 'hours.adjust', label: 'Adjust hours', detail: 'Edit minutes with a note' },
+  ],
+  broadcasts: [
+    { key: 'broadcasts.view', label: 'View broadcasts', detail: 'See recent notices' },
+    { key: 'broadcasts.send', label: 'Send broadcasts', detail: 'Message a shift or cohort' },
+  ],
   users: [
     { key: 'users.view', label: 'View accounts', detail: 'See admin team accounts' },
     { key: 'users.create', label: 'Create accounts', detail: 'Invite or create an admin user' },
@@ -132,6 +147,9 @@ export type ModuleCapabilityKey =
   | (typeof MODULE_CAPABILITIES.floor)[number]['key']
   | (typeof MODULE_CAPABILITIES.cohorts)[number]['key']
   | (typeof MODULE_CAPABILITIES.forms)[number]['key']
+  | (typeof MODULE_CAPABILITIES.staffing)[number]['key']
+  | (typeof MODULE_CAPABILITIES.hours)[number]['key']
+  | (typeof MODULE_CAPABILITIES.broadcasts)[number]['key']
   | (typeof MODULE_CAPABILITIES.users)[number]['key']
   | (typeof MODULE_CAPABILITIES.roles)[number]['key'];
 

@@ -22,6 +22,12 @@ export const REGISTER_ERROR_MESSAGES: Record<string, string> = {
   TIMEOUT: 'The request took too long. Please try again.',
   REGISTRATION_CLOSED: 'Volunteer registration is closed. New applications are no longer accepted.',
   REGISTRATION_FAILED: 'Registration could not be completed. Please try again. If it keeps failing, contact support.',
+  EXISTING_POOL:
+    'You are already in our volunteer pool. Confirm your details to join this event without registering again.',
+  ALREADY_ENROLLED: 'You are already enrolled in this event. Use Status or the volunteer portal with your ID.',
+  UNKNOWN_COHORT: 'That event / cohort is not available for registration.',
+  IDENTITY_MISMATCH: 'Email, phone, and registration ID do not match our records.',
+  NO_OPEN_COHORT: 'No event is open for registration right now.',
 };
 
 export function messageForRegisterCode(code: string | null | undefined, fallback?: string) {

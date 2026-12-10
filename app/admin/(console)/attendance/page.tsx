@@ -16,6 +16,7 @@ import {
   AttendanceIdentityPanel,
   AttendanceIdentitySheet,
 } from '@/components/admin/attendance-identity-dialog';
+import { AttendanceScanDialog } from '@/components/admin/attendance-scan-dialog';
 import { Banner, controlClass, PageHeader } from '@/components/admin/console';
 import { PinBelowHeader } from '@/components/admin/pin-below-header';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -417,6 +418,7 @@ function AttendanceDesk() {
   const [error, setError] = useState<string | null>(null);
   const [identityId, setIdentityId] = useState<string | null>(null);
   const [detailsId, setDetailsId] = useState<string | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
   const [session, setSession] = useState<AdminSession | null>(null);
   const [bootstrapped, setBootstrapped] = useState(false);
   const [leadAccess, setLeadAccess] = useState<{ scoped: boolean; canMark: boolean; canSubmit: boolean } | null>(null);
@@ -1032,14 +1034,27 @@ function AttendanceDesk() {
         pinId="attendance-toolbar"
         className="grid gap-2 rounded-2xl border border-white/10 bg-[rgba(8,8,10,0.98)] px-4 py-3 shadow-[0_12px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl"
       >
-        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
           <input
             className={controlClass}
             value={query}
-            placeholder="Search all approved: name · ID · phone"
+            placeholder={
+              leadAccess?.scoped
+                ? 'Search assigned volunteers: name · ID'
+                : 'Search approved: name · ID · phone'
+            }
             onChange={(event) => setQuery(event.target.value)}
             disabled={!shiftId || locked}
           />
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 border-white/15 bg-white/5 text-white"
+            disabled={!shiftId || locked || !canMark}
+            onClick={() => setScanOpen(true)}
+          >
+            Scan ID
+          </Button>
           <select
             className={cn(controlClass, 'h-11 capitalize sm:w-40')}
             value={statusFilter}
@@ -1320,6 +1335,13 @@ function AttendanceDesk() {
         }}
         canEditAttendance={canMark}
         showVolunteerLink={canViewVolunteerLink}
+      />
+
+      <AttendanceScanDialog
+        open={scanOpen}
+        onOpenChange={setScanOpen}
+        shiftId={shiftId}
+        onMarked={() => loadShift(shiftId)}
       />
     </div>
   );

@@ -12,7 +12,15 @@ import { href } from '@/lib/app-href';
 
 type Cohort = { id: string; name: string; code: string };
 type ResponseRow = { id: string; volunteer_name: string; answers: Record<string, string | boolean>; created_at: string };
-type FormRecord = { id: string; title: string; description: string; status: string; cohort_id: string | null; fields: FormField[] };
+type FormRecord = {
+  id: string;
+  title: string;
+  description: string;
+  status: string;
+  cohort_id: string | null;
+  fields: FormField[];
+  required_for_portal?: boolean;
+};
 type Person = { id: string; registration_id: string; first_name: string; last_name: string };
 
 export default function FormDetailPage() {
@@ -28,8 +36,12 @@ export default function FormDetailPage() {
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
-    const payload = await adminFetch<{ form: FormRecord; responses: ResponseRow[]; cohorts: Cohort[] }>(`/api/admin/forms/${params.id}`);
-    setForm({ ...payload.form, fields: Array.isArray(payload.form.fields) ? payload.form.fields : [] });
+    const payload = await adminFetch<{ form: FormRecord & { required_for_portal?: boolean }; responses: ResponseRow[]; cohorts: Cohort[] }>(`/api/admin/forms/${params.id}`);
+    setForm({
+      ...payload.form,
+      fields: Array.isArray(payload.form.fields) ? payload.form.fields : [],
+      required_for_portal: Boolean(payload.form.required_for_portal),
+    });
     setResponses(payload.responses);
     setCohorts(payload.cohorts);
   }
@@ -66,6 +78,7 @@ export default function FormDetailPage() {
           status: form.status,
           cohortId: form.cohort_id,
           fields: form.fields,
+          requiredForPortal: Boolean(form.required_for_portal),
         }),
       });
       toast.success('Form saved.');
@@ -137,6 +150,14 @@ export default function FormDetailPage() {
           <div className="md:col-span-2">
             <Field label="Description"><textarea className={`${controlClass} min-h-20 py-3`} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
           </div>
+          <label className="flex items-center gap-2 text-sm text-zinc-200 md:col-span-2">
+            <input
+              type="checkbox"
+              checked={Boolean(form.required_for_portal)}
+              onChange={(event) => setForm({ ...form, required_for_portal: event.target.checked })}
+            />
+            Required for volunteer portal unlock (counts toward the 2-of-3 rule)
+          </label>
         </CardContent>
       </Card>
 

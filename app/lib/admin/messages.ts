@@ -11,6 +11,8 @@ export function errorMessage(payload: { error?: string; message?: string } | nul
   if (payload.error === 'LOCKED') return payload.message || 'This attendance sheet is locked.';
   if (payload.error === 'NOT_ON_TEAM') return payload.message || 'That volunteer is not on this floor team.';
   if (payload.error === 'NOT_APPROVED') return payload.message || 'Only approved volunteers can be used here.';
+  if (payload.error === 'UNKNOWN_CODE') return payload.message || 'No volunteer matches that ID.';
+  if (payload.error === 'ALREADY_MARKED') return payload.message || 'Already marked present for this shift.';
   if (payload.message && payload.error !== 'REQUEST_FAILED') return payload.message;
   return fallback;
 }

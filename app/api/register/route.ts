@@ -8,7 +8,7 @@ import {
   mapRpcFailure,
   messageForRegisterCode,
 } from '@/app/lib/registration-errors';
-import { getRegistrationOpen } from '@/app/lib/registration-open';
+import { getRegistrationOpen, resolveOpenCohortCode } from '@/app/lib/registration-open';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 import {
   extensionForMime,
@@ -49,9 +49,11 @@ function toRpcPayload(
   fanPhotoBackPath: string | null,
   secondIdPhotoPath: string | null,
   bankOwnerIdPhotoPath: string | null,
+  cohortCode: string,
 ) {
   const fan = parsed.fanNumber.replace(/\s/g, '');
   return {
+    cohort: cohortCode,
     first_name: parsed.firstName,
     middle_name: parsed.middleName || null,
     last_name: parsed.lastName,
@@ -121,10 +123,6 @@ function parseJsonField(raw: FormDataEntryValue, field: string) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!(await getRegistrationOpen())) {
-    return jsonError('REGISTRATION_CLOSED', 403);
-  }
-
   try {
     let formData: FormData;
     try {
@@ -187,6 +185,14 @@ export async function POST(request: NextRequest) {
     }
 
     const registration = parsed.data;
+
+    const cohortCode = await resolveOpenCohortCode(registration.cohort || null);
+    if (!cohortCode) {
+      return jsonError('NO_OPEN_COHORT', 403);
+    }
+    if (!(await getRegistrationOpen({ cohortCode }))) {
+      return jsonError('REGISTRATION_CLOSED', 403);
+    }
 
     async function resolveUpload(
       pathField: string,
@@ -301,6 +307,7 @@ export async function POST(request: NextRequest) {
         fanBackResolved.path,
         secondIdPath,
         bankOwnerPath,
+        cohortCode,
       ),
     });
 
@@ -313,9 +320,49 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = data as { registrationId?: string; error?: string } | null;
+    const result = data as {
+      registrationId?: string;
+      error?: string;
+      id?: string;
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+      phone?: string;
+      cohort?: string;
+    } | null;
     if (result?.error) {
       if (result.error === 'INVALID_FAN') return jsonError('INVALID_FAN', 400);
+      if (result.error === 'EXISTING_POOL') {
+        return NextResponse.json(
+          {
+            error: 'EXISTING_POOL',
+            message: messageForRegisterCode('EXISTING_POOL'),
+            pool: {
+              id: result.id,
+              registrationId: result.registrationId,
+              firstName: result.firstName,
+              lastName: result.lastName,
+              email: result.email,
+              phone: result.phone,
+              cohort: result.cohort || cohortCode,
+            },
+          },
+          { status: 409 },
+        );
+      }
+      if (result.error === 'ALREADY_ENROLLED') {
+        return NextResponse.json(
+          {
+            error: 'ALREADY_ENROLLED',
+            message: messageForRegisterCode('ALREADY_ENROLLED'),
+            registrationId: result.registrationId,
+          },
+          { status: 409 },
+        );
+      }
+      if (result.error === 'REGISTRATION_CLOSED' || result.error === 'UNKNOWN_COHORT') {
+        return jsonError(result.error, 403);
+      }
       if (DUPLICATE_CODES.has(result.error)) return jsonError(result.error, 409);
       return NextResponse.json(
         {

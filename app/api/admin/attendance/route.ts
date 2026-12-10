@@ -251,30 +251,56 @@ export async function GET(request: NextRequest) {
     }
 
     let matches: unknown[] = [];
-    // Search-only: never return the full approved cohort (was mode=approved / 5k preload).
+    // Search-only: scoped leads only search assigned team members; never dump global cohort to them.
     if (search) {
-      const peopleQuery = supabase
-        .from('registrations')
-        .select('id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone')
-        .eq('review_status', 'approved')
-        .order('first_name', { ascending: true })
-        .order('middle_name', { ascending: true })
-        .order('last_name', { ascending: true })
-        .limit(2000);
+      let pool: Array<Record<string, unknown>> = [];
 
-      const people = await peopleQuery;
-      if (people.error) return NextResponse.json({ error: 'FETCH_FAILED' }, { status: 500 });
-      const pool = people.data ?? [];
-      const ranked = filterAndRankBySearch(pool, search, (person) => [
-        ...personSearchFields(person),
-        ...(person.health_subsectors ?? []),
-        ...(person.role_subsectors ?? []),
-      ], { limit: 40 });
+      if (scopedTeamIds) {
+        if (scopedTeamIds.length) {
+          const { data: memberRows, error: memberError } = await supabase
+            .from('ops_team_members')
+            .select(
+              'registration_id, registrations(id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
+            )
+            .in('team_id', scopedTeamIds);
+          if (memberError) return dbError(memberError);
+          const seen = new Set<string>();
+          for (const row of memberRows ?? []) {
+            const person = Array.isArray(row.registrations) ? row.registrations[0] : row.registrations;
+            if (!person || person.review_status !== 'approved') continue;
+            if (seen.has(person.id as string)) continue;
+            seen.add(person.id as string);
+            pool.push(person as Record<string, unknown>);
+          }
+        }
+      } else {
+        const people = await supabase
+          .from('registrations')
+          .select('id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone')
+          .eq('review_status', 'approved')
+          .order('first_name', { ascending: true })
+          .order('middle_name', { ascending: true })
+          .order('last_name', { ascending: true })
+          .limit(2000);
+        if (people.error) return NextResponse.json({ error: 'FETCH_FAILED' }, { status: 500 });
+        pool = (people.data ?? []) as Array<Record<string, unknown>>;
+      }
+
+      const ranked = filterAndRankBySearch(
+        pool,
+        search,
+        (person) => [
+          ...personSearchFields(person as Parameters<typeof personSearchFields>[0]),
+          ...((person.health_subsectors as string[] | null) ?? []),
+          ...((person.role_subsectors as string[] | null) ?? []),
+        ],
+        { limit: 40 },
+      );
       if (session.role === 'super_admin') {
         matches = ranked;
       } else {
         matches = ranked.map((person) => {
-          const { email: _email, phone: _phone, ...safe } = person;
+          const { email: _email, phone: _phone, ...safe } = person as Record<string, unknown>;
           void _email;
           void _phone;
           return safe;

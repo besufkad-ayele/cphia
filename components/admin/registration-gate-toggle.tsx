@@ -7,10 +7,18 @@ import { canControlRegistrationGate } from '@/app/lib/admin/ops-audit-access';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
+type CohortGate = {
+  id: string;
+  code: string;
+  name: string;
+  registrationOpen: boolean;
+};
+
 type GateState = {
   open: boolean;
   source: 'desk' | 'env';
   envLocked: boolean;
+  cohorts: CohortGate[];
 };
 
 export function RegistrationGateToggle({
@@ -21,6 +29,7 @@ export function RegistrationGateToggle({
   compact?: boolean;
 }) {
   const [state, setState] = useState<GateState | null>(null);
+  const [selectedCohortId, setSelectedCohortId] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -42,11 +51,18 @@ export function RegistrationGateToggle({
             : 'Could not load registration gate.',
         );
       }
+      const cohorts = Array.isArray(payload.cohorts) ? (payload.cohorts as CohortGate[]) : [];
       setAllowed(true);
       setState({
         open: Boolean(payload.open),
         source: payload.source === 'env' ? 'env' : 'desk',
         envLocked: Boolean(payload.envLocked),
+        cohorts,
+      });
+      setSelectedCohortId((current) => {
+        if (current && cohorts.some((c) => c.id === current)) return current;
+        const openOne = cohorts.find((c) => c.registrationOpen);
+        return openOne?.id || cohorts[0]?.id || '';
       });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not load registration gate.');
@@ -76,21 +92,33 @@ export function RegistrationGateToggle({
     };
   }, []);
 
+  const selected = state?.cohorts.find((c) => c.id === selectedCohortId);
+  const selectedOpen = selected ? selected.registrationOpen : Boolean(state?.open);
+
   async function toggle() {
     if (!state || state.envLocked || busy) return;
-    const next = !state.open;
+    const next = !selectedOpen;
     setBusy(true);
     try {
-      const payload = await adminFetch<GateState & { ok?: boolean }>('/api/admin/settings/registration', {
+      const payload = await adminFetch<{
+        open?: boolean;
+        source?: string;
+        envLocked?: boolean;
+        cohortId?: string;
+      }>('/api/admin/settings/registration', {
         method: 'PATCH',
-        body: JSON.stringify({ open: next }),
+        body: JSON.stringify({
+          open: next,
+          cohortId: selectedCohortId || undefined,
+        }),
       });
-      setState({
-        open: payload.open,
-        source: payload.source || 'desk',
-        envLocked: Boolean(payload.envLocked),
-      });
-      toast.success(next ? 'Public registration is open' : 'Public registration is closed');
+      toast.success(
+        next
+          ? `Registration open${selected ? ` for ${selected.code}` : ''}`
+          : `Registration closed${selected ? ` for ${selected.code}` : ''}`,
+      );
+      await loadGate();
+      if (payload.cohortId) setSelectedCohortId(payload.cohortId);
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : 'Could not update registration.');
       await loadGate();
@@ -99,13 +127,12 @@ export function RegistrationGateToggle({
     }
   }
 
-  // Hidden for everyone except the designated desk-owner account.
   if (allowed !== true) return null;
 
   if (error && !state) {
     return (
       <p className={cn('text-xs text-amber-300/90', className)}>
-        Registration toggle unavailable. {error.includes('MIGRATION') ? 'Apply migration 022.' : error}
+        Registration toggle unavailable. {error.includes('MIGRATION') ? 'Apply migration 026.' : error}
       </p>
     );
   }
@@ -116,35 +143,49 @@ export function RegistrationGateToggle({
     );
   }
 
-  const label = state.open ? 'Registration open' : 'Registration closed';
+  const label = selectedOpen ? 'Registration open' : 'Registration closed';
 
   return (
     <div className={cn('flex flex-col items-stretch gap-1 sm:items-end', className)}>
+      {state.cohorts.length > 0 ? (
+        <select
+          className="h-9 rounded-md border border-white/15 bg-black/20 px-2 text-xs text-zinc-100"
+          value={selectedCohortId}
+          onChange={(event) => setSelectedCohortId(event.target.value)}
+          disabled={busy || state.envLocked}
+        >
+          {state.cohorts.map((cohort) => (
+            <option key={cohort.id} value={cohort.id}>
+              {cohort.code} · {cohort.registrationOpen ? 'open' : 'closed'}
+            </option>
+          ))}
+        </select>
+      ) : null}
       <Button
         type="button"
-        variant={state.open ? 'default' : 'outline'}
-        disabled={busy || state.envLocked}
+        variant={selectedOpen ? 'default' : 'outline'}
+        disabled={busy || state.envLocked || (!selectedCohortId && state.cohorts.length > 0)}
         onClick={() => void toggle()}
         className={cn(
           'h-11 min-w-[11rem]',
-          state.open
+          selectedOpen
             ? 'bg-emerald-600 text-white hover:bg-emerald-500'
             : 'border-rose-400/40 text-rose-100 hover:bg-rose-500/10',
         )}
         title={
           state.envLocked
             ? 'Locked by NEXT_PUBLIC_REGISTRATION_OPEN on the server'
-            : 'Toggle public /register for volunteers'
+            : 'Toggle public /register for the selected cohort'
         }
       >
-        {busy ? 'Saving…' : compact ? (state.open ? 'Open' : 'Closed') : label}
+        {busy ? 'Saving…' : compact ? (selectedOpen ? 'Open' : 'Closed') : label}
       </Button>
       <p className="text-[11px] text-zinc-500">
         {state.envLocked
           ? 'Locked by server env — clear NEXT_PUBLIC_REGISTRATION_OPEN to use this button.'
-          : state.open
-            ? 'Volunteers can submit on /register'
-            : 'Public form shows closed — tap to reopen'}
+          : selectedOpen
+            ? `Volunteers can submit on /register${selected ? ` (${selected.code})` : ''}`
+            : 'Public form shows closed for this cohort — tap to reopen'}
       </p>
     </div>
   );

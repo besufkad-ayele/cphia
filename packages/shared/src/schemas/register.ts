@@ -72,6 +72,8 @@ export const registrationSchema = z.object({
   idempotencyKey: z.string().uuid(),
   deviceTokenHash: z.string().optional(),
   deviceFingerprintHash: z.string().optional(),
+  /** Open cohort code to enroll into (resolved server-side when omitted). */
+  cohort: z.string().trim().min(1).max(40).optional().or(z.literal('')),
   photo: z.any().optional(),
 }).refine((data) => data.email === data.confirmEmail, {
   path: ['confirmEmail'],

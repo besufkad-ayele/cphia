@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
     let teamsQuery = supabase
       .from('ops_teams')
       .select(
-        'id, cohort_id, name, code, description, sector, subsector, supervisor_admin_id, co_supervisor_admin_id, status, created_at, ops_cohorts(name, code), ops_team_members(count), ops_team_leads(count)',
+        'id, cohort_id, name, code, description, sector, subsector, supervisor_admin_id, co_supervisor_admin_id, status, required_count, backup_count, created_at, ops_cohorts(name, code), ops_team_members(count), ops_team_leads(count)',
       )
       .order('created_at', { ascending: false });
     if (cohortId) teamsQuery = teamsQuery.eq('cohort_id', cohortId);

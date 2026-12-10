@@ -7,6 +7,10 @@ import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 export const runtime = 'nodejs';
 
+function assignmentRoleOf(value: unknown): 'primary' | 'backup' {
+  return value === 'backup' ? 'backup' : 'primary';
+}
+
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireCapability(request, 'teams.members');
   if (!gate.ok) return gate.error;
@@ -19,6 +23,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       : [];
   const roleRaw = String(body.role ?? 'member');
   const role = isTeamMemberRole(roleRaw) ? roleRaw : 'member';
+  const assignmentRole = assignmentRoleOf(body.assignmentRole);
 
   if (!registrationIds.length) {
     return NextResponse.json({ error: 'INVALID', message: 'Pick at least one volunteer.' }, { status: 400 });
@@ -26,7 +31,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   try {
     const supabase = getSupabaseAdmin();
-    const { data: team, error: teamError } = await supabase.from('ops_teams').select('id, name').eq('id', teamId).maybeSingle();
+    const { data: team, error: teamError } = await supabase
+      .from('ops_teams')
+      .select('id, name, cohort_id, status, required_count, backup_count')
+      .eq('id', teamId)
+      .maybeSingle();
     if (teamError) return dbError(teamError);
     if (!team) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
 
@@ -37,13 +46,82 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .eq('review_status', 'approved');
     if (approvedError) return dbError(approvedError);
     const allowed = new Set((approved ?? []).map((row) => row.id as string));
-    const rows: Array<{ team_id: string; registration_id: string; role: typeof role }> = registrationIds
-      .filter((registrationId: string) => allowed.has(registrationId))
-      .map((registrationId: string) => ({ team_id: teamId, registration_id: registrationId, role }));
+    const candidateIds = registrationIds.filter((id) => allowed.has(id));
 
-    if (!rows.length) {
+    if (!candidateIds.length) {
       return NextResponse.json({ error: 'NOT_APPROVED', message: 'Only approved volunteers can join a team.' }, { status: 400 });
     }
+
+    // Exclusive: one active team membership per cohort.
+    const { data: peers, error: peersError } = await supabase
+      .from('ops_teams')
+      .select('id, name, ops_team_members(registration_id)')
+      .eq('cohort_id', team.cohort_id)
+      .eq('status', 'active')
+      .neq('id', teamId);
+    if (peersError) return dbError(peersError);
+
+    const elsewhere = new Map<string, string>();
+    for (const peer of peers ?? []) {
+      const members = Array.isArray(peer.ops_team_members) ? peer.ops_team_members : [];
+      for (const member of members) {
+        const regId = (member as { registration_id?: string }).registration_id;
+        if (regId) elsewhere.set(regId, peer.name as string);
+      }
+    }
+
+    const blocked = candidateIds.filter((id) => elsewhere.has(id));
+    if (blocked.length) {
+      const sample = elsewhere.get(blocked[0]);
+      return NextResponse.json(
+        {
+          error: 'ALREADY_ASSIGNED',
+          message: `A volunteer is already assigned to another space in this event${sample ? ` (“${sample}”)` : ''}. Remove them there first.`,
+          registrationIds: blocked,
+        },
+        { status: 409 },
+      );
+    }
+
+    const { data: existingMembers, error: existingError } = await supabase
+      .from('ops_team_members')
+      .select('registration_id, assignment_role')
+      .eq('team_id', teamId);
+    if (existingError) return dbError(existingError);
+
+    const existingIds = new Set((existingMembers ?? []).map((row) => row.registration_id as string));
+    const newIds = candidateIds.filter((id) => !existingIds.has(id));
+
+    const required = Number(team.required_count ?? 0);
+    const backupCap = Number(team.backup_count ?? 0);
+    let primaryCount = (existingMembers ?? []).filter((row) => (row.assignment_role || 'primary') === 'primary').length;
+    let backupCount = (existingMembers ?? []).filter((row) => row.assignment_role === 'backup').length;
+
+    if (assignmentRole === 'primary' && required > 0 && primaryCount + newIds.length > required) {
+      return NextResponse.json(
+        {
+          error: 'QUOTA_PRIMARY',
+          message: `This space only allows ${required} primary volunteers (currently ${primaryCount}).`,
+        },
+        { status: 409 },
+      );
+    }
+    if (assignmentRole === 'backup' && backupCap > 0 && backupCount + newIds.length > backupCap) {
+      return NextResponse.json(
+        {
+          error: 'QUOTA_BACKUP',
+          message: `This space only allows ${backupCap} backup volunteers (currently ${backupCount}).`,
+        },
+        { status: 409 },
+      );
+    }
+
+    const rows = candidateIds.map((registrationId) => ({
+      team_id: teamId,
+      registration_id: registrationId,
+      role,
+      assignment_role: assignmentRole,
+    }));
 
     const { error } = await supabase.from('ops_team_members').upsert(rows, {
       onConflict: 'team_id,registration_id',
@@ -51,26 +129,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
     if (error) return dbError(error);
 
-    await Promise.all(
-      rows.map((row: { team_id: string; registration_id: string; role: typeof role }) =>
-        supabase
-          .from('ops_team_members')
-          .update({ role: row.role })
-          .eq('team_id', teamId)
-          .eq('registration_id', row.registration_id),
-      ),
-    );
-
     await logActivity({
       actor: gate.session,
       action: 'team.members.add',
-      summary: `${gate.session.fullName} added ${rows.length} volunteer(s) to “${team.name}”`,
+      summary: `${gate.session.fullName} added ${rows.length} volunteer(s) to “${team.name}” as ${assignmentRole}`,
       entityType: 'team',
       entityId: teamId,
-      metadata: { count: rows.length, role },
+      metadata: { count: rows.length, role, assignmentRole },
       request,
     });
-    return NextResponse.json({ ok: true, added: rows.length });
+    return NextResponse.json({ ok: true, added: rows.length, assignmentRole });
   } catch (error) {
     return dbError(error as { message?: string });
   }
@@ -79,15 +147,66 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireCapability(request, 'teams.members');
   if (!gate.ok) return gate.error;
-  void params;
-  void request;
-  return NextResponse.json(
-    {
-      error: 'INVALID',
-      message: 'Volunteer roster roles are members only. Assign supervisors and zone captains as desk accounts on the space.',
-    },
-    { status: 400 },
-  );
+  const { id: teamId } = await params;
+  const body = await request.json().catch(() => ({}));
+  const memberId = String(body.memberId ?? '');
+  const assignmentRole = assignmentRoleOf(body.assignmentRole);
+  if (!memberId) {
+    return NextResponse.json({ error: 'INVALID', message: 'memberId is required.' }, { status: 400 });
+  }
+
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data: team, error: teamError } = await supabase
+      .from('ops_teams')
+      .select('id, required_count, backup_count')
+      .eq('id', teamId)
+      .maybeSingle();
+    if (teamError) return dbError(teamError);
+    if (!team) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+
+    const { data: members, error: membersError } = await supabase
+      .from('ops_team_members')
+      .select('id, assignment_role')
+      .eq('team_id', teamId);
+    if (membersError) return dbError(membersError);
+
+    const target = (members ?? []).find((row) => row.id === memberId);
+    if (!target) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+
+    const required = Number(team.required_count ?? 0);
+    const backupCap = Number(team.backup_count ?? 0);
+    const primaryCount = (members ?? []).filter(
+      (row) => row.id !== memberId && (row.assignment_role || 'primary') === 'primary',
+    ).length;
+    const backupCount = (members ?? []).filter(
+      (row) => row.id !== memberId && row.assignment_role === 'backup',
+    ).length;
+
+    if (assignmentRole === 'primary' && required > 0 && primaryCount + 1 > required) {
+      return NextResponse.json(
+        { error: 'QUOTA_PRIMARY', message: `Primary quota is ${required}.` },
+        { status: 409 },
+      );
+    }
+    if (assignmentRole === 'backup' && backupCap > 0 && backupCount + 1 > backupCap) {
+      return NextResponse.json(
+        { error: 'QUOTA_BACKUP', message: `Backup quota is ${backupCap}.` },
+        { status: 409 },
+      );
+    }
+
+    const { error } = await supabase
+      .from('ops_team_members')
+      .update({ assignment_role: assignmentRole })
+      .eq('id', memberId)
+      .eq('team_id', teamId);
+    if (error) return dbError(error);
+
+    return NextResponse.json({ ok: true, assignmentRole });
+  } catch (error) {
+    return dbError(error as { message?: string });
+  }
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

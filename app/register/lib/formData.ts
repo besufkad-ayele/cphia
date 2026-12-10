@@ -31,9 +31,11 @@ export async function buildRegistrationFormData(
     fanPhotoBack?: StoredPhoto | null;
     secondIdPhoto?: StoredPhoto | null;
     bankOwnerIdPhoto?: StoredPhoto | null;
+    cohort?: string | null;
   },
 ): Promise<FormData> {
   const formData = new FormData();
+  if (extras?.cohort) formData.append('cohort', extras.cohort);
   formData.append('agree', String(payload.agree));
   formData.append('firstName', payload.firstName);
   formData.append('middleName', payload.middleName);

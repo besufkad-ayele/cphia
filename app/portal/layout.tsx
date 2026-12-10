@@ -1,0 +1,45 @@
+import type { Metadata, Viewport } from 'next';
+import type { ReactNode } from 'react';
+import { InstallAppButton } from '@/components/pwa/install-app-button';
+
+export const metadata: Metadata = {
+  title: 'CPHIA Volunteer Portal',
+  description: 'Volunteer portal for forms, deployment, and check-in.',
+  applicationName: 'CPHIA Volunteer',
+  manifest: '/manifests/portal.webmanifest',
+  appleWebApp: {
+    capable: true,
+    title: 'CPHIA Volunteer',
+    statusBarStyle: 'black-translucent',
+  },
+  icons: {
+    icon: [
+      { url: '/icons/portal-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/portal-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/portal-192.png', sizes: '192x192', type: 'image/png' }],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#e7c15a',
+  width: 'device-width',
+  initialScale: 1,
+};
+
+export default function PortalLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_#1a2332,_#0b0f14_55%)] text-zinc-100">
+      <div className="mx-auto max-w-3xl px-4 py-8">
+        <div className="mb-4 flex justify-end">
+          <InstallAppButton
+            app="portal"
+            label="Install as app"
+            className="w-auto border-white/15 bg-white/5 text-white"
+          />
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}

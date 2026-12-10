@@ -6,9 +6,17 @@ const STATIC_CACHE = "public, max-age=31536000, immutable";
 const nextConfig: NextConfig = {
   typedRoutes: true,
   transpilePackages: ['heic2any'],
-  // LAN / phone testing: without this, Next blocks RSC completion on non-localhost hosts
-  // so the public home stays on the loading skeleton and Status/Register never become clickable.
-  allowedDevOrigins: ['172.18.200.101', '127.0.0.1'],
+  // LAN / phone testing: without this, Next blocks HMR + RSC on non-localhost hosts
+  // and the browser falls back to full page reloads (looks like an endless refresh loop).
+  allowedDevOrigins: [
+    '127.0.0.1',
+    'localhost',
+    // Current / recent LAN addresses used for phone + cross-device testing
+    '10.66.6.179',
+    '10.39.137.120',
+    '172.18.200.101',
+    ...(process.env.ALLOWED_DEV_ORIGINS?.split(',').map((h) => h.trim()).filter(Boolean) ?? []),
+  ],
   async headers() {
     return [
       {

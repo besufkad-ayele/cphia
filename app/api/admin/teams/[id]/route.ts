@@ -28,7 +28,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { data: team, error } = await supabase
       .from('ops_teams')
       .select(
-        'id, cohort_id, name, code, description, sector, subsector, supervisor_admin_id, co_supervisor_admin_id, status, created_at, ops_cohorts(id, name, code)',
+        'id, cohort_id, name, code, description, sector, subsector, supervisor_admin_id, co_supervisor_admin_id, status, required_count, backup_count, created_at, ops_cohorts(id, name, code)',
       )
       .eq('id', id)
       .maybeSingle();
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       supabase
         .from('ops_team_members')
         .select(
-          'id, role, registration_id, registrations(id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
+          'id, role, assignment_role, registration_id, registrations(id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
         )
         .eq('team_id', id)
         .order('created_at', { ascending: true }),
@@ -73,11 +73,24 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       team,
       members: (members.data ?? []).map((row) => {
         const person = Array.isArray(row.registrations) ? row.registrations[0] : row.registrations;
+        const assignmentRole = (row as { assignment_role?: string }).assignment_role || 'primary';
         if (!person) {
-          return { id: row.id, role: row.role, registrationId: row.registration_id, person: null };
+          return {
+            id: row.id,
+            role: row.role,
+            assignmentRole,
+            registrationId: row.registration_id,
+            person: null,
+          };
         }
         if (isSuperAdmin) {
-          return { id: row.id, role: row.role, registrationId: row.registration_id, person };
+          return {
+            id: row.id,
+            role: row.role,
+            assignmentRole,
+            registrationId: row.registration_id,
+            person,
+          };
         }
         // Leads see roster identity for attendance; credentials stay superadmin-only.
         const { email: _email, phone: _phone, ...safe } = person as typeof person & {
@@ -89,6 +102,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         return {
           id: row.id,
           role: row.role,
+          assignmentRole,
           registrationId: row.registration_id,
           person: isScoped ? safe : person,
         };

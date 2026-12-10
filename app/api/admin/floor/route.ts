@@ -199,6 +199,48 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const shiftIds = shifts.map((shift) => shift.id);
+    let locations: Array<{
+      registrationId: string;
+      shiftId: string | null;
+      teamId: string | null;
+      lat: number;
+      lng: number;
+      recordedAt: string;
+      name: string;
+      publicId: string;
+      spaceName: string | null;
+    }> = [];
+    if (shiftIds.length) {
+      const { data: locationRows } = await supabase
+        .from('ops_checkin_locations')
+        .select(
+          'registration_id, shift_id, team_id, lat, lng, recorded_at, registrations(first_name, middle_name, last_name, registration_id), ops_teams(name)',
+        )
+        .in('shift_id', shiftIds)
+        .order('recorded_at', { ascending: false })
+        .limit(200);
+      const seen = new Set<string>();
+      for (const row of locationRows ?? []) {
+        const key = `${row.registration_id}:${row.shift_id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const person = Array.isArray(row.registrations) ? row.registrations[0] : row.registrations;
+        const team = Array.isArray(row.ops_teams) ? row.ops_teams[0] : row.ops_teams;
+        locations.push({
+          registrationId: row.registration_id as string,
+          shiftId: (row.shift_id as string) || null,
+          teamId: (row.team_id as string) || null,
+          lat: Number(row.lat),
+          lng: Number(row.lng),
+          recordedAt: row.recorded_at as string,
+          name: [person?.first_name, person?.middle_name, person?.last_name].filter(Boolean).join(' ').trim(),
+          publicId: person?.registration_id || '',
+          spaceName: team?.name || null,
+        });
+      }
+    }
+
     return NextResponse.json({
       date,
       time,
@@ -212,6 +254,7 @@ export async function GET(request: NextRequest) {
         : [],
       cohorts: cohorts.data ?? [],
       allTeams: teams.data ?? [],
+      locations,
     });
   } catch (error) {
     return dbError(error as { message?: string });

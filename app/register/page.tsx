@@ -98,6 +98,16 @@ async function hashValue(value: string) {
 function RegisterScreen() {
   const [locale, setLocale] = useState<AppLocale>('en');
   const [registrationOpen, setRegistrationOpen] = useState<boolean | null>(null);
+  const [openCohortCode, setOpenCohortCode] = useState<string | null>(null);
+  const [poolMatch, setPoolMatch] = useState<{
+    registrationId: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phone?: string;
+    cohort?: string;
+  } | null>(null);
+  const [enrolling, setEnrolling] = useState(false);
   const [step, setStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -157,6 +167,7 @@ function RegisterScreen() {
       .then((response) => (response.ok ? response.json() : null))
       .then((payload) => {
         if (cancelled) return;
+        if (payload?.defaultCohort) setOpenCohortCode(String(payload.defaultCohort));
         setRegistrationOpen(typeof payload?.open === 'boolean' ? payload.open : true);
       })
       .catch(() => {
@@ -291,6 +302,7 @@ function RegisterScreen() {
         fanPhotoBack,
         secondIdPhoto,
         bankOwnerIdPhoto: bankOwnerPhoto,
+        cohort: openCohortCode,
       });
 
       let response: Response;
@@ -309,7 +321,21 @@ function RegisterScreen() {
         }));
       }
 
-      let result: { error?: string; message?: string; details?: unknown; registrationId?: string; emailSent?: boolean } | null = null;
+      let result: {
+        error?: string;
+        message?: string;
+        details?: unknown;
+        registrationId?: string;
+        emailSent?: boolean;
+        pool?: {
+          registrationId?: string;
+          firstName?: string;
+          lastName?: string;
+          email?: string;
+          phone?: string;
+          cohort?: string;
+        };
+      } | null = null;
       try {
         result = await response.json();
       } catch {
@@ -319,6 +345,22 @@ function RegisterScreen() {
       if (!response.ok) {
         const { resolveClientRegisterError } = await import('@/app/lib/registration-errors');
         const code = result?.error;
+        if (code === 'EXISTING_POOL' && result?.pool?.registrationId) {
+          setPoolMatch({
+            registrationId: result.pool.registrationId,
+            firstName: result.pool.firstName,
+            lastName: result.pool.lastName,
+            email: result.pool.email || form.getValues('email'),
+            phone: result.pool.phone || form.getValues('phone'),
+            cohort: result.pool.cohort || openCohortCode || undefined,
+          });
+          setShowConfirm(false);
+          setServerError(null);
+          return;
+        }
+        if (code === 'ALREADY_ENROLLED') {
+          throw new Error(result?.message || 'You are already enrolled in this event. Check Status with your ID.');
+        }
         if (code === 'DUPLICATE_DEVICE') throw new Error(t('duplicateDevice'));
         if (code === 'DUPLICATE_EMAIL') throw new Error(t('duplicateEmail'));
         if (code === 'DUPLICATE_PHONE') throw new Error(t('duplicatePhone'));
@@ -361,6 +403,47 @@ function RegisterScreen() {
     }
   };
 
+  const confirmPoolEnroll = async () => {
+    if (!poolMatch || enrolling) return;
+    setEnrolling(true);
+    setServerError(null);
+    try {
+      const response = await fetch('/api/register/enroll', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          registrationId: poolMatch.registrationId,
+          email: poolMatch.email || form.getValues('email'),
+          phone: poolMatch.phone || form.getValues('phone'),
+          cohort: poolMatch.cohort || openCohortCode || '',
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(
+          typeof result?.message === 'string'
+            ? result.message
+            : 'Could not enroll you into this event. Please try again.',
+        );
+      }
+      const registrationId = String(result?.registrationId || poolMatch.registrationId);
+      storeBadge(badgeFromForm(form.getValues(), registrationId));
+      localStorage.setItem(
+        SUBMITTED_KEY,
+        JSON.stringify({ registrationId, emailSent: false, enrolled: true, at: new Date().toISOString() }),
+      );
+      localStorage.removeItem(STORAGE_KEY);
+      setPoolMatch(null);
+      setSubmittedEmailSent(false);
+      setSubmittedId(registrationId);
+      window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    } catch (error) {
+      setServerError(error instanceof Error ? error.message : 'Enrollment failed.');
+    } finally {
+      setEnrolling(false);
+    }
+  };
+
   const shareId = async () => {
     if (!submittedId) return;
     if (navigator.share) {
@@ -385,6 +468,62 @@ function RegisterScreen() {
   if (!registrationOpen && !submittedId) {
     return (
       <RegistrationClosed locale={locale} onLocaleChange={setLocaleAndForm} />
+    );
+  }
+
+  if (poolMatch && !submittedId) {
+    return (
+      <AppShell locale={locale} onLocaleChange={setLocaleAndForm}>
+        <GlassCard className="mx-auto mt-8 max-w-xl p-6">
+          <h1 className="font-display text-2xl text-primary">You&apos;re already in our volunteer pool</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            We found an existing record matching your email or phone. You do not need to register again —
+            confirm below to join{poolMatch.cohort ? ` ${poolMatch.cohort}` : ' this event'} with the same ID.
+          </p>
+          <dl className="mt-4 grid gap-2 text-sm">
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Registration ID</dt>
+              <dd className="font-mono font-medium">{poolMatch.registrationId}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Name</dt>
+              <dd className="font-medium">
+                {[poolMatch.firstName, poolMatch.lastName].filter(Boolean).join(' ') || '—'}
+              </dd>
+            </div>
+          </dl>
+          {serverError ? <p className="mt-3 text-sm text-destructive">{serverError}</p> : null}
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button
+              type="button"
+              className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
+              disabled={enrolling}
+              onClick={() => void confirmPoolEnroll()}
+            >
+              {enrolling ? 'Enrolling…' : 'Confirm and join this event'}
+            </button>
+            <button
+              type="button"
+              className="inline-flex h-11 items-center justify-center rounded-md border px-4 text-sm font-medium"
+              disabled={enrolling}
+              onClick={() => setPoolMatch(null)}
+            >
+              Back
+            </button>
+          </div>
+          <p className="mt-4 text-xs text-muted-foreground">
+            Already enrolled? Check{' '}
+            <a className="underline" href="/status">
+              application status
+            </a>{' '}
+            or the{' '}
+            <a className="underline" href="/portal">
+              volunteer portal
+            </a>
+            .
+          </p>
+        </GlassCard>
+      </AppShell>
     );
   }
 

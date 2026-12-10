@@ -44,6 +44,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       status: isFormStatus(status) ? status : 'draft',
       cohort_id: body.cohortId ? String(body.cohortId) : null,
       fields: cleanFields(body.fields),
+      required_for_portal: Boolean(body.requiredForPortal ?? body.required_for_portal),
       updated_at: new Date().toISOString(),
     }).eq('id', id);
     if (error) return dbError(error);

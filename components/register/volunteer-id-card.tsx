@@ -4,6 +4,7 @@ import { User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CphiaLogo } from '@/components/brand/cphia-logo';
 import type { VolunteerBadge } from '@/app/register/lib/badge';
+import { VolunteerQr } from '@/components/register/volunteer-qr';
 import { cn } from '@/lib/utils';
 
 export function VolunteerIdCard({
@@ -47,6 +48,9 @@ export function VolunteerIdCard({
             </div>
           )}
           <p className="text-center text-[11px] text-muted-foreground">Event ID photo</p>
+          {badge.registrationId ? (
+            <VolunteerQr value={badge.registrationId} size={110} alt={`QR for ${badge.registrationId}`} />
+          ) : null}
         </div>
         <div className="grid gap-1">
           {title ? <p className="text-xs font-semibold text-primary">{title}</p> : null}

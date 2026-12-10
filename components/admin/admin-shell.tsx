@@ -11,16 +11,19 @@ import {
   Clock3,
   LayoutDashboard,
   LogOut,
+  Mail,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Radio,
   Shield,
+  Timer,
   UserPlus,
   Users,
   UsersRound,
   X,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { canViewOpsAudit } from '@/app/lib/admin/ops-audit-access';
 import {
   ADMIN_FEATURES,
@@ -36,6 +39,7 @@ import { DeviceSessionsButton } from '@/components/admin/device-sessions-sheet';
 import { AdminMobileDock } from '@/components/admin/mobile-dock';
 import { CphiaLoader } from '@/components/brand/cphia-loader';
 import { CphiaLogo, CphiaMark } from '@/components/brand/cphia-logo';
+import { InstallAppButton } from '@/components/pwa/install-app-button';
 import { Button } from '@/components/ui/button';
 import { requestBrandTransition } from '@/app/lib/brand-transition';
 import { href } from '@/lib/app-href';
@@ -46,7 +50,7 @@ function triggerDashboardGate(pathname: string, homePath: string) {
   requestBrandTransition({ label: 'Loading desk' });
 }
 
-const ICONS = {
+const ICONS: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard,
   volunteers: Users,
   teams: UsersRound,
@@ -55,9 +59,12 @@ const ICONS = {
   floor: Radio,
   cohorts: CalendarRange,
   forms: ClipboardList,
+  staffing: UsersRound,
+  hours: Timer,
+  broadcasts: Mail,
   users: UserPlus,
   roles: Shield,
-} as const;
+};
 
 function AdminShellInner({
   children,
@@ -243,6 +250,12 @@ function AdminShellInner({
             </>
           ) : null}
           <DeviceSessionsButton detailed={expanded} />
+          <InstallAppButton
+            app="admin"
+            detailed={expanded}
+            variant="ghost"
+            className={cn('text-zinc-300', expanded ? 'mt-1' : '')}
+          />
           <Button variant="ghost" className={cn('text-zinc-300', expanded ? 'mt-1 h-10 w-full justify-start' : 'size-11')} onClick={() => void signOut()}>
             <LogOut className="size-4" />
             {expanded ? 'Sign out' : <span className="sr-only">Sign out</span>}
@@ -336,6 +349,12 @@ function AdminShellInner({
               <NavLinks detailed />
             </nav>
             <DeviceSessionsButton detailed className="mt-3" />
+            <InstallAppButton
+              app="admin"
+              detailed
+              variant="ghost"
+              className="mt-1 text-zinc-300"
+            />
           </div>
         </div>
       ) : null}

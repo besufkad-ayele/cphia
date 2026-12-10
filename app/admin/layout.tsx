@@ -1,71 +1,32 @@
-'use client';
+import type { Metadata, Viewport } from 'next';
+import type { ReactNode } from 'react';
+import AdminLayoutClient from './admin-layout-client';
 
-import { useEffect, useState } from 'react';
-import { usePathname } from 'next/navigation';
-import { AdminShell } from '@/components/admin/admin-shell';
-import type { PermissionKey } from '@/app/lib/admin/permissions';
+export const metadata: Metadata = {
+  title: 'CPHIA Volunteer Desk',
+  description: 'Operations desk for attendance, teams, volunteers, and floor control.',
+  applicationName: 'CPHIA Desk',
+  manifest: '/manifests/admin.webmanifest',
+  appleWebApp: {
+    capable: true,
+    title: 'CPHIA Desk',
+    statusBarStyle: 'black-translucent',
+  },
+  icons: {
+    icon: [
+      { url: '/icons/admin-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/admin-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/admin-192.png', sizes: '192x192', type: 'image/png' }],
+  },
+};
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const [admin, setAdmin] = useState<{
-    fullName: string;
-    email: string;
-    role: string;
-    roleKey: string;
-    permissions: PermissionKey[];
-  } | null>(null);
+export const viewport: Viewport = {
+  themeColor: '#186059',
+  width: 'device-width',
+  initialScale: 1,
+};
 
-  useEffect(() => {
-    document.documentElement.classList.add('admin-dark');
-    return () => {
-      document.documentElement.classList.remove('admin-dark');
-    };
-  }, []);
-
-  useEffect(() => {
-    if (pathname === '/admin/login') return;
-    let cancelled = false;
-    fetch('/api/admin/me')
-      .then(async (response) => {
-        if (cancelled) return null;
-        // Only a real auth rejection should bounce to login — network/DB blips keep the desk open.
-        if (response.status === 401) {
-          window.location.replace('/admin/login');
-          return null;
-        }
-        return response.ok ? response.json() : null;
-      })
-      .then((payload) => {
-        if (cancelled || !payload?.email) return;
-        setAdmin({
-          fullName: payload.fullName,
-          email: payload.email,
-          role: payload.role,
-          roleKey: payload.roleKey || payload.role,
-          permissions: Array.isArray(payload.permissions) ? payload.permissions : [],
-        });
-      })
-      .catch(() => null);
-    return () => {
-      cancelled = true;
-    };
-  }, [pathname]);
-
-  return (
-    <>
-      {pathname === '/admin/login' ? (
-        children
-      ) : (
-        <AdminShell
-          name={admin?.fullName || 'Admin'}
-          email={admin?.email || ''}
-          role={admin?.role || 'admin'}
-          roleKey={admin?.roleKey || admin?.role || 'admin'}
-          permissions={admin?.permissions ?? null}
-        >
-          {children}
-        </AdminShell>
-      )}
-    </>
-  );
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  return <AdminLayoutClient>{children}</AdminLayoutClient>;
 }
