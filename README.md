@@ -10,8 +10,6 @@ This repository contains the monorepo for the public volunteer registration site
 - Route handlers in the web app for all server-side registration logic
 - Zod validation before any insertion is attempted
 
-## Local setup
-
 1. Install dependencies:
    `pnpm install`
 2. Copy `.env.example` to `.env.local` and fill in the required values.
