@@ -108,11 +108,6 @@ export const principles = [
   { title: 'For the country', text: 'Every guest you help leaves with an impression of Ethiopia. You are part of it.' },
 ];
 
-export const proverb = {
-  am: 'ድር ቢያብር አንበሳ ያስር',
-  en: 'When spider webs unite, they can tie up a lion.',
-  source: 'Ethiopian proverb',
-};
 
 export const levels = [
   { name: 'Your community', text: 'It starts close to home: your neighbourhood, your school, your kebele.' },
@@ -134,5 +129,3 @@ export type Voice = {
 
 export const voices: Voice[] = [];
 
-/* Amharic for "volunteer", set beside the English headline. */
-export const volunteerAm = 'በጎ ፈቃደኛ';
