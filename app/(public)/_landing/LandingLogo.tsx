@@ -5,9 +5,9 @@
 import { platform } from './copy';
 
 const SRC = {
-  mark: { src: '/landing/ethiopia-mark.png', width: 1116, height: 1594 },
-  full: { src: '/landing/ethiopia-landscape.png', width: 2827, height: 1138 },
-  'full-white': { src: '/landing/ethiopia-landscape-white.png', width: 2827, height: 1138 },
+  mark: { src: '/landing/ethiopia-mark.png', width: 140, height: 200 },
+  full: { src: '/landing/ethiopia-landscape.png', width: 900, height: 362 },
+  'full-white': { src: '/landing/ethiopia-landscape-white.png', width: 900, height: 362 },
 };
 
 export function LandingLogo({
