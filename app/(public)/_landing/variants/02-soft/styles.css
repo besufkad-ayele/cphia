@@ -120,14 +120,21 @@
 .v-02.menu-open .burger span:nth-child(1){transform:rotate(45deg)}
 .v-02.menu-open .burger span:nth-child(2){transform:rotate(-45deg)}
 
+/* the menu is a sheet that grows out of the nav pill: closed, it is clipped to the pill's height */
+.v-02 .menu-scrim{position:fixed;inset:0;z-index:18;background:color-mix(in srgb,var(--forest-deep) 40%,transparent);
+  opacity:0;visibility:hidden;transition:opacity .3s ease-out,visibility 0s linear .3s}
+.v-02.menu-open .menu-scrim{opacity:1;visibility:visible;transition:opacity .3s ease-out,visibility 0s}
 .v-02 .menu{
-  position:fixed;inset:0;z-index:19;display:flex;flex-direction:column;justify-content:center;
-  padding:6rem 1.5rem 3rem;background:color-mix(in srgb,var(--paper) 92%,transparent);
-  -webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);
-  opacity:0;visibility:hidden;transition:opacity .5s var(--ease-soft),visibility 0s linear .5s;
+  position:fixed;z-index:19;top:1rem;left:50%;translate:-50% 0;
+  width:min(calc(100% - 2rem),780px);max-height:calc(100dvh - 2rem);overflow-y:auto;
+  display:flex;flex-direction:column;padding:5.25rem 1.5rem 2rem;
+  border-radius:1.75rem;background:var(--paper);
+  box-shadow:0 40px 80px -40px color-mix(in srgb,var(--forest-deep) 60%,transparent);
+  clip-path:inset(0 0 calc(100% - 3.65rem) 0 round 1.825rem);visibility:hidden;
+  transition:clip-path .32s var(--ease-editorial),visibility 0s linear .32s;
 }
-.v-02.menu-open .menu{opacity:1;visibility:visible;transition:opacity .5s var(--ease-soft),visibility 0s}
-.v-02.menu-open .nav{color:var(--ink);background:color-mix(in srgb,var(--paper) 60%,transparent)}
+.v-02.menu-open .menu{clip-path:inset(0 round 1.75rem);visibility:visible;transition:clip-path .38s var(--ease-editorial),visibility 0s}
+.v-02.menu-open .nav{color:var(--ink);background:var(--paper);box-shadow:none}
 .v-02 .menu li{overflow:hidden}
 .v-02 .menu li a{display:block;font-family:var(--serif);font-size:2.3rem;line-height:1.25;text-decoration:none;color:var(--forest);
   transform:translateY(100%);opacity:0;transition:transform .7s var(--ease-soft),opacity .7s var(--ease-soft)}
@@ -215,7 +222,10 @@ html[data-motion="off"] .v-02.is-ready .reveal:not(.in){opacity:1;transform:none
 .v-02 .tile:first-child{grid-row:span 2}
 .v-02 .tile:first-child .tile-in{justify-content:space-between}
 .v-02 .num{font-family:var(--serif);font-weight:300;font-size:clamp(2.4rem,4.4vw,3.6rem);line-height:1;color:var(--gold-200);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.v-02 .num span{display:inline-block;text-align:right}
+.v-02 .num span{display:inline-block}
+/* digits settle once the tile is in view; visible as-is until JS runs */
+.v-02.is-ready .tile .num span{opacity:0;transform:scale(1.08);transform-origin:left bottom;transition:opacity .35s ease-out,transform .4s ease-out}
+.v-02.is-ready .tile.in .num span{opacity:1;transform:none;transition-delay:.35s}
 .v-02 .tile:first-child .num{font-size:clamp(3rem,8vw,6.5rem)}
 .v-02 .tile-label{margin-top:.9rem;font-size:var(--fs-md);color:color-mix(in srgb,var(--paper) 80%,transparent);max-width:26ch}
 .v-02 .tile-meta{font-size:var(--fs-sm);color:color-mix(in srgb,var(--gold) 85%,transparent)}
@@ -280,8 +290,28 @@ html[data-motion="off"] .v-02.is-ready .reveal:not(.in){opacity:1;transform:none
 .v-02 .status-row b i{width:.5rem;height:.5rem;border-radius:50%}
 .v-02 .pending{color:var(--bronze)}
 .v-02 .pending i{background:var(--gold);animation:v02-pulse 2.4s var(--ease-editorial) infinite}
-.v-02 .approved{color:color-mix(in srgb,var(--green) 80%,#000)}
-.v-02 .approved i{background:var(--green)}
+.v-02 .status-row .state i{width:.9rem;height:.9rem;display:grid;place-items:center;background:var(--green);color:#fff}
+.v-02 .state i svg{width:.65rem;height:.65rem}
+.v-02 .state-label{display:grid;justify-items:end}
+.v-02 .state-label span{grid-area:1/1}
+.v-02 .state .was{color:var(--bronze);opacity:0}
+.v-02 .state .now{color:color-mix(in srgb,var(--green) 80%,#000)}
+.v-02 .tick path,.v-02 .state path{stroke-dasharray:24;stroke-dashoffset:0}
+
+/* screen 2: the two confirm ticks draw in turn */
+.v-02 .phone[data-step="2"] .confirm span:nth-child(1) .tick path{animation:v02-draw .3s ease-out .55s both}
+.v-02 .phone[data-step="2"] .confirm span:nth-child(2) .tick path{animation:v02-draw .3s ease-out .85s both}
+/* screen 4: "Under review" turns into "Approved", then the dot draws its check */
+.v-02 .phone[data-step="4"] .state .was{animation:v02-out .25s ease-out .6s both}
+.v-02 .phone[data-step="4"] .state .now{animation:v02-in .3s ease-out .75s both}
+.v-02 .phone[data-step="4"] .state i{animation:v02-dot .35s ease-out .6s both}
+.v-02 .phone[data-step="4"] .state path{animation:v02-draw .3s ease-out .95s both}
+@keyframes v02-draw{from{stroke-dashoffset:24}}
+@keyframes v02-out{from{opacity:1}to{opacity:0;transform:translateY(-3px)}}
+@keyframes v02-in{from{opacity:0;transform:translateY(3px)}}
+@keyframes v02-dot{from{background:var(--gold);transform:scale(.55)}}
+html[data-motion="off"] .v-02 .phone :is(.tick path,.state path,.state i,.state span){animation:none !important}
+html[data-motion="off"] .v-02.is-ready .tile .num span{opacity:1;transform:none}
 @keyframes v02-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
 .v-02 .sched{border-radius:1rem;background:var(--forest-deep);color:var(--paper);padding:.85rem .9rem;display:flex;flex-direction:column;gap:.5rem}
 .v-02 .sched-head{font-size:var(--m-xs);color:color-mix(in srgb,var(--gold) 85%,transparent)}
@@ -431,4 +461,5 @@ html[data-motion="off"] .v-02.is-ready .reveal:not(.in){opacity:1;transform:none
   .v-02 *,.v-02 *::before,.v-02 *::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;transition-delay:0s !important}
   .v-02.is-ready .reveal:not(.in){opacity:1;transform:none}
   .v-02 .hero-media img{transform:none}
+  .v-02 .phone :is(.tick path,.state path,.state i,.state span){animation:none !important}
 }

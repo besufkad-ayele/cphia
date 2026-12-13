@@ -40,12 +40,12 @@ const splitStat = (value: string): [string, string] => {
   return [number, value.slice(number.length)];
 };
 
-/** The number keeps its final width while it counts, so the suffix never moves. */
+/** Final value from the server; the digits only settle into place once in view. */
 function StatNum({ value }: { value: string }) {
   const [n, suffix] = splitStat(value);
   return (
     <div className="num">
-      <span data-count={n.replace(/,/g, '')} style={{ minWidth: `${n.length}ch` }}>{n}</span>
+      <span>{n}</span>
       {suffix}
     </div>
   );
@@ -94,11 +94,10 @@ export default function Variant() {
     };
   }, [menuOpen]);
 
-  /* rotor (one full cycle, resting on the first word), reveals, count-ups */
+  /* rotor (one full cycle, resting on the first word), reveals */
   useEffect(() => {
     const el = root.current!;
     const timers = new Set<number>();
-    const rafs = new Set<number>();
     setReady(true);
 
     const words = Array.from(el.querySelectorAll<HTMLElement>('.rotor span'));
@@ -135,41 +134,10 @@ export default function Variant() {
       else revealIO.observe(r);
     });
 
-    const fmt = new Intl.NumberFormat('en-US');
-    const countUp = (n: HTMLElement) => {
-      const target = Number(n.dataset.count);
-      if (still()) {
-        n.textContent = fmt.format(target);
-        return;
-      }
-      let t0: number | null = null;
-      const dur = 1800;
-      const frame = (t: number) => {
-        if (t0 === null) t0 = t;
-        const p = Math.min((t - t0) / dur, 1);
-        n.textContent = fmt.format(Math.round(target * (1 - Math.pow(1 - p, 4))));
-        if (p < 1) rafs.add(requestAnimationFrame(frame));
-      };
-      rafs.add(requestAnimationFrame(frame));
-    };
-    const countIO = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((en) => {
-          if (en.isIntersecting) {
-            countUp(en.target as HTMLElement);
-            countIO.unobserve(en.target);
-          }
-        });
-      },
-      { threshold: 0.5 },
-    );
-    el.querySelectorAll('[data-count]').forEach((n) => countIO.observe(n));
 
     return () => {
       revealIO.disconnect();
-      countIO.disconnect();
       timers.forEach((t) => clearTimeout(t));
-      rafs.forEach((r) => cancelAnimationFrame(r));
     };
   }, []);
 
@@ -278,6 +246,7 @@ export default function Variant() {
         </button>
       </nav>
 
+      <div className="menu-scrim" aria-hidden="true" onClick={() => setMenuOpen(false)} />
       <div className="menu" id="v02-menu" aria-hidden={!menuOpen} inert={!menuOpen} onClick={closeOnLink}>
         <ul>
           <li><a href="#how">How it works</a></li>
@@ -468,7 +437,13 @@ export default function Variant() {
                       <div className="scr-top"><span>9:46</span><span>Status</span></div>
                       <div className="status-row">
                         <span>CPHIA-26-048213</span>
-                        <b className="approved"><i />Approved</b>
+                        <b className="state">
+                          <i><Check strokeWidth={1.75} /></i>
+                          <span className="state-label">
+                            <span className="was">Under review</span>
+                            <span className="now">Approved</span>
+                          </span>
+                        </b>
                       </div>
                       <h4>See you in Addis, Hanna.</h4>
                       <div className="sched">
