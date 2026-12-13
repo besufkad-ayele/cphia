@@ -59,12 +59,14 @@
 .v-03 .mast .logo { height: 44px; width: auto; max-width: 170px }
 .v-03 .mast nav { display: flex; align-items: center; gap: 24px; font-size: 0.95rem }
 .v-03 .mast nav a,
-.v-03 .mast nav .link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--ink-2); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; transition: color 0.15s }
+.v-03 .mast nav .link { display: inline-block; padding: 10px 0; font: inherit; line-height: 24px; text-decoration: none; color: var(--ink-2); border: 0; cursor: pointer; background: linear-gradient(currentColor, currentColor) 0 100% / 0% 1px no-repeat; background-origin: content-box; transition: color 0.15s, background-size 0.25s var(--ease) }
+.v-03 .mast nav a:focus-visible,
+.v-03 .mast nav .link:focus-visible { color: var(--forest); background-size: 100% 1px }
 .v-03 .mast nav a:active,
 .v-03 .mast nav .link:active { color: var(--forest-deep) }
 @media (hover: hover) {
   .v-03 .mast nav a:hover,
-  .v-03 .mast nav .link:hover { color: var(--forest); text-decoration: underline; text-underline-offset: 4px }
+  .v-03 .mast nav .link:hover { color: var(--forest); background-size: 100% 1px }
 }
 @media (max-width: 719px) {
   .v-03 .mast nav .nav-apply { display: none }
@@ -94,8 +96,8 @@
 .v-03 .cover h1 { font-size: clamp(2.8rem, 10vw, 7.5rem); letter-spacing: -0.04em; line-height: 0.98; overflow-wrap: break-word }
 /* Every word sits in the same cell, so the h1 always holds the tallest one */
 .v-03 .rot { display: grid; align-items: start; font-style: italic; color: var(--forest) }
-.v-03 .rot > span { grid-area: 1 / 1; opacity: 0; text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 0.06em; text-underline-offset: 0.12em; transition: opacity 0.35s var(--ease) }
-.v-03 .rot > span.on { opacity: 1 }
+.v-03 .rot > span { grid-area: 1 / 1; opacity: 0; transform: translateY(0.12em); text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 0.06em; text-underline-offset: 0.12em; transition: opacity 0.4s var(--ease), transform 0.4s var(--ease) }
+.v-03 .rot > span.on { opacity: 1; transform: none }
 .v-03 .cover-grid { display: grid; gap: 32px; margin-top: clamp(2rem, 5vw, 3.5rem) }
 .v-03 .lede { font-family: var(--serif); font-size: clamp(1.25rem, 2.6vw, 1.6rem); line-height: 1.4; color: var(--ink-2); max-width: 30ch }
 .v-03 .ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 32px }
@@ -171,10 +173,11 @@
 }
 .v-03 .index .ico { width: 20px; height: 20px; color: var(--ink-3); transition: color 0.15s }
 .v-03 .index details[open] .ico { color: var(--forest) }
-.v-03 .index .tog { position: relative; width: 14px; height: 14px; justify-self: end }
+.v-03 .index .tog { position: relative; width: 14px; height: 14px; justify-self: end; transition: transform 0.3s var(--ease) }
+.v-03 .index details[open] .tog { transform: rotate(180deg) }
 .v-03 .index .tog::before,
 .v-03 .index .tog::after { content: ''; position: absolute; left: 0; top: 6px; width: 14px; height: 2px; background: var(--ink) }
-.v-03 .index .tog::after { transform: rotate(90deg); transition: transform 0.25s var(--ease) }
+.v-03 .index .tog::after { transform: rotate(90deg); transition: transform 0.3s var(--ease) }
 .v-03 .index details[open] .tog::after { transform: rotate(0) }
 .v-03 .index .note { position: relative; margin: 0 0 24px calc(2.2rem + 12px); padding-left: 16px; color: var(--ink-2); max-width: 58ch }
 .v-03 .index .note::before { content: ''; position: absolute; left: 0; top: 0.6em; width: 6px; height: 6px; background: var(--gold) }
@@ -232,15 +235,21 @@
 .v-03.js .rv.in { opacity: 1 }
 html[data-motion='off'] .v-03.js .rv { opacity: 1; transition: none }
 html[data-motion='off'] .v-03 .rot > span,
+html[data-motion='off'] .v-03 .mast nav a,
+html[data-motion='off'] .v-03 .mast nav .link,
+html[data-motion='off'] .v-03 .index .tog,
 html[data-motion='off'] .v-03 .index .tog::after { transition: none }
 html[data-motion='off'] .v-03 .index details::details-content { transition: none }
 html[data-motion='off'] .v-03 .rot > span:not(:first-child) { display: none }
-html[data-motion='off'] .v-03 .rot > span:first-child { opacity: 1 }
+html[data-motion='off'] .v-03 .rot > span:first-child { opacity: 1; transform: none }
 @media (prefers-reduced-motion: reduce) {
   .v-03.js .rv { opacity: 1; transition: none }
   .v-03 .rot > span,
+  .v-03 .mast nav a,
+  .v-03 .mast nav .link,
+  .v-03 .index .tog,
   .v-03 .index .tog::after { transition: none }
   .v-03 .index details::details-content { transition: none }
   .v-03 .rot > span:not(:first-child) { display: none }
-  .v-03 .rot > span:first-child { opacity: 1 }
+  .v-03 .rot > span:first-child { opacity: 1; transform: none }
 }
