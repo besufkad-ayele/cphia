@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowRight, BadgeCheck, CalendarCheck, Check, IdCard, Smartphone } from 'lucide-react';
 import { CphiaLogo } from '@/components/brand/cphia-logo';
 import { event, eligibility, reasons, roles, stats, useLandingActions } from '../../content';
@@ -39,6 +39,21 @@ const STATS = stats.map(([label, value]) => ({
   suffix: value.replace(/[\d,]/g, ''),
 }));
 
+/* Letters in nowrap groups per word, so the swap can stagger them and lines still break between words. */
+function letters(text: string) {
+  let c = 0;
+  return text.split(' ').map((part, k) => (
+    <span className="wd" key={k}>
+      {k > 0 ? ' ' : null}
+      {part.split('').map((ch, j) => (
+        <span className="ch" style={vars({ '--c': c++ })} key={j}>
+          {ch}
+        </span>
+      ))}
+    </span>
+  ));
+}
+
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 const vars = (o: Record<string, string | number>) => o as CSSProperties;
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -47,6 +62,15 @@ function motionOff() {
   return (
     document.documentElement.dataset.motion === 'off' ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+/* One masked line of a section heading; the text rises into view once the heading is revealed. */
+function Line({ children, light }: { children: ReactNode; light?: boolean }) {
+  return (
+    <span className="ln">
+      <span className={light ? 'light' : undefined}>{children}</span>
+    </span>
   );
 }
 
@@ -189,6 +213,7 @@ export default function Variant() {
         const p = Math.min(1, (time - t0) / 1600);
         n.textContent = fmt(target * (1 - Math.pow(1 - p, 4)));
         if (p < 1) frames.add(requestAnimationFrame(step));
+        else n.parentElement?.classList.add('landed');
       };
       step(t0);
     };
@@ -205,7 +230,7 @@ export default function Variant() {
       },
       { threshold: 0.15, rootMargin: '0px 0px -8% 0px' },
     );
-    el.querySelectorAll('.rv').forEach((r) => io.observe(r));
+    el.querySelectorAll('.rv, .mask').forEach((r) => io.observe(r));
 
     return () => {
       io.disconnect();
@@ -269,7 +294,6 @@ export default function Variant() {
     };
   }, []);
 
-  const ActiveIcon = roles[active].icon;
   const [big, ...rest] = STATS;
 
   const ctas = registrationOpen ? (
@@ -279,7 +303,8 @@ export default function Variant() {
         <ArrowRight size={20} strokeWidth={1.75} aria-hidden />
       </button>
       <button type="button" className="btn btn-ghost" onClick={goToStatus}>
-        Already applied? Check status
+        <span className="lbl">Already applied? Check status</span>
+        <ArrowRight size={20} strokeWidth={1.75} aria-hidden />
       </button>
     </div>
   ) : (
@@ -349,7 +374,7 @@ export default function Variant() {
                     <span className="rot">
                       {WORDS.map((w, i) => (
                         <span className={'w' + (i === word.cur ? ' on' : i === word.prev ? ' was' : '')} key={w}>
-                          {w}
+                          {letters(w)}
                         </span>
                       ))}
                     </span>
@@ -407,10 +432,9 @@ export default function Variant() {
           <div className="wrap impact-grid">
             <div className="impact-intro rv">
               <span className="kicker">{event.dates}</span>
-              <h2 className="h2" id="v04-impact-title">
-                One week.
-                <br />
-                <span className="light">A whole continent.</span>
+              <h2 className="h2 mask" id="v04-impact-title">
+                <Line>One week.</Line>
+                <Line light>A whole continent.</Line>
               </h2>
               <p className="lede">
                 CPHIA 2026 brings Africa&apos;s public health community to Addis Ababa. Volunteers are the people who make
@@ -440,18 +464,28 @@ export default function Variant() {
           <div className="wrap roles-grid">
             <div className="roles-side rv">
               <span className="kicker">Volunteer roles</span>
-              <h2 className="h2" id="v04-roles-title">
-                Five ways
-                <br />
-                <span className="light">to show up.</span>
+              <h2 className="h2 mask" id="v04-roles-title">
+                <Line>Five ways</Line>
+                <Line light>to show up.</Line>
               </h2>
-              <figure className="preview">
+              <figure className="preview" aria-hidden="true">
                 <span className="preview-n mono">
                   {pad(active + 1)} / {pad(roles.length)}
                 </span>
-                <ActiveIcon className="preview-icon" aria-hidden strokeWidth={1.75} key={active} />
+                <span className="stack">
+                  {roles.map((role, i) => {
+                    const Icon = role.icon;
+                    return <Icon className={'preview-icon' + (i === active ? ' on' : '')} strokeWidth={1.75} key={role.label} />;
+                  })}
+                </span>
                 <figcaption>
-                  <strong>{roles[active].label}</strong>
+                  <span className="stack">
+                    {roles.map((role, i) => (
+                      <strong className={i === active ? 'on' : undefined} key={role.label}>
+                        {role.label}
+                      </strong>
+                    ))}
+                  </span>
                   <span>{SERVE}</span>
                 </figcaption>
               </figure>
@@ -493,10 +527,9 @@ export default function Variant() {
             <div className="how-track" ref={trackRef}>
               <div className="how-intro">
                 <span className="kicker">How it works</span>
-                <h2 className="h2" id="v04-how-title">
-                  Register now.
-                  <br />
-                  <span className="light">Serve in November.</span>
+                <h2 className="h2 mask" id="v04-how-title">
+                  <Line>Register now.</Line>
+                  <Line light>Serve in November.</Line>
                 </h2>
                 <p>Four steps from this page to the conference floor.</p>
               </div>
@@ -528,10 +561,9 @@ export default function Variant() {
           <div className="wrap about-grid">
             <div className="rv">
               <span className="kicker">{event.edition}</span>
-              <h2 className="h2" id="v04-about-title">
-                Africa&apos;s health security
-                <br />
-                <span className="light">and sovereignty.</span>
+              <h2 className="h2 mask" id="v04-about-title">
+                <Line>Africa&apos;s health security</Line>
+                <Line light>and sovereignty.</Line>
               </h2>
               <p className="lede">
                 That is the theme of CPHIA 2026, hosted by {event.hosts}. Here is what volunteering gives you back.
@@ -557,8 +589,8 @@ export default function Variant() {
                 <p>All four need to be true.</p>
               </div>
               <ul>
-                {eligibility.map((item) => (
-                  <li key={item}>
+                {eligibility.map((item, k) => (
+                  <li key={item} style={vars({ '--k': k })}>
                     <span className="tick">
                       <Check size={16} strokeWidth={1.75} aria-hidden />
                     </span>
@@ -572,8 +604,8 @@ export default function Variant() {
 
         <section className="final" id="join" aria-labelledby="v04-final-title">
           <div className="wrap">
-            <h2 className={'h2 rv' + pending} id="v04-final-title">
-              {registrationOpen ? 'Ready to represent Ethiopia and the continent?' : 'Registration is closed.'}
+            <h2 className={'h2 mask' + pending} id="v04-final-title">
+              <Line>{registrationOpen ? 'Ready to represent Ethiopia and the continent?' : 'Registration is closed.'}</Line>
             </h2>
             <p className={'lede rv' + pending} {...slot}>
               {registrationOpen
