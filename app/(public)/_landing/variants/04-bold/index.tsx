@@ -287,7 +287,7 @@ export default function Variant() {
       <header className={'site-head' + (solid ? ' solid' : '')} id="top">
         <div className="wrap head-in">
           <a className="brand" href="#top" aria-label={`${platform.name}, back to top`}>
-            <LandingLogo variant="mark" />
+            <LandingLogo variant="mark-white" />
             <b>
               {BRAND}
               <span>{BRAND_SUB}</span>
