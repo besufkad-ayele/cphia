@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ArrowRight, Globe, HeartHandshake, Presentation, Users, type LucideIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowRight, ArrowUp, Globe, HeartHandshake, Menu, Presentation, Users, X, type LucideIcon } from 'lucide-react';
 import { CphiaLogo } from '@/components/brand/cphia-logo';
 import { eligibility, event, highlights, reasons, roles, stats, useLandingActions } from '../../content';
 
@@ -11,8 +11,21 @@ const WORDS = ['CPHIA 2026', 'health security', 'Africa', 'Addis Ababa'];
 
 const TAGS = roles.map((role) => {
   const [lead, rest] = role.label.split(' & ');
-  return [`${lead} &`, rest] as const;
+  return (
+    <>
+      {lead} & <b>{rest}</b>
+    </>
+  );
 });
+
+const SECTIONS = [
+  ['#about', 'About'],
+  ['#roles', 'Roles'],
+  ['#how', 'How it works'],
+  ['#venue', 'Venue'],
+] as const;
+
+const [VENUE_DAYS, ...VENUE_MONTH] = event.dates.split(' ');
 
 const STAT_STORY: { icon: LucideIcon; cap: string; tone: string }[] = [
   { icon: Users, cap: 'delegates and health leaders to welcome in Addis Ababa', tone: 'var(--forest)' },
@@ -35,99 +48,44 @@ const STEPS: [string, string][] = [
   ['Register on this device', 'One registration, one device, one person. Fill it in on the phone you will keep using.'],
   ['Get your registration ID', 'You receive it when your registration goes through. Keep it somewhere safe.'],
   ['Check your status', 'Use your registration ID and phone number to see where your application stands.'],
-  ['Serve 21–27 November in Addis', 'Volunteers are in Addis Ababa from 21 to 27 November 2026, around the five conference days.'],
+  ['Serve 21–27 November in Addis', `Volunteers serve in Addis Ababa from 21–27 November 2026. The conference runs ${event.dates}.`],
 ];
 
 const still = () =>
   document.documentElement.dataset.motion === 'off' ||
   matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function Tagline() {
+/** Whole-word rotor: every item sits in one grid cell so the widest one sets
+ *  the size. Plays one cycle, rests on the first item, never swaps when still. */
+function Rotor({ items, ms, className }: { items: ReactNode[]; ms: number; className: string }) {
   const [index, setIndex] = useState(0);
-  const [phase, setPhase] = useState<'idle' | 'out' | 'enter'>('idle');
+  const count = items.length;
 
   useEffect(() => {
-    const timeouts = new Set<number>();
-    let raf = 0;
-    const interval = window.setInterval(() => {
+    if (still()) return;
+    let step = 0;
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
       if (still()) {
-        setIndex((i) => (i + 1) % TAGS.length);
+        clearInterval(id);
+        setIndex(0);
         return;
       }
-      setPhase('out');
-      const id = window.setTimeout(() => {
-        timeouts.delete(id);
-        setIndex((i) => (i + 1) % TAGS.length);
-        setPhase('enter');
-        raf = requestAnimationFrame(() => {
-          raf = requestAnimationFrame(() => setPhase('idle'));
-        });
-      }, 500);
-      timeouts.add(id);
-    }, 3200);
-    return () => {
-      clearInterval(interval);
-      timeouts.forEach((id) => clearTimeout(id));
-      cancelAnimationFrame(raf);
-    };
-  }, []);
+      step += 1;
+      setIndex(step % count);
+      if (step === count) clearInterval(id);
+    }, ms);
+    return () => clearInterval(id);
+  }, [count, ms]);
 
-  const [lead, rest] = TAGS[index];
+  const prev = (index - 1 + count) % count;
   return (
-    <span className="tagline" aria-hidden="true">
-      <span className={phase === 'idle' ? undefined : phase}>
-        {lead} <b>{rest}</b>
-      </span>
-    </span>
-  );
-}
-
-function TypedWord() {
-  const [text, setText] = useState(WORDS[0]);
-
-  useEffect(() => {
-    let timeout = 0;
-    let wi = 0;
-    let ci = WORDS[0].length;
-    let deleting = true;
-    const later = (fn: () => void, ms: number) => {
-      timeout = window.setTimeout(fn, ms);
-    };
-    const tick = () => {
-      if (still()) {
-        wi = (wi + 1) % WORDS.length;
-        ci = WORDS[wi].length;
-        deleting = true;
-        setText(WORDS[wi]);
-        return later(tick, 3000);
-      }
-      const word = WORDS[wi];
-      if (!deleting) {
-        ci++;
-        setText(word.slice(0, ci));
-        if (ci >= word.length) {
-          deleting = true;
-          return later(tick, 2200);
-        }
-        return later(tick, 90);
-      }
-      ci--;
-      setText(word.slice(0, ci));
-      if (ci <= 0) {
-        deleting = false;
-        wi = (wi + 1) % WORDS.length;
-        return later(tick, 300);
-      }
-      later(tick, 45);
-    };
-    later(tick, still() ? 3000 : 2200);
-    return () => clearTimeout(timeout);
-  }, []);
-
-  return (
-    <span className="typed-line">
-      <span className="typed">{text}</span>
-      <span className="caret" aria-hidden="true" />
+    <span className={`rotor ${className}`} aria-hidden="true">
+      {items.map((item, i) => (
+        <span key={i} className={i === index ? 'rotor-item on' : i === prev ? 'rotor-item was' : 'rotor-item'}>
+          {item}
+        </span>
+      ))}
     </span>
   );
 }
@@ -188,7 +146,7 @@ function Wave() {
 
 function StatStory() {
   const section = useRef<HTMLElement>(null);
-  const grid = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const nums = useRef<(HTMLDivElement | null)[]>([]);
   const [current, setCurrent] = useState(-1);
 
@@ -216,7 +174,7 @@ function StatStory() {
       const step = (now: number) => {
         const t = Math.min(1, (now - start) / 1400);
         const eased = 1 - Math.pow(1 - t, 3);
-        el.textContent = fmt.format(Math.round(target * eased)) + (t === 1 ? suffix : '');
+        el.textContent = fmt.format(Math.round(target * eased)) + suffix;
         if (t < 1) countRaf = requestAnimationFrame(step);
       };
       step(start);
@@ -231,15 +189,14 @@ function StatStory() {
 
     const update = () => {
       const el = section.current;
-      const g = grid.current;
-      if (!el || !g) return;
+      const pn = panel.current;
+      if (!el || !pn) return;
       const r = el.getBoundingClientRect();
       const total = el.offsetHeight - window.innerHeight;
       const p = Math.min(1, Math.max(0, -r.top / total));
       if (r.top < window.innerHeight * 0.6 && active === -1) setStat(0);
       if (r.top <= 0) setStat(Math.min(stats.length - 1, Math.floor(p * stats.length)));
-      g.style.setProperty('--panel-w', (38 + p * 20).toFixed(2) + '%');
-      g.style.setProperty('--panel-h', (34 + p * 26).toFixed(2) + '%');
+      pn.style.setProperty('--p', still() ? '1' : p.toFixed(3));
     };
 
     const onScroll = () => {
@@ -262,26 +219,30 @@ function StatStory() {
   return (
     <section className="deliver" id="numbers" ref={section} aria-labelledby="v01-deliver-title">
       <div className="deliver-stick">
-        <div className="wrap deliver-grid" ref={grid}>
+        <div className="wrap deliver-grid">
           <div className="deliver-copy">
             <h2 id="v01-deliver-title">CPHIA 2026 in numbers</h2>
-            <div className="stat" aria-live="polite">
-              {stats.map(([label], i) => (
-                <div key={label} className={i === Math.max(0, current) ? 'stat-item on' : 'stat-item'}>
+            <div className="stat">
+              {stats.map(([label, value], i) => (
+                <div
+                  key={label}
+                  className={i === Math.max(0, current) ? 'stat-item on' : 'stat-item'}
+                  aria-hidden={i === Math.max(0, current) ? undefined : true}
+                >
                   <div
                     className="stat-num"
                     ref={(el) => {
                       nums.current[i] = el;
                     }}
                   >
-                    0
+                    {value}
                   </div>
                   <p className="stat-cap">{STAT_STORY[i].cap}</p>
                 </div>
               ))}
             </div>
           </div>
-          <div className="stat-panel">
+          <div className="stat-panel" ref={panel}>
             <div className="dashes" aria-hidden="true">
               {stats.map(([label], i) => (
                 <i key={label} className={i <= Math.max(0, current) ? 'on' : undefined} />
@@ -296,7 +257,7 @@ function StatStory() {
                   style={{ '--tone': STAT_STORY[i].tone } as CSSProperties}
                   aria-hidden="true"
                 >
-                  <Icon className="field-icon" strokeWidth={1.25} />
+                  <Icon className="field-icon" strokeWidth={1.75} />
                   <span>{label}</span>
                 </div>
               );
@@ -308,7 +269,17 @@ function StatStory() {
   );
 }
 
-function RoleStrips({ registrationOpen, onApply, onStatus }: { registrationOpen: boolean; onApply: () => void; onStatus: () => void }) {
+function RoleStrips({
+  registrationOpen,
+  held,
+  onApply,
+  onStatus,
+}: {
+  registrationOpen: boolean;
+  held: boolean;
+  onApply: () => void;
+  onStatus: () => void;
+}) {
   const [open, setOpen] = useState(0);
   const cta = registrationOpen ? 'Apply to volunteer' : 'Registration closed. Check your status';
 
@@ -327,15 +298,20 @@ function RoleStrips({ registrationOpen, onApply, onStatus }: { registrationOpen:
               <span>{role.label}</span>
             </button>
             <div className="acc-body" id={id}>
-              <Icon className="acc-icon" strokeWidth={1.25} aria-hidden="true" />
+              <Icon className="acc-icon" strokeWidth={1.75} aria-hidden="true" />
               <h3>{role.label}</h3>
               <p>{ROLE_COPY[i]}</p>
-              <div className="acc-foot">
-                <button type="button" className="round" aria-label={cta} onClick={registrationOpen ? onApply : onStatus}>
-                  <ArrowRight size={20} aria-hidden="true" />
-                </button>
-                <small>{cta}</small>
-              </div>
+              <button
+                type="button"
+                className={held ? 'acc-foot pending' : 'acc-foot'}
+                aria-hidden={held || undefined}
+                onClick={registrationOpen ? onApply : onStatus}
+              >
+                <span className="round" aria-hidden="true">
+                  <ArrowRight size={20} strokeWidth={1.75} />
+                </span>
+                <span className="acc-label">{cta}</span>
+              </button>
             </div>
           </div>
         );
@@ -344,10 +320,83 @@ function RoleStrips({ registrationOpen, onApply, onStatus }: { registrationOpen:
   );
 }
 
+function MobileMenu({ onStatus }: { onStatus: () => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [open]);
+
+  const close = () => {
+    setOpen(false);
+    button.current?.focus();
+  };
+
+  return (
+    <div className={open ? 'menu open' : 'menu'} ref={root}>
+      <button
+        type="button"
+        className="menu-btn"
+        ref={button}
+        aria-expanded={open}
+        aria-controls="v01-menu"
+        aria-label={open ? 'Close menu' : 'Open menu'}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Menu className="menu-burger" size={20} strokeWidth={1.75} aria-hidden="true" />
+        <X className="menu-x" size={20} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+      <div className="sheet" id="v01-menu">
+        <ul>
+          {SECTIONS.map(([target, label]) => (
+            <li key={target}>
+              <a href={target} onClick={close}>
+                {label}
+              </a>
+            </li>
+          ))}
+          <li>
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                onStatus();
+              }}
+            >
+              Check status
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export default function Variant() {
-  const { registrationOpen, goToRegister, goToStatus } = useLandingActions();
+  const { registrationOpen, registrationKnown, goToRegister, goToStatus } = useLandingActions();
   const [solid, setSolid] = useState(false);
   const [showTop, setShowTop] = useState(false);
+  const held = !registrationKnown;
+  const slot = (className: string) => ({
+    className: held ? `${className} pending` : className,
+    'aria-hidden': held || undefined,
+  });
 
   useEffect(() => {
     let raf = 0;
@@ -371,7 +420,7 @@ export default function Variant() {
     <div className="v-01">
       <link
         rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;700&display=swap"
         precedence="default"
       />
 
@@ -383,23 +432,25 @@ export default function Variant() {
             </span>
             <span className="brand-text">
               <span className="brand-name">CPHIA 2026 Volunteers</span>
-              <Tagline />
+              <Rotor className="tagline" items={TAGS} ms={3200} />
             </span>
           </a>
           <nav className="nav" aria-label="Main">
-            <a className="link" href="#about">About</a>
-            <a className="link" href="#roles">Roles</a>
-            <a className="link" href="#how">How it works</a>
-            <a className="link" href="#venue">Venue</a>
-            <button type="button" className={registrationOpen ? 'link status-link' : 'btn btn-gold'} onClick={goToStatus}>
+            {SECTIONS.map(([target, label]) => (
+              <a key={target} className="link" href={target}>
+                {label}
+              </a>
+            ))}
+            <button type="button" {...slot(registrationOpen ? 'link status-link' : 'btn btn-gold')} onClick={goToStatus}>
               {registrationOpen ? 'Status' : 'Check status'}
             </button>
             {registrationOpen ? (
-              <button type="button" className="btn btn-gold" onClick={goToRegister}>
+              <button type="button" {...slot('btn btn-gold')} onClick={goToRegister}>
                 Register
               </button>
             ) : null}
           </nav>
+          <MobileMenu onStatus={goToStatus} />
         </div>
       </header>
 
@@ -414,14 +465,22 @@ export default function Variant() {
               <CphiaLogo variant="mark" alt="" />
             </span>
             <div>
-              <h1 id="v01-hero-title" aria-label="Volunteer for CPHIA 2026">
-                Volunteer for <TypedWord />
+              <h1 id="v01-hero-title">
+                Volunteer for
+                <span className="typed-line">
+                  <span className="sr-only"> {WORDS[0]}</span>
+                  <Rotor className="typed" items={WORDS} ms={3000} />
+                </span>
               </h1>
               <p className="hero-sub">
-                Join {event.hosts} in welcoming 30,000+ health leaders to Addis Ababa, {event.dates}.
-                {registrationOpen ? ' Register once, on this device, for the CPHIA-26 volunteer cohort.' : ' Volunteer registration for this intake is now closed.'}
+                Join {event.hosts} in welcoming 30,000+ health leaders to Addis Ababa, {event.dates}.{' '}
+                <span {...slot('')}>
+                  {registrationOpen
+                    ? 'Register once, on this device, for the CPHIA-26 volunteer cohort.'
+                    : 'Volunteer registration for this intake is now closed.'}
+                </span>
               </p>
-              <div className="hero-ctas">
+              <div {...slot('hero-ctas')}>
                 {registrationOpen ? (
                   <>
                     <button type="button" className="btn btn-gold" onClick={goToRegister}>
@@ -448,10 +507,10 @@ export default function Variant() {
 
         <section className="intro" id="about" aria-labelledby="v01-intro-title">
           <div className="wrap">
-            <h2 id="v01-intro-title">Be part of a historic public health gathering</h2>
+            <h2 id="v01-intro-title">Be part of CPHIA 2026 in Addis Ababa</h2>
             <p>
               The {event.edition} meets under the theme “{event.theme}.” It is hosted by {event.hosts} at the {event.venue},
-              {' '}{event.dates}. Volunteers help deliver a world-class experience in Addis Ababa.
+              {' '}{event.dates}. Volunteers help the conference run well for every delegate who arrives in Addis Ababa.
             </p>
             <div className="row">
               <a className="btn btn-forest" href="#roles">See the roles</a>
@@ -468,9 +527,9 @@ export default function Variant() {
               <h2 id="v01-roles-title">
                 Five roles<span className="light">one conference to run well</span>
               </h2>
-              <p>Tap a strip to open it. Every role starts with the same registration.</p>
+              <p>Open a role to see what it involves. Every role starts with the same registration.</p>
             </div>
-            <RoleStrips registrationOpen={registrationOpen} onApply={goToRegister} onStatus={goToStatus} />
+            <RoleStrips registrationOpen={registrationOpen} held={held} onApply={goToRegister} onStatus={goToStatus} />
           </div>
         </section>
 
@@ -483,7 +542,7 @@ export default function Variant() {
                 const Icon = reason.icon;
                 return (
                   <li key={reason.title} className="why-item">
-                    <Icon className="why-icon" strokeWidth={1.5} aria-hidden="true" />
+                    <Icon className="why-icon" size={24} strokeWidth={1.75} aria-hidden="true" />
                     <strong>{reason.title}</strong>
                     <span>{reason.text}</span>
                   </li>
@@ -521,14 +580,14 @@ export default function Variant() {
             <p className="lead">Five conference days in Addis Ababa, with volunteers on site from 21 November.</p>
             <div className="venue-grid">
               <div className="venue-plate">
-                <span className="venue-days">23–27</span>
-                <span className="venue-month">November 2026</span>
+                <span className="venue-days">{VENUE_DAYS}</span>
+                <span className="venue-month">{VENUE_MONTH.join(' ')}</span>
                 <ul>
                   {highlights.slice(1).map((item) => {
                     const Icon = item.icon;
                     return (
                       <li key={item.label}>
-                        <Icon size={18} aria-hidden="true" />
+                        <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
                         {item.label}
                       </li>
                     );
@@ -571,11 +630,11 @@ export default function Variant() {
               ))}
             </ul>
             {registrationOpen ? (
-              <button type="button" className="btn btn-gold" onClick={goToRegister}>
+              <button type="button" {...slot('btn btn-gold')} onClick={goToRegister}>
                 Apply to volunteer
               </button>
             ) : (
-              <button type="button" className="btn btn-gold" onClick={goToStatus}>
+              <button type="button" {...slot('btn btn-gold')} onClick={goToStatus}>
                 Check application status
               </button>
             )}
@@ -583,14 +642,12 @@ export default function Variant() {
         </section>
 
         <section className="final" aria-labelledby="v01-final-title">
-          <div className="wrap final-in">
+          <div {...slot('wrap final-in')}>
             <div>
-              <h2 id="v01-final-title">
-                {registrationOpen ? 'Ready to represent Ethiopia and the continent?' : 'Registration is closed'}
-              </h2>
+              <h2 id="v01-final-title">{registrationOpen ? 'Ready to volunteer at CPHIA 2026?' : 'Registration is closed'}</h2>
               <p>
                 {registrationOpen
-                  ? 'Applications close soon. Already applied? Check your status anytime.'
+                  ? 'Already applied? Check your status anytime with your registration ID and phone number.'
                   : 'We are no longer accepting new volunteer applications. Already applied? Check your status with your registration ID and phone number.'}
               </p>
             </div>
@@ -626,9 +683,9 @@ export default function Variant() {
             </div>
             <div>
               <h3>Volunteers</h3>
-              <ul>
+              <ul className="foot-links">
                 {registrationOpen ? (
-                  <li>
+                  <li {...slot('')}>
                     <button type="button" onClick={goToRegister}>Apply to volunteer</button>
                   </li>
                 ) : null}
@@ -641,10 +698,16 @@ export default function Variant() {
             </div>
             <div>
               <h3>The conference</h3>
-              <ul>
-                {highlights.map((item) => (
-                  <li key={item.label}>{item.label}</li>
-                ))}
+              <ul className="foot-facts">
+                {highlights.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.label}>
+                      <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                      {item.label}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </div>
@@ -661,9 +724,7 @@ export default function Variant() {
         aria-label="Back to top"
         onClick={() => window.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' })}
       >
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-          <path d="M9 15V4M4 8l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-        </svg>
+        <ArrowUp size={20} strokeWidth={1.75} aria-hidden="true" />
       </button>
     </div>
   );
