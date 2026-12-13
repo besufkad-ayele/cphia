@@ -7,40 +7,38 @@ The home page (`app/(public)/page.tsx`) renders the current landing (`_landing/c
 
 ## Where variants come from
 
-Each variant adapts one design from the u-report lab (`~/work/u-report/site/src/app/<key>/Experiment.tsx` + `styles.css`). Those were built for a made-up "U-Report Volunteers" platform. Here, the same design language carries the **real CPHIA 2026 volunteer content**.
+Each variant adapts one design from the u-report lab (`~/work/u-report/site/src/app/<key>/Experiment.tsx` + `styles.css`). The page is about **volunteering with U-Report in general**. CPHIA 2026 is one item in U-Report's recent work, not the subject of the page.
 
-## Content: use what the current page says, nothing invented
+## Content: use copy.ts, nothing invented
 
-Import from `../../content`:
+The words come from `../../copy`:
 
-- `event`: name, edition, theme, hosts, dates, venue, city, heroImage
-- `highlights`: date, venue and city, each with a lucide icon
-- `reasons`: the 4 "why volunteer" items with icons
-- `roles`: the 5 volunteer roles with icons
-- `eligibility`: 4 strings
-- `stats`: delegates, countries, sessions, volunteer team
-- `useLandingActions()` returns `{ registrationOpen, goToRegister, goToStatus }`
+- `platform`: name, tagline, intro, heroImage, heroAlt
+- `uReport`: about, reporters, countries, sms, telegram
+- `recentWork`: events U-Reporters volunteered at (short, name, when, where, fact, image, imageAlt). Render it as a list that copes with 1 to 6+ items. Add a confirmed event here, never in a page.
+- `highlights`, `reasons`, `roles`, `eligibility`, `stats`: general, each with lucide icons where it applies
+
+The actions come from `../../content`: `useLandingActions()` returns `{ registrationOpen, registrationKnown, goToRegister, goToStatus }`.
 
 Rules:
 
 - **Every primary CTA calls `goToRegister`**, e.g. "Apply to volunteer", "Register". Every "check status" link calls `goToStatus`.
-- **When `registrationOpen` is false**, hide or replace the register CTAs the way the current page does: say registration is closed and point to status. Show it in the hero and the final CTA.
-- **Don't invent facts.** No fake volunteer quotes, region maps of Ethiopia with made-up openings, live tickers, or opportunity filters with invented data. Where the source design had a section like that, rebuild it from real content:
+- **Until `registrationKnown` is true**, CTA slots keep their space but stay invisible. When `registrationOpen` is false, say registration is closed and point to status, in the hero and the final CTA.
+- **Don't invent facts.** No fake volunteer quotes, volunteer counts per event, region maps with made-up openings, or tickers with invented data. Rebuild those sections from real content:
   - the 5 roles become the expanding strips, cause cards, or filterable list
   - eligibility becomes the checklist
   - the stats become the count-ups or stat tiles
-  - "how it works" uses the real flow: register on this device (one person, one device), get your registration ID, check your status, then serve 21–27 Nov in Addis
-  - the theme, hosts and venue fill the editorial or "about" slot
+  - "how it works" uses the real flow: register once on this device, get a registration ID and check your status, get placed in a cohort, team and shifts, then check in on the day and have your hours logged
 
   You may rewrite sentences for the design's voice, but keep every fact as given.
-- Typed-word heroes can rotate through real things, e.g. "Volunteer at **CPHIA 2026**", "for **Africa's health security**", or the role names.
+- Typed-word heroes rotate through general things: Ethiopia, Addis Ababa, the next summit, your community.
 - Copy must read human: no em dashes, no "seamless", "unlock", "empower", "dive into".
 
 ## Brand
 
-- Logo: `import { CphiaLogo } from '@/components/brand/cphia-logo'`. Use `variant="full"` (the colour wordmark, for light backgrounds) or `variant="mark"` (the round Africa mark). On dark backgrounds, use the mark or put the full logo on a light plate. Don't use the Ethiopia mark from the u-report lab.
-- Photos: `event.heroImage` (`/hero.jpg`, the AICC with crowds) is the only real photo. Use it for the hero, and use colour fields, type and icon-led blocks elsewhere. Don't pull in photos from the u-report lab.
-- Default palette is CPHIA, not ethiopia.gov.et green:
+- **Logo:** `import { LandingLogo } from '../../LandingLogo'`. It's a placeholder: the Ethiopia national brand mark from ethiopia.gov.et, paired with `platform.name` in text. Use `variant="mark"` on dark backgrounds, `"full"` or `"mark"` on light ones. Swap the files in `public/landing` when the real logo is decided.
+- **Photos** live in `public/landing` (Addis skyline, seedling, urban corridor and others, all placeholders from ethiopia.gov.et), plus `/hero.jpg` for CPHIA. Use `platform.heroImage` for the hero and each `recentWork.image` for its item. No photos of identifiable public figures.
+- Default palette stays the app's teal and gold (the lab can swap it):
   - brand teal `#186059`
   - deep `#041816`
   - gold `#f5c518`
