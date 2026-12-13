@@ -1,0 +1,141 @@
+/* Lab panel styles, after the portfolio's ThemeLab. Only loaded with the lab on. */
+
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+.lab {
+  position: fixed;
+  left: 14px;
+  /* clears the Next.js dev badge in the corner below */
+  bottom: 60px;
+  z-index: 10000;
+  width: 340px;
+  max-width: calc(100vw - 28px);
+  max-height: calc(100vh - 74px);
+  overflow: auto;
+  background: #101010;
+  border: 1px solid #2c2c2c;
+  color: #e8e6e0;
+  font: 400 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+.lab.is-min {
+  width: auto;
+}
+
+.lab-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 11px;
+  background: #171717;
+  border: 0;
+  border-bottom: 1px solid #2c2c2c;
+  color: #f7bc52;
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+  position: sticky;
+  top: 0;
+}
+
+.lab.is-min .lab-head {
+  border-bottom: 0;
+}
+
+.lab-x {
+  color: #6b6b6b;
+}
+
+.lab-body {
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lab-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lab-k {
+  font-size: 9.5px;
+  color: #6f6f6f;
+}
+
+.lab-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lab-opts button,
+.lab-opts a,
+.lab-note button {
+  background: #191919;
+  border: 1px solid #2c2c2c;
+  color: #a8a8a8;
+  font: inherit;
+  font-size: 10.5px;
+  padding: 4px 7px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.12s, border-color 0.12s;
+}
+
+.lab-opts button:hover,
+.lab-opts a:hover,
+.lab-note button:hover {
+  color: #e8e6e0;
+  border-color: #444;
+}
+
+.lab-opts .is-on {
+  color: #101010;
+  background: #f7bc52;
+  border-color: #f7bc52;
+}
+
+.lab-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 9.5px;
+  color: #5f5f5f;
+}
+
+/* phone / tablet preview: the page again, in an iframe, over the page */
+.lab-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  justify-content: center;
+  padding: 24px 0;
+  background: #1a1a1a;
+}
+
+.lab-stage iframe {
+  height: 100%;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 0 0 8px #000, 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+@media (max-width: 600px) {
+  .lab-stage {
+    display: none;
+  }
+}
