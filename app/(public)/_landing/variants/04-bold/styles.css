@@ -45,7 +45,7 @@
 .v-04 :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
 .v-04 .ticker :focus-visible, .v-04 .impact :focus-visible, .v-04 .roles :focus-visible, .v-04 .checklist :focus-visible { outline-color: var(--forest) }
 .v-04 .pending { visibility: hidden }
-.v-04 :is(#roles, #how, #apply, #join) { scroll-margin-top: calc(var(--head) + 16px) }
+.v-04 :is(#work, #roles, #how, #apply, #join) { scroll-margin-top: calc(var(--head) + 16px) }
 .v-04 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0 }
 .v-04 .wrap { width: 100%; max-width: 1400px; margin: 0 auto; padding: 0 var(--gut) }
 .v-04 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums }
@@ -75,7 +75,7 @@
 .v-04 .site-head.solid { background-color: color-mix(in srgb, var(--forest-950) 94%, transparent); box-shadow: 0 1px 0 color-mix(in srgb, var(--cream-hi) 8%, transparent) }
 .v-04 .head-in { display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: var(--head) }
 .v-04 .brand { display: flex; align-items: center; gap: .7rem; min-height: 44px; text-decoration: none; min-width: 0 }
-.v-04 .brand img { width: 40px; height: 40px; flex: none }
+.v-04 .brand img { width: auto; height: 40px; flex: none }
 .v-04 .brand b { font-family: var(--display); font-weight: 700; font-size: 1rem; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap }
 .v-04 .brand b span { display: block; font-weight: 400; font-size: .78rem; opacity: .7; letter-spacing: 0 }
 .v-04 .nav { display: flex; align-items: center; gap: 1.5rem }
@@ -126,21 +126,21 @@
 .v-04 .hero-sub { max-width: 46ch; font-size: clamp(1.02rem, 1.6vw, 1.2rem); color: color-mix(in srgb, var(--cream-hi) 84%, transparent); margin: 1.1rem 0 1.75rem }
 .v-04 .ctas { display: flex; flex-wrap: wrap; gap: .75rem }
 
-/* Event panel */
+/* U-Report panel */
 .v-04 .event { justify-self: end; width: min(100%, 420px); border-radius: var(--r-tile); border: 1px solid rgba(255,255,255,.14); background: color-mix(in srgb, var(--forest-950) 40%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); padding: 1.2rem 1.3rem 1.15rem }
 .v-04 .event-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: .88rem; color: color-mix(in srgb, var(--cream-hi) 80%, transparent) }
 .v-04 .live { display: inline-flex; align-items: center; gap: .45rem; color: var(--gold); font-weight: 600 }
 .v-04 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); position: relative; flex: none }
-.v-04 .dot.ping::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: v04-ping 1.8s var(--ease-ui) infinite }
-@keyframes v04-ping { from { transform: scale(1); opacity: .7 } to { transform: scale(3); opacity: 0 } }
-.v-04 .count { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin-top: .9rem }
-.v-04 .count strong { display: block; font-family: var(--display); font-weight: 900; font-size: clamp(1.7rem, 3.2vw, 2.5rem); line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--cream-hi) }
-.v-04 .count span { font-size: .8rem; color: color-mix(in srgb, var(--cream-hi) 80%, transparent) }
-.v-04 .event-note { margin-top: .9rem; font-size: 1.02rem; line-height: 1.4; color: var(--cream-hi) }
+.v-04 .event-count { margin-top: .9rem; display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .75rem }
+.v-04 .event-count strong { font-family: var(--display); font-weight: 900; font-size: clamp(2.2rem, 4vw, 3.2rem); line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--cream-hi) }
+.v-04 .event-count span { font-size: .9rem; color: color-mix(in srgb, var(--cream-hi) 80%, transparent) }
 .v-04 .event-facts { margin-top: 1rem; padding-top: .9rem; border-top: 1px solid rgba(255,255,255,.12); display: grid; gap: .55rem }
-.v-04 .event-facts div { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: .75rem; font-size: .9rem }
+.v-04 .event-facts div { display: grid; grid-template-columns: 4.8rem minmax(0, 1fr); gap: .75rem; font-size: .9rem }
 .v-04 .event-facts dt { color: color-mix(in srgb, var(--cream-hi) 78%, transparent) }
-.v-04 .event-facts dd { color: var(--cream-hi) }
+.v-04 .event-facts dd { color: var(--cream-hi); overflow-wrap: anywhere }
+.v-04 .event-link { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; margin-top: .6rem; font-weight: 600; color: var(--gold); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gold) 40%, transparent); text-underline-offset: 4px; transition: text-decoration-color .2s var(--ease-ui) }
+.v-04 .event-link svg { transition: transform .3s var(--ease) }
+@media (hover: hover) { .v-04 .event-link:hover { text-decoration-color: var(--gold) } .v-04 .event-link:hover svg { transform: translateX(3px) } }
 @media (max-width: 860px) { .v-04 .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 1.75rem } .v-04 .event { justify-self: start } }
 
 /* Wave */
@@ -200,6 +200,21 @@
   .v-04 .impact-grid { grid-template-columns: minmax(0, 1fr) }
   .v-04 .impact-intro, .v-04 .stat-big, .v-04 .stat-a, .v-04 .stat-b, .v-04 .stat-c { grid-column: 1 / -1; margin-top: 0 }
 }
+
+/* Recent work: one full-bleed photo block per event, short name set huge */
+.v-04 .work { padding: 0 0 var(--band) }
+.v-04 .work-head { padding-bottom: clamp(2rem, 5vw, 3.5rem) }
+.v-04 .work-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px }
+.v-04 .job { position: relative; isolation: isolate; overflow: hidden; min-height: clamp(24rem, 72svh, 42rem); display: flex; align-items: flex-end; background: var(--forest-950); color: var(--cream-hi) }
+.v-04 .job img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover }
+.v-04 .job::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, color-mix(in srgb, var(--forest-950) 30%, transparent) 0%, color-mix(in srgb, var(--forest-950) 50%, transparent) 45%, color-mix(in srgb, var(--forest-950) 92%, transparent) 100%) }
+.v-04 .job-in { padding-top: clamp(2rem, 5vw, 4rem); padding-bottom: clamp(2rem, 5vw, 4rem); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem 2rem; align-items: end }
+.v-04 .job h3 { grid-column: 1 / -1; margin: 0 }
+.v-04 .job-short { display: block; font-family: var(--display); font-weight: 900; font-size: clamp(3.5rem, 14vw, 12rem); line-height: .84; letter-spacing: -.05em; margin-left: -.04em; overflow-wrap: break-word }
+.v-04 .job-name { display: block; margin-top: .9rem; font-family: var(--display); font-weight: 300; font-size: clamp(1.2rem, 2.4vw, 1.9rem); line-height: 1.15; letter-spacing: -.02em; max-width: 34ch }
+.v-04 .job-meta { font-size: .9rem; color: var(--gold) }
+.v-04 .job-fact { font-size: clamp(1rem, 1.5vw, 1.15rem); color: color-mix(in srgb, var(--cream-hi) 86%, transparent); text-align: right }
+@media (max-width: 640px) { .v-04 .job-in { grid-template-columns: minmax(0, 1fr) } .v-04 .job-fact { text-align: left } }
 
 /* Role explorer */
 .v-04 .roles { padding: 0 0 var(--band) }
