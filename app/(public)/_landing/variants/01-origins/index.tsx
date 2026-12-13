@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowRight, ArrowUp, Globe, HeartHandshake, Menu, Presentation, Users, X, type LucideIcon } from 'lucide-react';
-import { CphiaLogo } from '@/components/brand/cphia-logo';
-import { eligibility, event, highlights, reasons, roles, stats, useLandingActions } from '../../content';
+import { ArrowRight, ArrowUp, Globe, Leaf, Menu, Presentation, Users, X, type LucideIcon } from 'lucide-react';
+import { useLandingActions } from '../../content';
+import { eligibility, highlights, platform, reasons, recentWork, roles, stats, uReport } from '../../copy';
+import { LandingLogo } from '../../LandingLogo';
 
 import './styles.css';
 
-const WORDS = ['CPHIA 2026', 'health security', 'Africa', 'Addis Ababa'];
+const WORDS = ['Ethiopia', 'Addis Ababa', 'the next summit', 'your community', 'Africa'];
 
 const TAGS = roles.map((role) => {
   const [lead, rest] = role.label.split(' & ');
@@ -20,35 +21,33 @@ const TAGS = roles.map((role) => {
 
 const SECTIONS = [
   ['#about', 'About'],
+  ['#work', 'Recent work'],
   ['#roles', 'Roles'],
   ['#how', 'How it works'],
-  ['#venue', 'Venue'],
 ] as const;
 
-const [VENUE_DAYS, ...VENUE_MONTH] = event.dates.split(' ');
-
 const STAT_STORY: { icon: LucideIcon; cap: string; tone: string }[] = [
-  { icon: Users, cap: 'delegates and health leaders to welcome in Addis Ababa', tone: 'var(--forest)' },
-  { icon: Globe, cap: 'countries meeting at the 5th International Conference on Public Health in Africa', tone: 'var(--green)' },
-  { icon: Presentation, cap: 'sessions, from plenaries to technical panels and innovation exhibitions', tone: 'var(--bronze)' },
-  { icon: HeartHandshake, cap: 'volunteers on the CPHIA-26 team. You could be one of them.', tone: 'var(--forest-950)' },
+  { icon: Users, cap: 'young people in Ethiopia speaking up through U-Report', tone: 'var(--forest)' },
+  { icon: Globe, cap: 'countries where young people use U-Report', tone: 'var(--green)' },
+  { icon: Leaf, cap: 'people at the Second Africa Climate Summit in Addis Ababa, September 2025', tone: 'var(--bronze)' },
+  { icon: Presentation, cap: 'participants at the International Conference on Public Health in Africa. You could be at the next one.', tone: 'var(--forest-950)' },
 ];
 
 const ROLE_COPY = [
-  'Be the first face delegates meet. Help them get registered and accredited so they can get into the conference.',
-  'Keep plenaries and technical panels running on time, from the hall doors to the speaker seats.',
+  'Be the first face guests meet. Help them get registered and accredited so they can get inside.',
+  'Keep sessions and panels running on time, from the hall doors to the speaker seats.',
   'Work alongside the protocol team to receive and guide VIPs and official delegations.',
-  'Support the media and digital team as CPHIA 2026 is reported to the continent and beyond.',
-  'Help 30,000+ delegates find their way around the Addis International Convention Center.',
+  'Support the media and digital team as the event is reported to the country and beyond.',
+  'Help guests find their way around the venue, from the gate to the right hall.',
 ];
 
 const ROLE_TONES = ['var(--forest)', 'var(--green)', 'var(--bronze)', 'var(--forest-950)', 'var(--crimson)'];
 
 const STEPS: [string, string][] = [
   ['Register on this device', 'One registration, one device, one person. Fill it in on the phone you will keep using.'],
-  ['Get your registration ID', 'You receive it when your registration goes through. Keep it somewhere safe.'],
-  ['Check your status', 'Use your registration ID and phone number to see where your application stands.'],
-  ['Serve 21–27 November in Addis', `Volunteers serve in Addis Ababa from 21–27 November 2026. The conference runs ${event.dates}.`],
+  ['Get your registration ID', 'You get it when your registration goes through. Use it with your phone number to check your status any time.'],
+  ['Join a cohort and a team', 'You are placed in a cohort for an event, with a team and your shifts.'],
+  ['Check in on the day', 'Check in when you arrive for each shift. Your hours are logged against your registration.'],
 ];
 
 const still = () =>
@@ -193,7 +192,7 @@ function StatStory() {
       <div className="deliver-stick">
         <div className="wrap deliver-grid">
           <div className="deliver-copy">
-            <h2 id="v01-deliver-title">CPHIA 2026 in numbers</h2>
+            <h2 id="v01-deliver-title">U-Report in numbers</h2>
             <div className="stat">
               {stats.map(([label, value], i) => (
                 <div
@@ -391,12 +390,12 @@ export default function Variant() {
 
       <header className={solid ? 'header solid' : 'header'}>
         <div className="wrap header-in">
-          <a className="brand" href="#top" aria-label="CPHIA 2026 Volunteers, back to top">
+          <a className="brand" href="#top" aria-label={`${platform.name}, back to top`}>
             <span className="brand-mark">
-              <CphiaLogo variant="mark" priority alt="" />
+              <LandingLogo variant="mark" />
             </span>
             <span className="brand-text">
-              <span className="brand-name">CPHIA 2026 Volunteers</span>
+              <span className="brand-name">{platform.name}</span>
               <Rotor className="tagline" items={TAGS} ms={3200} />
             </span>
           </a>
@@ -421,13 +420,13 @@ export default function Variant() {
 
       <main id="top">
         <section className="hero" aria-labelledby="v01-hero-title">
-          <div className="hero-bg" aria-hidden="true">
+          <div className="hero-bg">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={event.heroImage} alt="" />
+            <img src={platform.heroImage} alt={platform.heroAlt} />
           </div>
           <div className="wrap hero-in">
-            <span className="hero-mark">
-              <CphiaLogo variant="mark" alt="" />
+            <span className="hero-mark" aria-hidden="true">
+              <LandingLogo variant="mark" />
             </span>
             <div>
               <h1 id="v01-hero-title">
@@ -438,11 +437,9 @@ export default function Variant() {
                 </span>
               </h1>
               <p className="hero-sub">
-                Join {event.hosts} in welcoming 30,000+ health leaders to Addis Ababa, {event.dates}.{' '}
+                {platform.intro}{' '}
                 <span {...slot('')}>
-                  {registrationOpen
-                    ? 'Register once, on this device, for the CPHIA-26 volunteer cohort.'
-                    : 'Volunteer registration for this intake is now closed.'}
+                  {registrationOpen ? 'Registration is open now.' : 'Volunteer registration for this intake is now closed.'}
                 </span>
               </p>
               <div {...slot('hero-ctas')}>
@@ -472,10 +469,11 @@ export default function Variant() {
 
         <section className="intro" id="about" aria-labelledby="v01-intro-title">
           <div className="wrap">
-            <h2 id="v01-intro-title">Be part of CPHIA 2026 in Addis Ababa</h2>
+            <h2 id="v01-intro-title">Help run the events Addis Ababa hosts</h2>
             <p>
-              The {event.edition} meets under the theme “{event.theme}.” It is hosted by {event.hosts} at the {event.venue},
-              {' '}{event.dates}. Volunteers help the conference run well for every delegate who arrives in Addis Ababa.
+              Summits, conferences and community days need people on the ground. U-Report Volunteers brings young people into
+              the teams that welcome guests, keep sessions moving and help everyone find their way. You register once and
+              join a cohort when the next event comes round.
             </p>
             <div className="row">
               <a className="btn btn-forest" href="#roles">See the roles</a>
@@ -486,11 +484,34 @@ export default function Variant() {
 
         <StatStory />
 
+        <section className="work" id="work" aria-labelledby="v01-work-title">
+          <div className="wrap">
+            <h2 id="v01-work-title">Recent work</h2>
+            <p className="lead">Where U-Reporters have volunteered recently.</p>
+          </div>
+          <ul className="wrap work-row" tabIndex={0} aria-label="Recent work">
+            {recentWork.map((item) => (
+              <li key={item.short} className="work-card">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={item.image} alt={item.imageAlt} loading="lazy" />
+                <div className="work-text">
+                  <span className="work-short">{item.short}</span>
+                  <h3>{item.name}</h3>
+                  <p className="work-meta">
+                    {item.when} · {item.where}
+                  </p>
+                  <p className="work-fact">{item.fact}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <section className="causes" id="roles" aria-labelledby="v01-roles-title">
           <div className="wrap">
             <div className="causes-head">
               <h2 id="v01-roles-title">
-                Five roles<span className="light">one conference to run well</span>
+                Five roles<span className="light">for every event we support</span>
               </h2>
               <p>Open a role to see what it involves. Every role starts with the same registration.</p>
             </div>
@@ -501,7 +522,7 @@ export default function Variant() {
         <section className="why" aria-labelledby="v01-why-title">
           <div className="wrap">
             <h2 id="v01-why-title">Why volunteer</h2>
-            <p className="lead">What you take home from five days at the AICC.</p>
+            <p className="lead">What you take home from every event you serve.</p>
             <ul className="why-row">
               {reasons.map((reason) => {
                 const Icon = reason.icon;
@@ -520,7 +541,7 @@ export default function Variant() {
         <section className="how" id="how" aria-labelledby="v01-how-title">
           <div className="wrap how-grid">
             <div>
-              <h2 id="v01-how-title">From registration to the conference floor</h2>
+              <h2 id="v01-how-title">From registration to the event floor</h2>
               <p>
                 Register once, on this device. Your registration ID and phone number are all you need to check where your
                 application stands.
@@ -539,46 +560,27 @@ export default function Variant() {
           </div>
         </section>
 
-        <section className="venue" id="venue" aria-labelledby="v01-venue-title">
+        <section className="ur" id="u-report" aria-labelledby="v01-ur-title">
           <div className="wrap">
-            <h2 id="v01-venue-title">Where and when</h2>
-            <p className="lead">Five conference days in Addis Ababa, with volunteers on site from 21 November.</p>
-            <div className="venue-grid">
-              <div className="venue-plate">
-                <span className="venue-days">{VENUE_DAYS}</span>
-                <span className="venue-month">{VENUE_MONTH.join(' ')}</span>
-                <ul>
-                  {highlights.slice(1).map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <li key={item.label}>
-                        <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-                        {item.label}
-                      </li>
-                    );
-                  })}
-                </ul>
+            <h2 id="v01-ur-title">About U-Report</h2>
+            <p className="lead">{uReport.about}</p>
+            <div className="ur-grid">
+              <div className="ur-plate">
+                <span className="ur-num">{uReport.reporters}</span>
+                <span className="ur-label">U-Reporters in Ethiopia</span>
               </div>
-              <dl className="venue-facts">
+              <dl className="ur-facts">
                 <div>
-                  <dt>Conference</dt>
-                  <dd>{event.edition}</dd>
+                  <dt>Worldwide</dt>
+                  <dd>U-Report runs in {uReport.countries} countries</dd>
                 </div>
                 <div>
-                  <dt>Theme</dt>
-                  <dd>{event.theme}</dd>
+                  <dt>SMS</dt>
+                  <dd>{uReport.sms}</dd>
                 </div>
                 <div>
-                  <dt>Hosts</dt>
-                  <dd>{event.hosts}</dd>
-                </div>
-                <div>
-                  <dt>Conference dates</dt>
-                  <dd>{event.dates}</dd>
-                </div>
-                <div>
-                  <dt>Volunteer period</dt>
-                  <dd>21–27 November 2026, in Addis Ababa</dd>
+                  <dt>Telegram</dt>
+                  <dd>{uReport.telegram}</dd>
                 </div>
               </dl>
             </div>
@@ -609,7 +611,7 @@ export default function Variant() {
         <section className="final" aria-labelledby="v01-final-title">
           <div {...slot('wrap final-in')}>
             <div>
-              <h2 id="v01-final-title">{registrationOpen ? 'Ready to volunteer at CPHIA 2026?' : 'Registration is closed'}</h2>
+              <h2 id="v01-final-title">{registrationOpen ? 'Ready to volunteer?' : 'Registration is closed'}</h2>
               <p>
                 {registrationOpen
                   ? 'Already applied? Check your status anytime with your registration ID and phone number.'
@@ -641,10 +643,10 @@ export default function Variant() {
           <div className="foot-grid">
             <div className="foot-brand">
               <span className="foot-plate">
-                <CphiaLogo variant="full" />
+                <LandingLogo variant="full" />
               </span>
-              <p className="name">CPHIA 2026 Volunteers</p>
-              <p>{event.edition}</p>
+              <p className="name">{platform.name}</p>
+              <p>{platform.tagline}</p>
             </div>
             <div>
               <h3>Volunteers</h3>
@@ -662,7 +664,7 @@ export default function Variant() {
               </ul>
             </div>
             <div>
-              <h3>The conference</h3>
+              <h3>At a glance</h3>
               <ul className="foot-facts">
                 {highlights.map((item) => {
                   const Icon = item.icon;
@@ -677,8 +679,8 @@ export default function Variant() {
             </div>
           </div>
           <div className="foot-base">
-            <span>Hosted by {event.hosts}.</span>
-            <span>Theme: {event.theme}</span>
+            <span>{uReport.sms}.</span>
+            <span>U-Report on Telegram: {uReport.telegram}</span>
           </div>
         </div>
       </footer>

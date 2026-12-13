@@ -71,8 +71,8 @@
 .v-01 .header.solid::before { opacity: 1; transform: none }
 .v-01 .header-in { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: var(--header-h) }
 .v-01 .brand { display: flex; align-items: center; gap: .75rem; text-decoration: none; min-width: 0 }
-.v-01 .brand-mark { flex: none; width: 38px }
-.v-01 .brand-mark img { width: 100%; height: auto }
+.v-01 .brand-mark { flex: none }
+.v-01 .brand-mark img { height: 48px; width: auto }
 .v-01 .brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0 }
 .v-01 .brand-name { font-weight: 700; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 /* Rotating words: all items share one grid cell, so the box never resizes */
@@ -113,7 +113,7 @@
 @media (max-width: 520px) {
   .v-01 .nav .status-link { display: none }
   .v-01 .nav .btn { padding: .5rem .9rem }
-  .v-01 .brand-mark { width: 32px }
+  .v-01 .brand-mark img { height: 42px }
   .v-01 .brand-name { font-size: .9rem }
 }
 
@@ -183,6 +183,20 @@
   .v-01 .stat { min-height: 10.5rem; margin-top: 1rem }
 }
 
+/* Recent work: large photo cards in a row that scrolls sideways once it outgrows the page */
+.v-01 .work { padding: var(--band) 0; background: var(--paper) }
+.v-01 .work .lead { margin-top: 1rem; color: var(--ink-700) }
+.v-01 .work-row { list-style: none; margin-top: 2rem; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min(100%, 24rem), 1fr); gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); padding-bottom: .75rem; overscroll-behavior-x: contain }
+.v-01 .work-row:focus-visible { outline-offset: -2px }
+.v-01 .work-card { position: relative; display: flex; align-items: flex-end; min-height: clamp(380px, 62svh, 540px); border-radius: var(--r-card); overflow: hidden; background: var(--forest-950); color: #fff; scroll-snap-align: start }
+.v-01 .work-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.v-01 .work-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 25%, color-mix(in srgb, var(--forest-950) 92%, transparent) 78%) }
+.v-01 .work-text { position: relative; z-index: 1; padding: clamp(1.25rem, 3vw, 2rem) }
+.v-01 .work-short { display: block; font: 700 clamp(2rem, 4.4vw, 3.25rem)/1 var(--display); letter-spacing: -.03em; color: var(--gold) }
+.v-01 .work-card h3 { margin-top: .5rem; font-size: clamp(1.1rem, 1.8vw, 1.35rem); line-height: 1.25; max-width: 28ch }
+.v-01 .work-meta { margin-top: .5rem; font-size: .92rem; color: var(--forest-200) }
+.v-01 .work-fact { margin-top: .25rem; font-size: .95rem; color: #fff }
+
 /* Role strips */
 .v-01 .causes { padding: var(--band) 0; background: var(--paper) }
 .v-01 .causes-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 2.25rem }
@@ -245,23 +259,20 @@
 .v-01 .steps p { margin-top: .25rem; color: var(--ink-700); font-size: .95rem }
 @media (max-width: 760px) { .v-01 .how-grid { grid-template-columns: minmax(0, 1fr) } }
 
-/* Venue and dates */
-.v-01 .venue { padding: var(--band) 0; background: var(--tint) }
-.v-01 .venue .lead { margin-top: 1rem; max-width: 36rem; color: var(--ink-700) }
-.v-01 .venue-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: stretch; margin-top: 2rem }
-.v-01 .venue-plate { display: flex; flex-direction: column; justify-content: flex-end; min-height: 340px; padding: clamp(1.5rem, 4vw, 2.5rem); border-radius: var(--r-panel); background: var(--forest); color: #fff }
-.v-01 .venue-days { font: 700 clamp(4rem, 11vw, 7.5rem)/.9 var(--display); letter-spacing: -.04em; color: var(--gold) }
-.v-01 .venue-month { margin-top: .5rem; font: 300 clamp(1.3rem, 2.6vw, 1.9rem)/1.2 var(--display) }
-.v-01 .venue-plate ul { list-style: none; margin-top: 1.75rem; display: grid; gap: .5rem; font-size: .95rem; color: var(--forest-200) }
-.v-01 .venue-plate li { display: flex; align-items: center; gap: .6rem }
-.v-01 .venue-plate li svg { flex: none; color: var(--gold) }
-.v-01 .venue-facts { display: grid; align-content: start }
-.v-01 .venue-facts > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--line) }
-.v-01 .venue-facts > div:last-child { border-bottom: 1px solid var(--line) }
-.v-01 .venue-facts dt { font-size: .9rem; color: var(--ink-500) }
-.v-01 .venue-facts dd { color: var(--ink) }
-@media (max-width: 860px) { .v-01 .venue-grid { grid-template-columns: minmax(0, 1fr) } .v-01 .venue-plate { min-height: 0 } }
-@media (max-width: 520px) { .v-01 .venue-facts > div { grid-template-columns: minmax(0, 1fr); gap: .2rem } }
+/* About U-Report */
+.v-01 .ur { padding: var(--band) 0; background: var(--tint) }
+.v-01 .ur .lead { margin-top: 1rem; max-width: 40rem; color: var(--ink-700) }
+.v-01 .ur-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: stretch; margin-top: 2rem }
+.v-01 .ur-plate { display: flex; flex-direction: column; justify-content: flex-end; min-height: 260px; padding: clamp(1.5rem, 4vw, 2.5rem); border-radius: var(--r-panel); background: var(--forest); color: #fff }
+.v-01 .ur-num { font: 700 clamp(3.4rem, 9vw, 6rem)/.9 var(--display); letter-spacing: -.04em; color: var(--gold) }
+.v-01 .ur-label { margin-top: .5rem; font: 300 clamp(1.2rem, 2.4vw, 1.6rem)/1.2 var(--display) }
+.v-01 .ur-facts { display: grid; align-content: center }
+.v-01 .ur-facts > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--line) }
+.v-01 .ur-facts > div:last-child { border-bottom: 1px solid var(--line) }
+.v-01 .ur-facts dt { font-size: .9rem; color: var(--ink-500) }
+.v-01 .ur-facts dd { color: var(--ink); overflow-wrap: anywhere }
+@media (max-width: 860px) { .v-01 .ur-grid { grid-template-columns: minmax(0, 1fr) } .v-01 .ur-plate { min-height: 0 } }
+@media (max-width: 520px) { .v-01 .ur-facts > div { grid-template-columns: minmax(0, 1fr); gap: .2rem } }
 
 /* Eligibility band */
 .v-01 .orgs { position: relative; color: #fff; padding: clamp(5rem, 12vw, 8rem) 0; overflow: hidden; background: var(--forest-950) }
