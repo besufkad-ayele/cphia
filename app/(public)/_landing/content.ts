@@ -27,7 +27,7 @@ export const event = {
   edition: '5th International Conference on Public Health in Africa',
   theme: 'Africa’s Health Security and Sovereignty',
   hosts: 'Africa CDC and the Government of Ethiopia',
-  dates: 'November 23–27, 2026',
+  dates: '23–27 November 2026',
   venue: 'Addis International Convention Center',
   city: 'Addis Ababa, Ethiopia',
   heroImage: '/hero.jpg',
@@ -68,10 +68,13 @@ export const stats = [
   ['Volunteer team', '600+'],
 ] as const;
 
-/** Registration state plus the two ways off the landing page. */
+/** Registration state plus the two ways off the landing page.
+ *  `registrationKnown` stays false until the check answers, so a page can
+ *  hold its call-to-action space instead of flipping Apply to Status later. */
 export function useLandingActions() {
   const router = useRouter();
   const [registrationOpen, setRegistrationOpen] = useState(true);
+  const [registrationKnown, setRegistrationKnown] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,8 +83,11 @@ export function useLandingActions() {
       .then((payload) => {
         if (cancelled) return;
         if (typeof payload?.open === 'boolean') setRegistrationOpen(payload.open);
+        setRegistrationKnown(true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setRegistrationKnown(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -101,5 +107,5 @@ export function useLandingActions() {
     router.push(href('/status'));
   }, [router]);
 
-  return { registrationOpen, goToRegister, goToStatus };
+  return { registrationOpen, registrationKnown, goToRegister, goToStatus };
 }
