@@ -129,3 +129,16 @@ export type Voice = {
 
 export const voices: Voice[] = [];
 
+/* The current landing's hero. Change `mode` to switch what production shows;
+   the lab panel can override all of this for a preview. Video stays off
+   until there is real footage (muted, ~6–8s, 720p, with a poster frame). */
+export type HeroMode = 'photo' | 'sequence' | 'type' | 'video';
+
+export const hero = {
+  mode: 'sequence' as HeroMode,
+  line: 'Summits, conferences and community events across Addis Ababa. Register once, then show up.',
+  photos: ['/landing/addis-ababa.jpg', '/landing/urban-corridor.jpg', '/hero.jpg'],
+  video: { src: '', poster: '/landing/addis-ababa.jpg' },
+  /* one line per role, for the moving-type hero */
+  lines: ['Welcome a delegate.', 'Run a session.', 'Look after a guest.', 'Tell the story.', 'Show the way.'],
+};
