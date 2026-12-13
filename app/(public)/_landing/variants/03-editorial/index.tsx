@@ -1,3 +1,351 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { CphiaLogo } from '@/components/brand/cphia-logo';
+import { event, eligibility, reasons, roles, stats, useLandingActions } from '../../content';
+
+import './styles.css';
+
+const WORDS = ['CPHIA 2026', 'Africa’s health security', 'Africa’s health sovereignty'] as const;
+
+const ROLE_NOTES: Record<(typeof roles)[number]['label'], string> = {
+  'Delegate registration & accreditation':
+    'Help delegates collect their badges and get through the registration desks quickly when they arrive.',
+  'Session & hall management':
+    'Keep plenaries and panels running on time: seating people, guiding speakers to the stage and passing microphones during questions.',
+  'Protocol & VIP liaison':
+    'Welcome ministers, speakers and invited guests, and walk them to where they need to be next.',
+  'Media & digital communications':
+    'Support the press area and the conference’s online channels, from session photos to posts while the hall is still full.',
+  'Logistics & wayfinding':
+    'Point delegates to the right hall, move materials where they are needed, and keep entrances and corridors flowing.',
+};
+
+const STEPS = [
+  { title: 'Register here', text: 'Fill in the form on this device. One registration, one device, one person.' },
+  { title: 'Keep your ID', text: 'You get a registration ID at the end. Write it down or take a screenshot.' },
+  { title: 'Check your status', text: 'Use your registration ID and phone number to see where your application stands.' },
+  { title: 'Serve in Addis', text: 'Selected volunteers serve from 21 to 27 November 2026 in Addis Ababa.' },
+];
+
+const STAT_NOTES: Record<(typeof stats)[number][0], string> = {
+  Delegates: 'health leaders, researchers and policymakers welcomed to Addis Ababa for the week.',
+  'Volunteer team': 'volunteers in the team that keeps the halls, desks and corridors running.',
+  Countries: 'countries represented in the room.',
+  Sessions: 'plenaries, technical panels and exhibitions to support.',
+};
+
+const STAT_CELLS = ['lead', 'c2', 'c3', 'c4'] as const;
+const STAT_ORDER = ['Delegates', 'Volunteer team', 'Countries', 'Sessions'] as const;
+
+function motionOff() {
+  return (
+    document.documentElement.dataset.motion === 'off' ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function StatNumber({ value }: { value: string }) {
+  const plus = value.endsWith('+');
+  return (
+    <span className="num">
+      {plus ? value.slice(0, -1) : value}
+      {plus ? <small>+</small> : null}
+    </span>
+  );
+}
+
 export default function Variant() {
-  return null;
+  const { registrationOpen, goToRegister, goToStatus } = useLandingActions();
+  const root = useRef<HTMLDivElement>(null);
+  const [word, setWord] = useState(0);
+  const [out, setOut] = useState(false);
+
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    el.classList.add('js');
+    const els = el.querySelectorAll<HTMLElement>('.rv');
+    if (motionOff() || !('IntersectionObserver' in window)) {
+      els.forEach((e) => e.classList.add('in'));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add('in');
+            io.unobserve(e.target);
+          }
+        });
+      },
+      { rootMargin: '0px 0px -8% 0px' },
+    );
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (motionOff()) return;
+    let swap: number | undefined;
+    const tick = window.setInterval(() => {
+      setOut(true);
+      swap = window.setTimeout(() => {
+        setWord((i) => (i + 1) % WORDS.length);
+        setOut(false);
+      }, 350);
+    }, 2800);
+    return () => {
+      window.clearInterval(tick);
+      window.clearTimeout(swap);
+    };
+  }, []);
+
+  const statMap = new Map<string, string>(stats);
+
+  const ctas = registrationOpen ? (
+    <div className="ctas">
+      <button type="button" className="btn btn-solid" onClick={goToRegister}>
+        Apply to volunteer
+      </button>
+      <button type="button" className="btn btn-line" onClick={goToStatus}>
+        Check your status
+      </button>
+    </div>
+  ) : (
+    <div className="ctas">
+      <p className="closed">Volunteer registration for this intake is closed.</p>
+      <button type="button" className="btn btn-solid" onClick={goToStatus}>
+        Check application status
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="v-03" ref={root}>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Geist:wght@400;500&display=swap"
+        precedence="default"
+      />
+      <a className="skip" href="#v03-main">
+        Skip to content
+      </a>
+
+      <header className="mast">
+        <div className="wrap">
+          <CphiaLogo href="/" priority className="logo" />
+          <nav aria-label="Main">
+            <a href="#v03-roles">Roles</a>
+            <a href="#v03-apply">Who can apply</a>
+            <button type="button" className="link" onClick={goToStatus}>
+              Status
+            </button>
+            {registrationOpen ? (
+              <button type="button" className="btn btn-solid" onClick={goToRegister}>
+                Register
+              </button>
+            ) : null}
+          </nav>
+        </div>
+      </header>
+
+      <main id="v03-main">
+        <section className="cover">
+          <div className="wrap">
+            <div className="issue">
+              <em>A volunteer brief, CPHIA 2026</em>
+              <span>{event.dates}</span>
+            </div>
+            <h1>
+              <span className="sr">Volunteer for CPHIA 2026</span>
+              <span aria-hidden="true">
+                Volunteer for <span className={out ? 'rot out' : 'rot'}>{WORDS[word]}</span>
+              </span>
+            </h1>
+            <div className="cover-grid">
+              <div>
+                <p className="lede">
+                  Join {event.hosts} in welcoming 30,000+ health leaders to {event.city}.
+                </p>
+                {ctas}
+              </div>
+              <figure className="plate">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={event.heroImage}
+                  alt="Crowds outside the Addis International Convention Center"
+                  width={1376}
+                  height={768}
+                  fetchPriority="high"
+                />
+                <figcaption>
+                  <b>Plate 1.</b>
+                  <span>
+                    The {event.venue}, {event.city}. Home of the conference from {event.dates}.
+                  </span>
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+        </section>
+
+        <section className="band sunk" aria-labelledby="v03-stats-h">
+          <div className="wrap">
+            <div className="head rv">
+              <span className="no">i.</span>
+              <h2 id="v03-stats-h">The week, in numbers</h2>
+              <p>One conference, five days, and a volunteer team big enough to hold it together.</p>
+            </div>
+            <div className="bento impact">
+              {STAT_ORDER.map((label, i) => (
+                <div key={label} className={`cell ${STAT_CELLS[i]} rv`}>
+                  {i === 0 ? <span className="rule" aria-hidden="true" /> : null}
+                  <StatNumber value={statMap.get(label) ?? ''} />
+                  <p className="cap">{STAT_NOTES[label]}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="band" aria-labelledby="v03-about-h">
+          <div className="wrap about">
+            <div className="side rv">
+              <div className="head single">
+                <span className="no">ii.</span>
+                <h2 id="v03-about-h">About the conference</h2>
+              </div>
+              <p className="theme">
+                The {event.edition}, under the theme <em>“{event.theme}.”</em>
+              </p>
+              <dl className="facts">
+                <div>
+                  <dt>Hosted by</dt>
+                  <dd>{event.hosts}</dd>
+                </div>
+                <div>
+                  <dt>Venue</dt>
+                  <dd>
+                    {event.venue}, {event.city}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Dates</dt>
+                  <dd>{event.dates}</dd>
+                </div>
+              </dl>
+            </div>
+            <dl className="reasons rv">
+              {reasons.map((r) => (
+                <div key={r.title}>
+                  <dt>{r.title}</dt>
+                  <dd>{r.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <section className="band sunk" id="v03-roles" aria-labelledby="v03-roles-h">
+          <div className="wrap">
+            <div className="head rv">
+              <span className="no">iii.</span>
+              <h2 id="v03-roles-h">An index of the roles</h2>
+              <p>Five teams keep the conference moving. Open one to see what the work looks like.</p>
+            </div>
+            <div className="index rv">
+              {roles.map((r, i) => {
+                const Icon = r.icon;
+                return (
+                  <details key={r.label}>
+                    <summary>
+                      <span className="i">{String(i + 1).padStart(2, '0')}</span>
+                      <span className="name">{r.label}</span>
+                      <Icon className="ico" aria-hidden="true" />
+                      <span className="tog" aria-hidden="true" />
+                    </summary>
+                    <p className="note">{ROLE_NOTES[r.label]}</p>
+                  </details>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section className="band" aria-labelledby="v03-how-h">
+          <div className="wrap">
+            <div className="head rv">
+              <span className="no">iv.</span>
+              <h2 id="v03-how-h">From registration to the hall</h2>
+              <p>All of it works on a phone. Register once, on the device you will keep using.</p>
+            </div>
+            <ol className="steps rv">
+              {STEPS.map((s, i) => (
+                <li key={s.title}>
+                  <span className="n">{i + 1}</span>
+                  <div>
+                    <h3>{s.title}</h3>
+                    <p>{s.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="band sunk" id="v03-apply" aria-labelledby="v03-apply-h">
+          <div className="wrap">
+            <div className="head rv">
+              <span className="no">v.</span>
+              <h2 id="v03-apply-h">Who can apply</h2>
+              <p>Four conditions. If all of them hold for you, the form takes a few minutes.</p>
+            </div>
+            <ol className="terms rv">
+              {eligibility.map((item, i) => (
+                <li key={item}>
+                  <span className="n">{i + 1}.</span>
+                  <p>{item}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="band close" aria-labelledby="v03-join-h">
+          <div className="wrap rv">
+            <h2 id="v03-join-h">
+              {registrationOpen ? (
+                <>
+                  Addis needs a steady pair of hands. <em>Apply today.</em>
+                </>
+              ) : (
+                <>
+                  Registration is closed. <em>Your status is one tap away.</em>
+                </>
+              )}
+            </h2>
+            <p>
+              {registrationOpen
+                ? 'Applications close soon. Already applied? Check your status anytime with your registration ID.'
+                : 'We are no longer accepting new volunteer applications. Already applied? Check your status with your registration ID and phone number.'}
+            </p>
+            {ctas}
+          </div>
+        </section>
+      </main>
+
+      <footer className="foot">
+        <div className="wrap">
+          <CphiaLogo className="logo" />
+          <div>
+            <p>{event.edition}</p>
+            <p className="fine">
+              Hosted by {event.hosts}. {event.venue}, {event.city}.
+            </p>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
 }
