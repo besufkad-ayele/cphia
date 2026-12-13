@@ -56,20 +56,22 @@ function StatNumber({ value }: { value: string }) {
 }
 
 export default function Variant() {
-  const { registrationOpen, goToRegister, goToStatus } = useLandingActions();
+  const { registrationOpen, registrationKnown, goToRegister, goToStatus } = useLandingActions();
   const root = useRef<HTMLDivElement>(null);
   const [word, setWord] = useState(0);
-  const [out, setOut] = useState(false);
 
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    el.classList.add('js');
     const els = el.querySelectorAll<HTMLElement>('.rv');
     if (motionOff() || !('IntersectionObserver' in window)) {
       els.forEach((e) => e.classList.add('in'));
       return;
     }
+    els.forEach((e) => {
+      if (e.getBoundingClientRect().top < window.innerHeight) e.classList.add('in');
+    });
+    el.classList.add('js');
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => {
@@ -81,30 +83,44 @@ export default function Variant() {
       },
       { rootMargin: '0px 0px -8% 0px' },
     );
-    els.forEach((e) => io.observe(e));
+    els.forEach((e) => {
+      if (!e.classList.contains('in')) io.observe(e);
+    });
     return () => io.disconnect();
   }, []);
 
+  // One pass through the words, ending back on the first. Paused while the tab is hidden.
   useEffect(() => {
     if (motionOff()) return;
-    let swap: number | undefined;
-    const tick = window.setInterval(() => {
-      setOut(true);
-      swap = window.setTimeout(() => {
-        setWord((i) => (i + 1) % WORDS.length);
-        setOut(false);
-      }, 350);
-    }, 2800);
+    let step = 0;
+    let timer: number | undefined;
+    const advance = () => {
+      timer = undefined;
+      if (document.hidden) return;
+      step += 1;
+      setWord(step % WORDS.length);
+      if (step < WORDS.length) timer = window.setTimeout(advance, 2800);
+    };
+    const onVisible = () => {
+      if (!document.hidden && timer === undefined && step < WORDS.length) {
+        timer = window.setTimeout(advance, 2800);
+      }
+    };
+    timer = window.setTimeout(advance, 2800);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
-      window.clearInterval(tick);
-      window.clearTimeout(swap);
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 
   const statMap = new Map<string, string>(stats);
+  // Until the registration check answers, CTA slots keep their space but stay invisible.
+  const wait = !registrationKnown;
+  const pending = { className: wait ? 'pending' : undefined, 'aria-hidden': wait || undefined };
 
   const ctas = registrationOpen ? (
-    <div className="ctas">
+    <div className={wait ? 'ctas pending' : 'ctas'} aria-hidden={pending['aria-hidden']}>
       <button type="button" className="btn btn-solid" onClick={goToRegister}>
         Apply to volunteer
       </button>
@@ -125,7 +141,7 @@ export default function Variant() {
     <div className="v-03" ref={root}>
       <link
         rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Geist:wght@400;500&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&family=Geist:wght@400;500&display=swap"
         precedence="default"
       />
       <a className="skip" href="#v03-main">
@@ -136,13 +152,22 @@ export default function Variant() {
         <div className="wrap">
           <CphiaLogo href="/" priority className="logo" />
           <nav aria-label="Main">
-            <a href="#v03-roles">Roles</a>
-            <a href="#v03-apply">Who can apply</a>
+            <a href="#v03-roles" className="nav-roles">
+              Roles
+            </a>
+            <a href="#v03-apply" className="nav-apply">
+              Who can apply
+            </a>
             <button type="button" className="link" onClick={goToStatus}>
               Status
             </button>
             {registrationOpen ? (
-              <button type="button" className="btn btn-solid" onClick={goToRegister}>
+              <button
+                type="button"
+                className={wait ? 'btn btn-solid pending' : 'btn btn-solid'}
+                aria-hidden={pending['aria-hidden']}
+                onClick={goToRegister}
+              >
                 Register
               </button>
             ) : null}
@@ -154,19 +179,26 @@ export default function Variant() {
         <section className="cover">
           <div className="wrap">
             <div className="issue">
-              <em>A volunteer brief, CPHIA 2026</em>
+              <em>A volunteer brief from {event.city}</em>
               <span>{event.dates}</span>
             </div>
             <h1>
               <span className="sr">Volunteer for CPHIA 2026</span>
               <span aria-hidden="true">
-                Volunteer for <span className={out ? 'rot out' : 'rot'}>{WORDS[word]}</span>
+                Volunteer for{' '}
+                <span className="rot">
+                  {WORDS.map((w, i) => (
+                    <span key={w} className={i === word ? 'on' : undefined}>
+                      {w}
+                    </span>
+                  ))}
+                </span>
               </span>
             </h1>
             <div className="cover-grid">
               <div>
                 <p className="lede">
-                  Join {event.hosts} in welcoming 30,000+ health leaders to {event.city}.
+                  Join {event.hosts} in welcoming {statMap.get('Delegates')} health leaders to {event.city}.
                 </p>
                 {ctas}
               </div>
@@ -175,15 +207,15 @@ export default function Variant() {
                 <img
                   src={event.heroImage}
                   alt="Crowds outside the Addis International Convention Center"
+                  srcSet={`${event.heroImage} 1376w`}
+                  sizes="(min-width: 1120px) 612px, (min-width: 860px) 55vw, calc(100vw - 40px)"
                   width={1376}
                   height={768}
+                  decoding="async"
                   fetchPriority="high"
                 />
                 <figcaption>
-                  <b>Plate 1.</b>
-                  <span>
-                    The {event.venue}, {event.city}. Home of the conference from {event.dates}.
-                  </span>
+                  The {event.venue}, {event.city}. Home of the conference from {event.dates}.
                 </figcaption>
               </figure>
             </div>
@@ -262,7 +294,7 @@ export default function Variant() {
                     <summary>
                       <span className="i">{String(i + 1).padStart(2, '0')}</span>
                       <span className="name">{r.label}</span>
-                      <Icon className="ico" aria-hidden="true" />
+                      <Icon className="ico" size={20} strokeWidth={1.75} aria-hidden="true" />
                       <span className="tog" aria-hidden="true" />
                     </summary>
                     <p className="note">{ROLE_NOTES[r.label]}</p>
@@ -314,7 +346,7 @@ export default function Variant() {
 
         <section className="band close" aria-labelledby="v03-join-h">
           <div className="wrap rv">
-            <h2 id="v03-join-h">
+            <h2 id="v03-join-h" {...pending}>
               {registrationOpen ? (
                 <>
                   Addis needs a steady pair of hands. <em>Apply today.</em>
@@ -325,9 +357,9 @@ export default function Variant() {
                 </>
               )}
             </h2>
-            <p>
+            <p {...pending}>
               {registrationOpen
-                ? 'Applications close soon. Already applied? Check your status anytime with your registration ID.'
+                ? 'Already applied? Check your status anytime with your registration ID.'
                 : 'We are no longer accepting new volunteer applications. Already applied? Check your status with your registration ID and phone number.'}
             </p>
             {ctas}
