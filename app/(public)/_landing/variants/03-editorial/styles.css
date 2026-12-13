@@ -51,12 +51,14 @@
 .v-03 .pending { visibility: hidden }
 .v-03 #v03-main,
 .v-03 #v03-roles,
+.v-03 #v03-work,
 .v-03 #v03-apply { scroll-margin-top: 16px }
 
 /* Masthead */
 .v-03 .mast { padding: 16px 0 }
 .v-03 .mast .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px }
-.v-03 .mast .logo { height: 44px; width: auto; max-width: 170px }
+.v-03 .brand { display: flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; font-family: var(--serif); font-size: 1.15rem; line-height: 1.05; letter-spacing: -0.01em }
+.v-03 .mast .logo { height: 44px; width: auto }
 .v-03 .mast nav { display: flex; align-items: center; gap: 24px; font-size: 0.95rem }
 .v-03 .mast nav a,
 .v-03 .mast nav .link { display: inline-block; padding: 10px 0; font: inherit; line-height: 24px; text-decoration: none; color: var(--ink-2); border: 0; cursor: pointer; background: linear-gradient(currentColor, currentColor) 0 100% / 0% 1px no-repeat; background-origin: content-box; transition: color 0.15s, background-size 0.25s var(--ease) }
@@ -71,7 +73,9 @@
 @media (max-width: 719px) {
   .v-03 .mast nav .nav-apply { display: none }
   .v-03 .mast nav { gap: 16px }
-  .v-03 .mast .logo { height: 38px; max-width: 140px }
+  .v-03 .mast .logo { height: 38px }
+  .v-03 .brand { font-size: 1rem }
+  .v-03 .brand span { width: min-content }
 }
 /* Roles fits beside Status and Register from about 400px; at 360px it doesn't */
 @media (max-width: 399px) {
@@ -99,10 +103,10 @@
 .v-03 .rot > span { grid-area: 1 / 1; opacity: 0; transform: translateY(0.12em); text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 0.06em; text-underline-offset: 0.12em; transition: opacity 0.4s var(--ease), transform 0.4s var(--ease) }
 .v-03 .rot > span.on { opacity: 1; transform: none }
 .v-03 .cover-grid { display: grid; gap: 32px; margin-top: clamp(2rem, 5vw, 3.5rem) }
-.v-03 .lede { font-family: var(--serif); font-size: clamp(1.25rem, 2.6vw, 1.6rem); line-height: 1.4; color: var(--ink-2); max-width: 30ch }
+.v-03 .lede { font-family: var(--serif); font-size: clamp(1.2rem, 2.2vw, 1.4rem); line-height: 1.45; color: var(--ink-2); max-width: 36ch }
 .v-03 .ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 32px }
 .v-03 .closed { flex-basis: 100%; font-family: var(--serif); font-style: italic; font-size: 1.3rem; color: var(--ink) }
-.v-03 .plate img { width: 100%; aspect-ratio: 1376 / 768; object-fit: cover; border-radius: var(--r-plate); background: var(--sunken) }
+.v-03 .plate img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--r-plate); background: var(--sunken) }
 .v-03 .plate figcaption { font-size: 0.85rem; color: var(--ink-3); margin-top: 12px; line-height: 1.45 }
 @media (min-width: 860px) {
   .v-03 .cover-grid { grid-template-columns: 5fr 7fr; align-items: end }
@@ -139,6 +143,24 @@
   .v-03 .impact .c2 { grid-column: span 2; grid-row: span 2; display: flex; flex-direction: column; justify-content: flex-end }
   .v-03 .impact .c3,
   .v-03 .impact .c4 { grid-column: span 3 }
+}
+
+/* Recent work: one plate per event, read as a list */
+.v-03 .events { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink) }
+.v-03 .events li { display: grid; grid-template-columns: 2.2rem 1fr; gap: 16px 12px; padding: 24px 0; border-bottom: 1px solid var(--line-strong) }
+.v-03 .events .i { font-family: var(--serif); font-style: italic; color: var(--ink-3); font-size: 0.95rem; line-height: 2.2 }
+.v-03 .events h3 { font-size: clamp(1.8rem, 5vw, 3rem); letter-spacing: -0.03em }
+.v-03 .events h3 em { display: block; margin-top: 6px; font-size: clamp(1.1rem, 2.2vw, 1.35rem); letter-spacing: -0.01em; line-height: 1.3; color: var(--forest) }
+.v-03 .events .meta { margin-top: 16px; font-size: 0.9rem; color: var(--ink-3) }
+.v-03 .events .fact { margin-top: 4px; color: var(--ink-2) }
+.v-03 .events .plate { grid-column: 2 }
+@media (min-width: 720px) {
+  .v-03 .events li { grid-template-columns: 2.2rem 1fr minmax(200px, 300px); gap: 24px; align-items: start }
+  .v-03 .events .plate { grid-column: auto }
+}
+@media (min-width: 860px) {
+  .v-03 .events { margin-left: calc(160px + 12px) }
+  .v-03 .events li { padding: 32px 0 }
 }
 
 /* About */
@@ -216,6 +238,7 @@
 }
 
 /* Closing */
+.v-03 .close { border-top: 1px solid var(--line) }
 .v-03 .close h2 { font-size: clamp(2.4rem, 7.5vw, 5.4rem); letter-spacing: -0.035em; max-width: 16ch }
 .v-03 .close h2 em { color: var(--forest) }
 .v-03 .close p { margin-top: 24px; color: var(--ink-2); max-width: 46ch }

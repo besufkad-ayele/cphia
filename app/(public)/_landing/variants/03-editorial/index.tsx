@@ -1,42 +1,35 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CphiaLogo } from '@/components/brand/cphia-logo';
-import { event, eligibility, reasons, roles, stats, useLandingActions } from '../../content';
+import { useLandingActions } from '../../content';
+import { eligibility, platform, reasons, recentWork, roles, stats, uReport } from '../../copy';
+import { LandingLogo } from '../../LandingLogo';
 
 import './styles.css';
 
-const WORDS = ['CPHIA 2026', 'Africa’s health security', 'Africa’s health sovereignty'] as const;
+const WORDS = ['Ethiopia', 'Addis Ababa', 'the next summit', 'your community', 'Africa'] as const;
 
 const ROLE_NOTES: Record<(typeof roles)[number]['label'], string> = {
-  'Delegate registration & accreditation':
-    'Help delegates collect their badges and get through the registration desks quickly when they arrive.',
+  'Registration & accreditation':
+    'Help guests collect their badges and get through the registration desks quickly when they arrive.',
   'Session & hall management':
-    'Keep plenaries and panels running on time: seating people, guiding speakers to the stage and passing microphones during questions.',
-  'Protocol & VIP liaison':
-    'Welcome ministers, speakers and invited guests, and walk them to where they need to be next.',
+    'Keep sessions running on time: seating people, guiding speakers to the stage and passing microphones during questions.',
+  'Protocol & guest liaison':
+    'Welcome speakers and invited guests, and walk them to where they need to be next.',
   'Media & digital communications':
-    'Support the press area and the conference’s online channels, from session photos to posts while the hall is still full.',
+    'Support the press area and the event’s online channels, from session photos to posts while the room is still full.',
   'Logistics & wayfinding':
-    'Point delegates to the right hall, move materials where they are needed, and keep entrances and corridors flowing.',
+    'Point people to the right hall, move materials where they are needed, and keep entrances and corridors flowing.',
 };
 
 const STEPS = [
-  { title: 'Register here', text: 'Fill in the form on this device. One registration, one device, one person.' },
-  { title: 'Keep your ID', text: 'You get a registration ID at the end. Write it down or take a screenshot.' },
-  { title: 'Check your status', text: 'Use your registration ID and phone number to see where your application stands.' },
-  { title: 'Serve in Addis', text: 'Selected volunteers serve from 21 to 27 November 2026 in Addis Ababa.' },
+  { title: 'Register once', text: 'Fill in the form on this device. One registration, one device, one person.' },
+  { title: 'Keep your ID', text: 'You get a registration ID at the end. Use it with your phone number to check your status any time.' },
+  { title: 'Get placed', text: 'Selected volunteers are placed in a cohort, then a team and their shifts.' },
+  { title: 'Check in', text: 'On the day you check in, and your hours are logged against your registration.' },
 ];
 
-const STAT_NOTES: Record<(typeof stats)[number][0], string> = {
-  Delegates: 'health leaders, researchers and policymakers welcomed to Addis Ababa for the week.',
-  'Volunteer team': 'volunteers in the team that keeps the halls, desks and corridors running.',
-  Countries: 'countries represented in the room.',
-  Sessions: 'plenaries, technical panels and exhibitions to support.',
-};
-
 const STAT_CELLS = ['lead', 'c2', 'c3', 'c4'] as const;
-const STAT_ORDER = ['Delegates', 'Volunteer team', 'Countries', 'Sessions'] as const;
 
 function motionOff() {
   return (
@@ -114,7 +107,6 @@ export default function Variant() {
     };
   }, []);
 
-  const statMap = new Map<string, string>(stats);
   // Until the registration check answers, CTA slots keep their space but stay invisible.
   const wait = !registrationKnown;
   const pending = { className: wait ? 'pending' : undefined, 'aria-hidden': wait || undefined };
@@ -150,7 +142,10 @@ export default function Variant() {
 
       <header className="mast">
         <div className="wrap">
-          <CphiaLogo href="/" priority className="logo" />
+          <a href="/" className="brand">
+            <LandingLogo className="logo" />
+            <span>{platform.name}</span>
+          </a>
           <nav aria-label="Main">
             <a href="#v03-roles" className="nav-roles">
               Roles
@@ -179,11 +174,11 @@ export default function Variant() {
         <section className="cover">
           <div className="wrap">
             <div className="issue">
-              <em>A volunteer brief from {event.city}</em>
-              <span>{event.dates}</span>
+              <em>A volunteer brief, U-Report Ethiopia</em>
+              <span>Addis Ababa</span>
             </div>
             <h1>
-              <span className="sr">Volunteer for CPHIA 2026</span>
+              <span className="sr">{platform.tagline}</span>
               <span aria-hidden="true">
                 Volunteer for{' '}
                 <span className="rot">
@@ -197,26 +192,20 @@ export default function Variant() {
             </h1>
             <div className="cover-grid">
               <div>
-                <p className="lede">
-                  Join {event.hosts} in welcoming {statMap.get('Delegates')} health leaders to {event.city}.
-                </p>
+                <p className="lede">{platform.intro}</p>
                 {ctas}
               </div>
               <figure className="plate">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={event.heroImage}
-                  alt="Crowds outside the Addis International Convention Center"
-                  srcSet={`${event.heroImage} 1376w`}
-                  sizes="(min-width: 1120px) 612px, (min-width: 860px) 55vw, calc(100vw - 40px)"
-                  width={1376}
-                  height={768}
+                  src={platform.heroImage}
+                  alt={platform.heroAlt}
+                  width={1600}
+                  height={1067}
                   decoding="async"
                   fetchPriority="high"
                 />
-                <figcaption>
-                  The {event.venue}, {event.city}. Home of the conference from {event.dates}.
-                </figcaption>
+                <figcaption>Addis Ababa, where the cohorts serve.</figcaption>
               </figure>
             </div>
           </div>
@@ -226,45 +215,72 @@ export default function Variant() {
           <div className="wrap">
             <div className="head rv">
               <span className="no">i.</span>
-              <h2 id="v03-stats-h">The week, in numbers</h2>
-              <p>One conference, five days, and a volunteer team big enough to hold it together.</p>
+              <h2 id="v03-stats-h">U-Report, in numbers</h2>
+              <p>The platform behind the volunteer roll, and the size of the rooms it has worked in.</p>
             </div>
             <div className="bento impact">
-              {STAT_ORDER.map((label, i) => (
+              {stats.map(([label, value], i) => (
                 <div key={label} className={`cell ${STAT_CELLS[i]} rv`}>
                   {i === 0 ? <span className="rule" aria-hidden="true" /> : null}
-                  <StatNumber value={statMap.get(label) ?? ''} />
-                  <p className="cap">{STAT_NOTES[label]}</p>
+                  <StatNumber value={value} />
+                  <p className="cap">{label}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="band" aria-labelledby="v03-about-h">
+        <section className="band" id="v03-work" aria-labelledby="v03-work-h">
+          <div className="wrap">
+            <div className="head rv">
+              <span className="no">ii.</span>
+              <h2 id="v03-work-h">Recent work</h2>
+              <p>Where U-Reporters have volunteered recently.</p>
+            </div>
+            <ol className="events">
+              {recentWork.map((w, i) => (
+                <li key={w.short} className="rv">
+                  <span className="i">{String(i + 1).padStart(2, '0')}</span>
+                  <div className="ev">
+                    <h3>
+                      {w.short}
+                      <em>{w.name}</em>
+                    </h3>
+                    <p className="meta">
+                      {w.when}, {w.where}
+                    </p>
+                    <p className="fact">{w.fact}.</p>
+                  </div>
+                  <figure className="plate">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={w.image} alt={w.imageAlt} width={480} height={320} loading="lazy" decoding="async" />
+                  </figure>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="band sunk" aria-labelledby="v03-about-h">
           <div className="wrap about">
             <div className="side rv">
               <div className="head single">
-                <span className="no">ii.</span>
-                <h2 id="v03-about-h">About the conference</h2>
+                <span className="no">iii.</span>
+                <h2 id="v03-about-h">About U-Report</h2>
               </div>
-              <p className="theme">
-                The {event.edition}, under the theme <em>“{event.theme}.”</em>
-              </p>
+              <p className="theme">{uReport.about}</p>
               <dl className="facts">
                 <div>
-                  <dt>Hosted by</dt>
-                  <dd>{event.hosts}</dd>
+                  <dt>U-Reporters</dt>
+                  <dd>{uReport.reporters} in Ethiopia</dd>
                 </div>
                 <div>
-                  <dt>Venue</dt>
-                  <dd>
-                    {event.venue}, {event.city}
-                  </dd>
+                  <dt>SMS</dt>
+                  <dd>{uReport.sms}</dd>
                 </div>
                 <div>
-                  <dt>Dates</dt>
-                  <dd>{event.dates}</dd>
+                  <dt>Telegram</dt>
+                  <dd>{uReport.telegram}</dd>
                 </div>
               </dl>
             </div>
@@ -279,12 +295,12 @@ export default function Variant() {
           </div>
         </section>
 
-        <section className="band sunk" id="v03-roles" aria-labelledby="v03-roles-h">
+        <section className="band" id="v03-roles" aria-labelledby="v03-roles-h">
           <div className="wrap">
             <div className="head rv">
-              <span className="no">iii.</span>
+              <span className="no">iv.</span>
               <h2 id="v03-roles-h">An index of the roles</h2>
-              <p>Five teams keep the conference moving. Open one to see what the work looks like.</p>
+              <p>Five teams keep an event moving. Open one to see what the work looks like.</p>
             </div>
             <div className="index rv">
               {roles.map((r, i) => {
@@ -305,10 +321,10 @@ export default function Variant() {
           </div>
         </section>
 
-        <section className="band" aria-labelledby="v03-how-h">
+        <section className="band sunk" aria-labelledby="v03-how-h">
           <div className="wrap">
             <div className="head rv">
-              <span className="no">iv.</span>
+              <span className="no">v.</span>
               <h2 id="v03-how-h">From registration to the hall</h2>
               <p>All of it works on a phone. Register once, on the device you will keep using.</p>
             </div>
@@ -326,10 +342,10 @@ export default function Variant() {
           </div>
         </section>
 
-        <section className="band sunk" id="v03-apply" aria-labelledby="v03-apply-h">
+        <section className="band" id="v03-apply" aria-labelledby="v03-apply-h">
           <div className="wrap">
             <div className="head rv">
-              <span className="no">v.</span>
+              <span className="no">vi.</span>
               <h2 id="v03-apply-h">Who can apply</h2>
               <p>Four conditions. If all of them hold for you, the form takes a few minutes.</p>
             </div>
@@ -369,12 +385,10 @@ export default function Variant() {
 
       <footer className="foot">
         <div className="wrap">
-          <CphiaLogo className="logo" />
+          <LandingLogo className="logo" />
           <div>
-            <p>{event.edition}</p>
-            <p className="fine">
-              Hosted by {event.hosts}. {event.venue}, {event.city}.
-            </p>
+            <p>{platform.name}</p>
+            <p className="fine">Part of U-Report Ethiopia.</p>
           </div>
         </div>
       </footer>
