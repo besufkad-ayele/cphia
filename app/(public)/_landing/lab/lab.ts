@@ -104,6 +104,15 @@ export const FRAMES = [
   { key: 'tablet', label: 'tablet 820', w: 820 },
 ];
 
+/* hero treatments for the current landing; "default" uses copy.ts */
+export const HEROES = [
+  { key: 'default', label: 'default' },
+  { key: 'photo', label: 'photo' },
+  { key: 'sequence', label: 'sequence' },
+  { key: 'type', label: 'type' },
+  { key: 'video', label: 'video' },
+];
+
 export type LabState = {
   variant: VariantKey;
   display: string;
@@ -113,6 +122,9 @@ export type LabState = {
   card: string;
   motion: string;
   frame: string;
+  hero: string;
+  /* one media item per line: "image <url>" or "video <url>" */
+  media: string;
 };
 
 export const DEFAULTS: LabState = {
@@ -124,6 +136,8 @@ export const DEFAULTS: LabState = {
   card: 'default',
   motion: 'on',
   frame: 'full',
+  hero: 'default',
+  media: '',
 };
 
 export const KEY = 'cphia-landing-lab';
@@ -158,7 +172,13 @@ function read(): LabState {
   } catch {}
   if (raw !== cache.raw) {
     try {
-      cache = { raw, state: { ...DEFAULTS, ...JSON.parse(raw || '{}') } };
+      const saved = { ...DEFAULTS, ...JSON.parse(raw || '{}') };
+      /* files picked in the panel are blob: URLs that die with the page */
+      saved.media = String(saved.media || '')
+        .split('\n')
+        .filter((line: string) => !line.includes('blob:'))
+        .join('\n');
+      cache = { raw, state: saved };
     } catch {
       cache = { raw, state: DEFAULTS };
     }
@@ -227,4 +247,21 @@ export function apply(s: LabState | null) {
   const rc = RADIUS_CARD.find((r) => r.key === s.card)?.v;
   if (rc) root.style.setProperty('--lab-radius-card', rc);
   if (s.motion === 'off') root.dataset.motion = 'off';
+}
+
+export type LabMedia = { images: string[]; videos: string[] };
+
+/* "image <url>" / "video <url>" lines, or bare URLs typed by extension */
+export function parseMedia(text: string | undefined): LabMedia {
+  const images: string[] = [];
+  const videos: string[] = [];
+  for (const raw of (text || '').split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const [kind, ...rest] = line.split(/\s+/);
+    const url = rest.length ? rest.join(' ') : kind;
+    const isVideo = kind === 'video' || (kind !== 'image' && /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url));
+    (isVideo ? videos : images).push(url);
+  }
+  return { images, videos };
 }

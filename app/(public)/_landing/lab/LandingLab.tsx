@@ -10,6 +10,7 @@ import {
   DEFAULTS,
   DISPLAY,
   FRAMES,
+  HEROES,
   MOTION,
   PALETTES,
   RADIUS_BTN,
@@ -35,6 +36,47 @@ function Row({ k, opts, value, onPick }: { k: string; opts: readonly Opt[]; valu
             {o.label}
           </button>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/* Plug in your own photos or video: paste URLs, or pick files (they stay in
+   this browser for the session and are never uploaded). */
+function MediaBox({ value }: { value: string }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+
+  const addFiles = (files: FileList | null) => {
+    if (!files?.length) return;
+    const lines = [...files].map((f) => `${f.type.startsWith('video') ? 'video' : 'image'} ${URL.createObjectURL(f)}`);
+    write({ media: [value, ...lines].filter(Boolean).join('\n') });
+  };
+
+  return (
+    <div className="lab-row">
+      <label className="lab-k" htmlFor="lab-media">
+        hero media · one per line: an image or video URL
+      </label>
+      <textarea
+        id="lab-media"
+        className="lab-media"
+        rows={3}
+        spellCheck={false}
+        placeholder={'/landing/addis-ababa.jpg\nhttps://…/clip.mp4'}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => draft !== value && write({ media: draft })}
+      />
+      <div className="lab-note">
+        <label className="lab-file">
+          add files
+          <input type="file" accept="image/*,video/*" multiple onChange={(e) => addFiles(e.target.files)} />
+        </label>
+        <button type="button" onClick={() => write({ media: '' })}>
+          clear
+        </button>
+        <span>empty uses copy.ts</span>
       </div>
     </div>
   );
@@ -97,6 +139,12 @@ export function LandingLab({ state }: { state: LabState }) {
             <Row k="cards" opts={RADIUS_CARD} value={state.card} onPick={(card) => write({ card })} />
             <Row k="motion" opts={MOTION} value={state.motion} onPick={(motion) => write({ motion })} />
             <Row k="frame" opts={FRAMES} value={state.frame} onPick={(f) => write({ frame: f })} />
+            {state.variant === 'current' ? (
+              <>
+                <Row k="hero" opts={HEROES} value={state.hero} onPick={(hero) => write({ hero })} />
+                <MediaBox value={state.media} />
+              </>
+            ) : null}
             <div className="lab-note">
               <button type="button" onClick={() => write(DEFAULTS)}>
                 reset

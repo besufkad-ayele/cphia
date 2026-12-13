@@ -147,3 +147,41 @@ html[data-motion='off'] *::after {
     display: none;
   }
 }
+
+.lab-media {
+  width: 100%;
+  resize: vertical;
+  min-height: 56px;
+  padding: 6px 7px;
+  background: #191919;
+  border: 1px solid #2c2c2c;
+  color: #e8e6e0;
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.lab-media:focus-visible {
+  outline: 1px solid #f7bc52;
+  outline-offset: 0;
+}
+.lab-file {
+  position: relative;
+  background: #191919;
+  border: 1px solid #2c2c2c;
+  color: #a8a8a8;
+  font-size: 10.5px;
+  padding: 4px 7px;
+  cursor: pointer;
+  transition: color 0.12s, border-color 0.12s;
+}
+.lab-file:hover,
+.lab-file:focus-within {
+  color: #e8e6e0;
+  border-color: #444;
+}
+.lab-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
