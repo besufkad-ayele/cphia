@@ -392,7 +392,7 @@ export default function Variant() {
         <div className="wrap header-in">
           <a className="brand" href="#top" aria-label={`${platform.name}, back to top`}>
             <span className="brand-mark">
-              <LandingLogo variant="mark" />
+              <LandingLogo variant="mark-white" />
             </span>
             <span className="brand-text">
               <span className="brand-name">{platform.name}</span>
@@ -426,7 +426,7 @@ export default function Variant() {
           </div>
           <div className="wrap hero-in">
             <span className="hero-mark" aria-hidden="true">
-              <LandingLogo variant="mark" />
+              <LandingLogo variant="mark-white" />
             </span>
             <div>
               <h1 id="v01-hero-title">
