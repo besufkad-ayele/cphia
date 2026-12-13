@@ -14,11 +14,11 @@ const STEPS = [
   },
   {
     h: 'One device, one person',
-    p: 'Each phone holds one CPHIA-26 volunteer registration. Confirm the details are yours before you submit.',
+    p: 'Each phone holds one CPHIA 2026 volunteer registration. Confirm the details are yours before you submit.',
   },
   {
     h: 'Keep your registration ID',
-    p: 'You get an ID like CPHIA-26-123456. Use it with your phone number to check your status. New applications start as under review.',
+    p: 'You get an ID like CPHIA-26-123456. Use it with your phone number to check your status, which reads under review at first.',
   },
   {
     h: 'Serve 21–27 November in Addis',
@@ -27,25 +27,45 @@ const STEPS = [
 ];
 
 const ROTOR = ['CPHIA 2026', 'Africa’s health security', 'public health', 'the continent'];
+const SWAP_MS = 2800;
+const CYCLE_MS = 3400;
 
 const still = () =>
   document.documentElement.dataset.motion === 'off' ||
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** "30,000+" -> [30000, "+"] */
-const splitStat = (value: string): [number, string] => {
-  const digits = value.replace(/[^\d]/g, '');
-  return [Number(digits), value.replace(/[\d,]/g, '')];
+/** "30,000+" -> ["30,000", "+"] */
+const splitStat = (value: string): [string, string] => {
+  const number = value.replace(/[^\d,]/g, '');
+  return [number, value.slice(number.length)];
 };
 
+/** The number keeps its final width while it counts, so the suffix never moves. */
+function StatNum({ value }: { value: string }) {
+  const [n, suffix] = splitStat(value);
+  return (
+    <div className="num">
+      <span data-count={n.replace(/,/g, '')} style={{ minWidth: `${n.length}ch` }}>{n}</span>
+      {suffix}
+    </div>
+  );
+}
+
 export default function Variant() {
-  const { registrationOpen, goToRegister, goToStatus } = useLandingActions();
+  const { registrationOpen, registrationKnown, goToRegister, goToStatus } = useLandingActions();
   const root = useRef<HTMLDivElement>(null);
   const hero = useRef<HTMLElement>(null);
+  const phoneCol = useRef<HTMLDivElement>(null);
+  const burger = useRef<HTMLButtonElement>(null);
+  const picked = useRef(false);
+  const syncCycle = useRef(() => {});
   const [menuOpen, setMenuOpen] = useState(false);
+  const [ready, setReady] = useState(false);
   const [solid, setSolid] = useState(false);
   const [step, setStep] = useState(1);
   const [stacked, setStacked] = useState(false);
+  /* CTA slots hold their space, invisibly, until we know whether registration is open */
+  const hold = registrationKnown ? undefined : true;
 
   /* nav goes solid once past the hero */
   useEffect(() => {
@@ -58,43 +78,46 @@ export default function Variant() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key !== 'Escape' || !root.current?.classList.contains('menu-open')) return;
+      setMenuOpen(false);
+      burger.current?.focus();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
   useEffect(() => {
+    if (menuOpen) root.current?.querySelector<HTMLElement>('.menu a')?.focus();
     document.body.style.overflow = menuOpen ? 'hidden' : '';
     return () => {
       document.body.style.overflow = '';
     };
   }, [menuOpen]);
 
-  /* rotor, reveals, count-ups */
+  /* rotor (one full cycle, resting on the first word), reveals, count-ups */
   useEffect(() => {
     const el = root.current!;
     const timers = new Set<number>();
-    const intervals = new Set<number>();
     const rafs = new Set<number>();
+    setReady(true);
 
     const words = Array.from(el.querySelectorAll<HTMLElement>('.rotor span'));
     let wi = 0;
-    intervals.add(
-      window.setInterval(() => {
-        if (still()) return;
-        const cur = words[wi];
-        cur.classList.remove('on');
-        cur.classList.add('off');
-        const t = window.setTimeout(() => {
-          cur.classList.remove('off');
-          timers.delete(t);
-        }, 900);
-        timers.add(t);
-        wi = (wi + 1) % words.length;
-        words[wi].classList.add('on');
-      }, 2800),
-    );
+    const swap = () => {
+      if (still()) return;
+      if (document.hidden) {
+        timers.add(window.setTimeout(swap, SWAP_MS));
+        return;
+      }
+      const cur = words[wi];
+      cur.classList.remove('on');
+      cur.classList.add('off');
+      timers.add(window.setTimeout(() => cur.classList.remove('off'), 900));
+      wi = (wi + 1) % words.length;
+      words[wi].classList.add('on');
+      if (wi !== 0) timers.add(window.setTimeout(swap, SWAP_MS));
+    };
+    timers.add(window.setTimeout(swap, SWAP_MS));
 
     const revealIO = new IntersectionObserver(
       (entries) => {
@@ -146,16 +169,31 @@ export default function Variant() {
       revealIO.disconnect();
       countIO.disconnect();
       timers.forEach((t) => clearTimeout(t));
-      intervals.forEach((i) => clearInterval(i));
       rafs.forEach((r) => cancelAnimationFrame(r));
     };
   }, []);
 
   /* journey: the step in the middle of the screen drives the phone;
-     stacked layouts show every step and cycle the phone instead */
+     stacked layouts show every step and cycle the phone while it is on screen,
+     until someone picks a screen with the dots */
   useEffect(() => {
     const el = root.current!;
     const mq = window.matchMedia('(max-width:960px)');
+    let visible = false;
+    let cycle: number | undefined;
+    const sync = () => {
+      const run = mq.matches && visible && !picked.current && !still();
+      if (run && cycle === undefined) {
+        cycle = window.setInterval(() => {
+          if (!document.hidden) setStep((n) => (n % 4) + 1);
+        }, CYCLE_MS);
+      } else if (!run && cycle !== undefined) {
+        clearInterval(cycle);
+        cycle = undefined;
+      }
+    };
+    syncCycle.current = sync;
+
     const stepIO = new IntersectionObserver(
       (entries) => {
         if (mq.matches) return;
@@ -167,30 +205,35 @@ export default function Variant() {
     );
     el.querySelectorAll('.step').forEach((s) => stepIO.observe(s));
 
-    let cycle: number | undefined;
+    const colIO = new IntersectionObserver(
+      ([en]) => {
+        visible = en.isIntersecting;
+        sync();
+      },
+      { threshold: 0.4 },
+    );
+    colIO.observe(phoneCol.current!);
+
     const applyLayout = () => {
-      clearInterval(cycle);
       setStacked(mq.matches);
-      if (mq.matches) {
-        let n = 1;
-        setStep(n);
-        cycle = window.setInterval(() => {
-          if (still()) return;
-          n = (n % 4) + 1;
-          setStep(n);
-        }, 3400);
-      } else {
-        setStep(1);
-      }
+      setStep(1);
+      sync();
     };
     mq.addEventListener('change', applyLayout);
     applyLayout();
     return () => {
       stepIO.disconnect();
+      colIO.disconnect();
       clearInterval(cycle);
       mq.removeEventListener('change', applyLayout);
     };
   }, []);
+
+  const pickScreen = (n: number) => {
+    picked.current = true;
+    syncCycle.current();
+    setStep(n);
+  };
 
   const closeOnLink = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('a, button')) setMenuOpen(false);
@@ -199,10 +242,10 @@ export default function Variant() {
   const [heroStat, ...restStats] = stats;
 
   return (
-    <div ref={root} className={`v-02${menuOpen ? ' menu-open' : ''}`}>
+    <div ref={root} className={`v-02${ready ? ' is-ready' : ''}${menuOpen ? ' menu-open' : ''}`}>
       <link
         rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,300;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
         precedence="default"
       />
 
@@ -218,11 +261,12 @@ export default function Variant() {
           <li><a href="#apply">Who can apply</a></li>
         </ul>
         {registrationOpen ? (
-          <button type="button" className="btn btn-gold nav-cta" onClick={goToRegister}>Register</button>
+          <button type="button" className="btn btn-gold nav-cta" onClick={goToRegister} aria-hidden={hold} data-hold={hold}>Register</button>
         ) : (
           <button type="button" className="btn btn-gold nav-cta" onClick={goToStatus}>Check status</button>
         )}
         <button
+          ref={burger}
           type="button"
           className="burger"
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
@@ -234,7 +278,7 @@ export default function Variant() {
         </button>
       </nav>
 
-      <div className="menu" id="v02-menu" aria-hidden={!menuOpen} onClick={closeOnLink}>
+      <div className="menu" id="v02-menu" aria-hidden={!menuOpen} inert={!menuOpen} onClick={closeOnLink}>
         <ul>
           <li><a href="#how">How it works</a></li>
           <li><a href="#why">Why volunteer</a></li>
@@ -243,15 +287,15 @@ export default function Variant() {
         </ul>
         <div className="menu-ctas">
           {registrationOpen ? (
-            <button type="button" className="btn btn-forest" onClick={goToRegister}>
-              Apply to volunteer <span className="knob"><ArrowUpRight /></span>
+            <button type="button" className="btn btn-forest" onClick={goToRegister} aria-hidden={hold} data-hold={hold}>
+              Apply to volunteer <span className="knob"><ArrowUpRight strokeWidth={1.75} /></span>
             </button>
           ) : null}
           <button type="button" className="text-link" onClick={goToStatus}>Check my status</button>
         </div>
       </div>
 
-      <main id="top">
+      <main id="top" inert={menuOpen}>
         {/* HERO */}
         <section className="hero" ref={hero}>
           <div className="hero-media">
@@ -261,37 +305,41 @@ export default function Variant() {
           <div className="wrap hero-inner">
             <h1>
               <span className="lead">Volunteer for</span>
-              <span className="rotor" aria-live="polite">
+              <span className="sr-only">{ROTOR[0]}</span>
+              <span className="rotor" aria-hidden="true">
                 {ROTOR.map((word, i) => (
                   <span key={word} className={i === 0 ? 'on' : undefined}>{word}</span>
                 ))}
               </span>
             </h1>
             <p className="hero-sub">
-              {registrationOpen
-                ? `Join ${event.hosts} in welcoming 30,000+ health leaders to Addis Ababa. Register once, on this device, for the CPHIA-26 volunteer cohort.`
-                : `Join ${event.hosts} in welcoming 30,000+ health leaders to Addis Ababa. Volunteer registration for this intake is now closed.`}
+              Join {event.hosts} in welcoming {heroStat[1]} health leaders to Addis Ababa.{' '}
+              <span aria-hidden={hold} data-hold={hold}>
+                {registrationOpen
+                  ? 'Register once, on this device, for the CPHIA-26 volunteer cohort.'
+                  : 'Volunteer registration for this intake is now closed.'}
+              </span>
             </p>
-            <div className="hero-ctas">
+            <div className="hero-ctas" aria-hidden={hold} data-hold={hold}>
               {registrationOpen ? (
                 <>
                   <button type="button" className="btn btn-gold" onClick={goToRegister}>
-                    Apply to volunteer <span className="knob"><ArrowUpRight /></span>
+                    Apply to volunteer <span className="knob"><ArrowUpRight strokeWidth={1.75} /></span>
                   </button>
                   <button type="button" className="btn btn-ghost" onClick={goToStatus}>
-                    Check my status <span className="knob"><ArrowRight /></span>
+                    Check my status <span className="knob"><ArrowRight strokeWidth={1.75} /></span>
                   </button>
                 </>
               ) : (
                 <button type="button" className="btn btn-gold" onClick={goToStatus}>
-                  Check application status <span className="knob"><ArrowRight /></span>
+                  Check application status <span className="knob"><ArrowRight strokeWidth={1.75} /></span>
                 </button>
               )}
             </div>
             <div className="hero-foot">
               <ul className="facts">
                 {highlights.map(({ icon: Icon, label }) => (
-                  <li key={label}><Icon aria-hidden />{label}</li>
+                  <li key={label}><Icon aria-hidden strokeWidth={1.75} />{label}</li>
                 ))}
               </ul>
               <span className="scroll-cue">Scroll <i></i></span>
@@ -314,22 +362,19 @@ export default function Variant() {
                   <div className="tile-in">
                     <div className="tile-meta">{heroStat[0]}</div>
                     <div>
-                      <div className="num">
-                        <span data-count={splitStat(heroStat[1])[0]}>0</span>{splitStat(heroStat[1])[1]}
-                      </div>
+                      <StatNum value={heroStat[1]} />
                       <p className="tile-label">health leaders expected at the {event.venue}, {event.dates}.</p>
                     </div>
                   </div>
                 </div>
                 {restStats.map(([label, value], i) => {
-                  const [n, suffix] = splitStat(value);
                   const wide = i === restStats.length - 1;
                   return (
                     <div key={label} className={`tile reveal d${i + 2}${wide ? ' tile-wide' : ''}`}>
                       <div className="tile-in">
                         <div className="tile-meta">{label}</div>
                         <div>
-                          <div className="num"><span data-count={n}>0</span>{suffix}</div>
+                          <StatNum value={value} />
                           {wide ? <p className="tile-label">volunteers in the team you would be joining.</p> : null}
                         </div>
                       </div>
@@ -356,7 +401,7 @@ export default function Variant() {
                 ))}
               </ol>
 
-              <div className="phone-col" data-step={step}>
+              <div className="phone-col" data-step={step} ref={phoneCol}>
                 <div
                   className="phone"
                   data-step={step}
@@ -378,12 +423,12 @@ export default function Variant() {
                       </div>
                       <div>
                         <div className="mini-label">FAN (16 digits)</div>
-                        <div className="field"><b>6140 2287 5512 9</b><span className="caret" /></div>
+                        <div className="field"><b>6140 2287 5512 9034</b><span className="caret" /></div>
                       </div>
                       <div className="photo-row">
                         <span className="avatar">H</span>
                         <span><strong>Passport-style photo</strong><small>Added</small></span>
-                        <i className="tick"><Check /></i>
+                        <i className="tick"><Check strokeWidth={1.75} /></i>
                       </div>
                       <div className="p-btn">Continue</div>
                     </div>
@@ -391,12 +436,12 @@ export default function Variant() {
                     {/* 2: one device */}
                     <div className="scr scr-2">
                       <div className="scr-top"><span>9:43</span><span>Confirm</span></div>
-                      <div className="device-glyph"><Smartphone aria-hidden /></div>
+                      <div className="device-glyph"><Smartphone aria-hidden strokeWidth={1.75} /></div>
                       <h4>One device, one person</h4>
-                      <p className="scr-note">One person, one device, one CPHIA-26 volunteer registration.</p>
+                      <p className="scr-note">This phone can hold only this registration, so check it is yours.</p>
                       <div className="confirm">
-                        <span><i className="tick"><Check /></i>I am registering myself</span>
-                        <span><i className="tick"><Check /></i>This is my only registration</span>
+                        <span><i className="tick"><Check strokeWidth={1.75} /></i>I am registering myself</span>
+                        <span><i className="tick"><Check strokeWidth={1.75} /></i>This is my only registration</span>
                       </div>
                       <div className="p-btn">Submit registration</div>
                     </div>
@@ -420,7 +465,7 @@ export default function Variant() {
 
                     {/* 4: approved */}
                     <div className="scr scr-4">
-                      <div className="scr-top"><span>9:41</span><span>Status</span></div>
+                      <div className="scr-top"><span>9:46</span><span>Status</span></div>
                       <div className="status-row">
                         <span>CPHIA-26-048213</span>
                         <b className="approved"><i />Approved</b>
@@ -436,7 +481,19 @@ export default function Variant() {
                     </div>
                   </div>
                 </div>
-                <div className="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <div className="dots">
+                  {STEPS.map((s, i) => (
+                    <button
+                      key={s.h}
+                      type="button"
+                      aria-label={`Show screen ${i + 1}: ${s.h}`}
+                      aria-pressed={step === i + 1}
+                      onClick={() => pickScreen(i + 1)}
+                    >
+                      <i />
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -451,7 +508,7 @@ export default function Variant() {
                 <h2 className="h2 reveal d1" id="v02-why-title">A week you will <em>talk about</em> for years.</h2>
               </div>
               <p className="lede reveal d2">
-                Volunteers help deliver a world-class experience in Addis Ababa. Here is what you get back.
+                Volunteers keep a conference of {heroStat[1]} delegates running in Addis Ababa. Here is what you get back.
               </p>
             </div>
 
@@ -459,7 +516,7 @@ export default function Variant() {
               {reasons.map(({ icon: Icon, title, text }, i) => (
                 <article key={title} className={`reason r-${i + 1} shell reveal d${(i % 3) + 1}`}>
                   <div className="core">
-                    <Icon className="glyph" aria-hidden strokeWidth={1.3} />
+                    <Icon className="glyph" aria-hidden strokeWidth={1.75} />
                     <div>
                       <h3>{title}</h3>
                       <p>{text}</p>
@@ -481,9 +538,11 @@ export default function Variant() {
                 Volunteers support CPHIA 2026 in five areas, from accreditation at the door to wayfinding across the venue.
               </p>
               {registrationOpen ? (
-                <button type="button" className="btn btn-gold reveal d3" onClick={goToRegister}>
-                  Apply to volunteer <span className="knob"><ArrowUpRight /></span>
-                </button>
+                <div className="reveal d3" aria-hidden={hold} data-hold={hold}>
+                  <button type="button" className="btn btn-gold" onClick={goToRegister}>
+                    Apply to volunteer <span className="knob"><ArrowUpRight strokeWidth={1.75} /></span>
+                  </button>
+                </div>
               ) : null}
             </div>
 
@@ -491,7 +550,7 @@ export default function Variant() {
               {roles.map(({ icon: Icon, label }, i) => (
                 <li key={label} className={`role reveal d${(i % 4) + 1}`}>
                   <span className="role-n">0{i + 1}</span>
-                  <Icon className="role-icon" aria-hidden strokeWidth={1.4} />
+                  <Icon className="role-icon" aria-hidden strokeWidth={1.75} />
                   <span className="role-label">{label}</span>
                 </li>
               ))}
@@ -515,7 +574,7 @@ export default function Variant() {
               <ul className="core checklist">
                 {eligibility.map((item) => (
                   <li key={item}>
-                    <i className="tick"><Check /></i>
+                    <i className="tick"><Check strokeWidth={1.75} /></i>
                     <span>{item}</span>
                   </li>
                 ))}
@@ -530,17 +589,17 @@ export default function Variant() {
             <div className="final-card reveal">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={event.heroImage} alt="" loading="lazy" />
-              <div className="final-in">
+              <div className="final-in" aria-hidden={hold} data-hold={hold}>
                 {registrationOpen ? (
                   <>
                     <h2 id="v02-join-title">Ready to represent Ethiopia <em>and the continent</em>?</h2>
-                    <p>Register once, on this device, for the CPHIA-26 volunteer cohort. Already applied? Check your status anytime.</p>
+                    <p>One registration per person, made on your own phone. Already applied? Check your status any time.</p>
                     <div className="hero-ctas">
                       <button type="button" className="btn btn-gold" onClick={goToRegister}>
-                        Apply to volunteer <span className="knob"><ArrowUpRight /></span>
+                        Apply to volunteer <span className="knob"><ArrowUpRight strokeWidth={1.75} /></span>
                       </button>
                       <button type="button" className="btn btn-ghost" onClick={goToStatus}>
-                        Check my status <span className="knob"><ArrowRight /></span>
+                        Check my status <span className="knob"><ArrowRight strokeWidth={1.75} /></span>
                       </button>
                     </div>
                   </>
@@ -550,7 +609,7 @@ export default function Variant() {
                     <p>We are no longer accepting new volunteer applications. Already applied? Check your status with your registration ID and phone number.</p>
                     <div className="hero-ctas">
                       <button type="button" className="btn btn-gold" onClick={goToStatus}>
-                        Check application status <span className="knob"><ArrowRight /></span>
+                        Check application status <span className="knob"><ArrowRight strokeWidth={1.75} /></span>
                       </button>
                     </div>
                   </>
@@ -561,7 +620,7 @@ export default function Variant() {
         </section>
       </main>
 
-      <footer>
+      <footer inert={menuOpen}>
         <div className="wrap">
           <div className="foot-top">
             <div className="foot-brand">
@@ -583,7 +642,7 @@ export default function Variant() {
               <h3>Your application</h3>
               <ul>
                 {registrationOpen ? (
-                  <li><button type="button" onClick={goToRegister}>Register</button></li>
+                  <li aria-hidden={hold} data-hold={hold}><button type="button" onClick={goToRegister}>Register</button></li>
                 ) : null}
                 <li><button type="button" onClick={goToStatus}>Check status</button></li>
               </ul>
