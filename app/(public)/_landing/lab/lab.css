@@ -1,5 +1,13 @@
 /* Lab panel styles, after the portfolio's ThemeLab. Only loaded with the lab on. */
 
+/* globals.css sets overflow-x: hidden on html and body, which makes body a
+   scroll container that never scrolls, so position: sticky in the variants
+   sticks to nothing. clip still hides sideways overflow without that. */
+html:has(.v-01, .v-02, .v-03, .v-04),
+html:has(.v-01, .v-02, .v-03, .v-04) body {
+  overflow-x: clip;
+}
+
 html[data-motion='off'] *,
 html[data-motion='off'] *::before,
 html[data-motion='off'] *::after {
