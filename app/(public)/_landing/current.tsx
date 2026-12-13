@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type TouchEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type TouchEvent } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { CphiaLogo } from '@/components/brand/cphia-logo';
@@ -15,6 +15,29 @@ const ICON_STROKE = 1.75;
 const noMotion = 'motion-reduce:transition-none [html[data-motion=off]_&]:transition-none';
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5C518]';
 const pressable = `transition-[background-color,scale] duration-150 active:scale-[0.98] ${noMotion}`;
+
+// One-shot motion for this page. Every animation rests on the visible end state,
+// so reduced motion (or slow JS) just shows the finished element.
+const motionCss = `
+@keyframes cur-pop { from { opacity: 0; transform: scale(0.85); } }
+.cur-pop { display: inline-block; transform-origin: left center; animation: cur-pop 320ms ease-out both; animation-delay: calc(var(--i) * 70ms + 150ms); }
+@keyframes cur-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+.cur-draw path { stroke-dasharray: 24; animation: cur-draw 350ms ease-out both; animation-delay: calc(var(--i) * 120ms + 250ms); }
+@keyframes cur-swap { from { opacity: 0; transform: translateY(4px); } }
+.cur-swap { animation: cur-swap 220ms ease-out both; }
+@keyframes cur-sheen { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.cur-sheen {
+  background: linear-gradient(100deg, #fff 42%, #f5c518 50%, #fff 58%) 100% 0 / 250% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: cur-sheen 2.4s ease-out 0.8s 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cur-pop, .cur-draw path, .cur-swap, .cur-sheen { animation: none; }
+}
+html[data-motion='off'] :is(.cur-pop, .cur-draw path, .cur-swap, .cur-sheen) { animation: none; }
+`;
 
 function motionOff() {
   return (
@@ -39,6 +62,7 @@ function SlideToAction({
   const [offset, setOffset] = useState(0);
   const [maxTravel, setMaxTravel] = useState(0);
   const [done, setDone] = useState(false);
+  const [touched, setTouched] = useState(false);
 
   const measure = useCallback(() => {
     const track = trackRef.current;
@@ -65,7 +89,7 @@ function SlideToAction({
     if (done) return;
     setDone(true);
     setOffset(maxTravel);
-    later(onComplete, 180);
+    later(onComplete, 400);
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -80,7 +104,10 @@ function SlideToAction({
   const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!dragging || done) return;
     const dx = event.clientX - startX.current;
-    if (Math.abs(dx) > 4) moved.current = true;
+    if (Math.abs(dx) > 4) {
+      moved.current = true;
+      setTouched(true);
+    }
     setOffset(Math.min(maxTravel, Math.max(0, startOffset.current + dx)));
   };
 
@@ -110,15 +137,23 @@ function SlideToAction({
     >
       <div
         aria-hidden
-        className={`absolute inset-y-0 left-0 rounded-full bg-[#F5C518]/35 transition-[width] ${settle}`}
+        className={`absolute inset-y-0 left-0 rounded-full transition-[width,background-color] ${settle} ${
+          done ? 'bg-[#F5C518]' : 'bg-[#F5C518]/35'
+        }`}
         style={{ width: `${Math.max(14, progress * 100)}%` }}
       />
       <p
         aria-hidden
-        className="pointer-events-none absolute inset-0 flex items-center justify-center px-16 text-sm font-semibold text-white"
-        style={{ opacity: Math.max(0.2, 1 - progress * 1.35) }}
+        className={`pointer-events-none absolute inset-0 flex items-center justify-center px-16 text-sm font-semibold ${
+          done ? 'text-[#1a1a1a]' : 'text-white'
+        }`}
+        style={{ opacity: done ? 1 : Math.max(0.2, 1 - progress * 1.35) }}
       >
-        {label}
+        {done ? (
+          <span key="done" className="cur-swap">Opening registration…</span>
+        ) : (
+          <span className={touched ? undefined : 'cur-sheen'}>{label}</span>
+        )}
       </p>
       <button
         type="button"
@@ -137,7 +172,16 @@ function SlideToAction({
         className={`absolute top-1 left-1 z-10 grid size-12 touch-none place-items-center rounded-full bg-[#F5C518] text-[#1a1a1a] shadow-lg outline-none select-none transition-[transform,scale] hover:bg-[#e6b70f] active:scale-95 disabled:opacity-90 ${settle}`}
         style={{ transform: `translateX(${offset}px)` }}
       >
-        <ArrowRight className="size-5" strokeWidth={ICON_STROKE} />
+        <ArrowRight
+          aria-hidden
+          className={`size-5 transition-[opacity,scale] duration-200 ease-out [grid-area:1/1] ${noMotion} ${done ? 'scale-50 opacity-0' : ''}`}
+          strokeWidth={ICON_STROKE}
+        />
+        <Check
+          aria-hidden
+          className={`size-5 transition-[opacity,scale] duration-200 ease-out [grid-area:1/1] ${noMotion} ${done ? '' : 'scale-50 opacity-0'}`}
+          strokeWidth={2.25}
+        />
       </button>
     </div>
   );
@@ -146,8 +190,11 @@ function SlideToAction({
 export function CurrentLanding() {
   const { registrationOpen, registrationKnown, goToRegister, goToStatus } = useLandingActions();
   const [index, setIndex] = useState(0);
+  const [eligibilitySeen, setEligibilitySeen] = useState(false);
+  if (index === 2 && !eligibilitySeen) setEligibilitySeen(true);
   const touchStart = useRef({ x: 0, y: 0 });
   const last = index === SLIDE_COUNT - 1;
+  const applyNext = index === SLIDE_COUNT - 2 && registrationKnown && registrationOpen;
   const pending = registrationKnown ? undefined : true;
   const hideUntilKnown = registrationKnown ? '' : 'invisible';
 
@@ -192,6 +239,7 @@ export function CurrentLanding() {
 
   return (
     <main className="relative h-dvh overflow-hidden text-white">
+      <style>{motionCss}</style>
       <div
         aria-hidden
         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
@@ -278,10 +326,14 @@ export function CurrentLanding() {
                   })}
                 </ul>
                 <dl className="mt-6 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-4">
-                  {stats.map(([label, value]) => (
+                  {stats.map(([label, value], i) => (
                     <div key={label} className="rounded-xl border border-white/20 bg-white/10 px-3 py-3 backdrop-blur-sm">
                       <dt className="text-xs text-white/80">{label}</dt>
-                      <dd className="mt-1 text-lg font-semibold text-[#F5C518]">{value}</dd>
+                      <dd className="mt-1 text-lg font-semibold text-[#F5C518]">
+                        <span className="cur-pop" style={{ '--i': i } as CSSProperties}>
+                          {value}
+                        </span>
+                      </dd>
                     </div>
                   ))}
                 </dl>
@@ -333,9 +385,14 @@ export function CurrentLanding() {
                 <div className="rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
                   <h3 className="text-lg font-semibold">Who can apply</h3>
                   <ul className="mt-3 grid gap-1">
-                    {eligibility.map((item) => (
+                    {eligibility.map((item, i) => (
                       <li key={item} className="flex items-start gap-3 rounded-lg bg-black/15 px-3 py-3 text-sm text-white/85">
-                        <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-[#F5C518]" strokeWidth={ICON_STROKE} />
+                        <Check
+                          aria-hidden
+                          className={`mt-0.5 size-4 shrink-0 text-[#F5C518] ${eligibilitySeen ? 'cur-draw' : ''}`}
+                          style={{ '--i': i } as CSSProperties}
+                          strokeWidth={ICON_STROKE}
+                        />
                         {item}
                       </li>
                     ))}
@@ -424,8 +481,17 @@ export function CurrentLanding() {
                 onClick={goNext}
                 className={`inline-flex h-12 items-center gap-2 rounded-full bg-[#F5C518] px-5 text-sm font-semibold text-[#1a1a1a] hover:bg-[#e6b70f] active:bg-[#d9ab0b] ${pressable} ${focusRing}`}
               >
-                Next
-                <ArrowRight aria-hidden className="size-4" strokeWidth={ICON_STROKE} />
+                {applyNext ? (
+                  <span key="apply" className="cur-swap inline-flex items-center gap-2">
+                    Apply
+                    <Check aria-hidden className="size-4" strokeWidth={ICON_STROKE} />
+                  </span>
+                ) : (
+                  <span key="next" className="inline-flex items-center gap-2">
+                    Next
+                    <ArrowRight aria-hidden className="size-4" strokeWidth={ICON_STROKE} />
+                  </span>
+                )}
               </button>
             </div>
           )}
