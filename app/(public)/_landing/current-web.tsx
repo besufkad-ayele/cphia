@@ -1,69 +1,35 @@
 'use client';
 
-/* "How far we go": the scroll-driven set piece on the current landing.
-   One gold dot (you) zooms out into rings of people (community, Addis
-   Ababa, Ethiopia, Africa), and threads join them into a spider web, the
-   proverb ድር ቢያብር አንበሳ ያስር drawn as you read. Five steps, each one
-   played with the slow "story" ease, never scrubbed frame by frame. */
+/* "How far one volunteer goes": the scroll-driven set piece on the current
+   landing. A real dot map in kilometres around Meskel Square (built by
+   scripts/build-landing-map.mjs): one gold dot (you), your neighbourhood
+   threaded to you like a web, then the camera pulls out to Addis Ababa,
+   Ethiopia and Africa. Five steps, each flown with a slow ease; the zoom
+   interpolates logarithmically so a 1000× pull-out still feels even. */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { levels, recentWork } from './copy';
+import map from './map-dots.json';
 
-const RINGS = [
-  { r: 0, n: 1 },
-  { r: 62, n: 7 },
-  { r: 128, n: 15 },
-  { r: 200, n: 26 },
-  { r: 284, n: 40 },
+type Level = (typeof map.levels)[number];
+type Camera = { cx: number; cy: number; half: number };
+
+const VIEW = 100; /* viewBox is -100..100 */
+
+function cameraFor(bbox: number[], pad: number): Camera {
+  const [x0, y0, x1, y1] = bbox;
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, half: (Math.max(x1 - x0, y1 - y0) / 2) * pad };
+}
+
+const CAMERAS: Camera[] = [
+  { cx: 0, cy: 0, half: 1.1 },
+  ...map.levels.map((l: Level) => cameraFor(l.bbox, l.key === 'community' ? 1.15 : 1.08)),
 ];
-/* how close the camera is at each step: far in on one person, then out */
-const ZOOM = [4.4, 2.5, 1.6, 1.18, 1];
 
-type Dot = { k: number; x: number; y: number };
-type Thread = { k: number; x1: number; y1: number; x2: number; y2: number };
-
-function seeded(seed: number) {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-}
-
-function buildWeb() {
-  const rand = seeded(11);
-  const dots: Dot[] = [];
-  const byRing: Dot[][] = [];
-  RINGS.forEach((ring, k) => {
-    const row: Dot[] = [];
-    for (let i = 0; i < ring.n; i++) {
-      const step = (Math.PI * 2) / ring.n;
-      const a = i * step + (rand() - 0.5) * step * 0.55 + k * 0.37;
-      const r = ring.r * (1 + (rand() - 0.5) * 0.12);
-      /* rounded so server and client render identical coordinates */
-      const dot = { k, x: Math.round(Math.cos(a) * r * 100) / 100, y: Math.round(Math.sin(a) * r * 100) / 100 };
-      row.push(dot);
-      dots.push(dot);
-    }
-    byRing.push(row);
-  });
-
-  const threads: Thread[] = [];
-  byRing.forEach((row, k) => {
-    if (k === 0) return;
-    row.forEach((d, i) => {
-      /* radial thread to the nearest dot one ring in */
-      const inner = byRing[k - 1].reduce((best, c) =>
-        Math.hypot(c.x - d.x, c.y - d.y) < Math.hypot(best.x - d.x, best.y - d.y) ? c : best,
-      );
-      threads.push({ k, x1: inner.x, y1: inner.y, x2: d.x, y2: d.y });
-      /* spiral thread to the next dot on the same ring */
-      const next = row[(i + 1) % row.length];
-      threads.push({ k, x1: d.x, y1: d.y, x2: next.x, y2: next.y });
-    });
-  });
-  return { dots, threads };
-}
+const STAGES = [
+  { lead: 'It starts with', name: 'one person', text: 'You. One shift, one guest helped, one good impression.' },
+  ...levels.map((l) => ({ lead: 'Then', name: l.name, text: l.text })),
+];
 
 function still() {
   return (
@@ -72,18 +38,28 @@ function still() {
   );
 }
 
-const STAGES = [
-  { lead: 'It starts with', name: 'one person', text: 'You. One shift, one guest helped, one good impression.' },
-  ...levels.map((l) => ({ lead: 'Then', name: l.name, text: l.text })),
-];
+const ease = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 
 export function VolunteerWeb() {
   const section = useRef<HTMLElement>(null);
+  const world = useRef<SVGGElement>(null);
+  const you = useRef<SVGCircleElement>(null);
+  const cam = useRef<Camera>(CAMERAS[0]);
   const [stage, setStage] = useState(0);
   const [calm, setCalm] = useState(false);
-  const { dots, threads } = useMemo(buildWeb, []);
   const last = STAGES.length - 1;
+  const community = map.levels[0];
 
+  /* place the world under the camera */
+  const paint = (c: Camera) => {
+    cam.current = c;
+    const k = VIEW / c.half;
+    world.current?.setAttribute('transform', `scale(${k}) translate(${-c.cx} ${-c.cy})`);
+    /* the gold dot keeps one size on screen at every zoom */
+    you.current?.setAttribute('r', String((3.4 / k).toPrecision(4)));
+  };
+
+  /* scroll position picks the step */
   useEffect(() => {
     if (still()) {
       setCalm(true);
@@ -112,6 +88,30 @@ export function VolunteerWeb() {
       cancelAnimationFrame(raf);
     };
   }, [last]);
+
+  /* fly the camera to the step */
+  useEffect(() => {
+    const target = CAMERAS[stage];
+    if (calm || still()) {
+      paint(target);
+      return;
+    }
+    const from = cam.current;
+    const start = performance.now();
+    const ms = 1300;
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = ease(Math.min(1, (now - start) / ms));
+      paint({
+        cx: from.cx + (target.cx - from.cx) * t,
+        cy: from.cy + (target.cy - from.cy) * t,
+        half: from.half * Math.pow(target.half / from.half, t),
+      });
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [stage, calm]);
 
   const current = STAGES[stage];
 
@@ -164,39 +164,28 @@ export function VolunteerWeb() {
             </ul>
           </div>
 
-          <svg className="cw-svg" viewBox="-320 -320 640 640" aria-hidden="true">
-            <g className="cw-zoom" style={{ transform: `scale(${ZOOM[stage]})` }}>
-              {RINGS.slice(1).map((ring, i) => (
-                <circle
-                  key={ring.r}
-                  className={i + 1 <= stage ? 'cw-ring is-on' : 'cw-ring'}
-                  r={ring.r}
-                  vectorEffect="non-scaling-stroke"
-                />
-              ))}
-              {threads.map((t, i) => (
-                <line
-                  key={i}
-                  className={t.k <= stage ? 'cw-thread is-on' : 'cw-thread'}
-                  x1={t.x1}
-                  y1={t.y1}
-                  x2={t.x2}
-                  y2={t.y2}
-                  pathLength={1}
-                />
-              ))}
-              {dots.map((d, i) => (
-                <circle
-                  key={i}
-                  className={d.k === 0 ? 'cw-dot cw-you is-on' : d.k <= stage ? 'cw-dot is-on' : 'cw-dot'}
-                  cx={d.x}
-                  cy={d.y}
-                  r={d.k === 0 ? 7 : 3.4}
-                  style={{ transitionDelay: d.k <= stage ? `${(i % 12) * 30}ms` : '0ms' }}
-                />
-              ))}
-            </g>
-          </svg>
+          <figure className="cw-figure">
+            <svg className="cw-svg" viewBox="-100 -100 200 200" aria-hidden="true">
+              <g ref={world} transform={`scale(${VIEW / CAMERAS[0].half})`}>
+                {/* your community, threaded to you; only up close, where the threads read */}
+                <g className={stage === 1 || stage === 2 ? 'cw-layer is-on' : 'cw-layer'}>
+                  {community.dots.map(([x, y], i) => (
+                    <line key={i} className="cw-thread" x1={0} y1={0} x2={x} y2={y} vectorEffect="non-scaling-stroke" />
+                  ))}
+                </g>
+                {map.levels.map((l: Level, i) => (
+                  <g key={l.key} className={`cw-layer cw-${l.key}${stage >= i + 1 ? ' is-on' : ''}`}>
+                    {l.path ? <path className="cw-outline" d={l.path} vectorEffect="non-scaling-stroke" /> : null}
+                    {l.dots.map(([x, y], j) => (
+                      <circle key={j} cx={x} cy={y} r={l.r} />
+                    ))}
+                  </g>
+                ))}
+                <circle ref={you} className="cw-you" cx={0} cy={0} r={(3.4 * CAMERAS[0].half) / VIEW} />
+              </g>
+            </svg>
+            <figcaption className="cw-credit">Map: Natural Earth, © OpenStreetMap contributors</figcaption>
+          </figure>
         </div>
       </div>
     </section>
