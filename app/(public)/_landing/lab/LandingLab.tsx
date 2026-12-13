@@ -51,20 +51,22 @@ export function LandingLab({ state }: { state: LabState }) {
     } catch {}
   }, []);
 
+  const toggle = () =>
+    setOpen((v) => {
+      try {
+        localStorage.setItem(OPEN_KEY, v ? '0' : '1');
+      } catch {}
+      return !v;
+    });
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (e.key === '\\' && !t?.closest('input, textarea, [contenteditable]')) setOpen((v) => !v);
+      if (e.key === '\\' && !t?.closest('input, textarea, [contenteditable]')) toggle();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(OPEN_KEY, open ? '1' : '0');
-    } catch {}
-  }, [open]);
 
   if (framed) return null;
 
@@ -80,7 +82,7 @@ export function LandingLab({ state }: { state: LabState }) {
       )}
 
       <div className={`lab${open ? '' : ' is-min'}`}>
-        <button type="button" className="lab-head" onClick={() => setOpen((v) => !v)}>
+        <button type="button" className="lab-head" onClick={toggle}>
           <span>landing lab · {variant.label}</span>
           <span className="lab-x">{open ? '–' : '+'}</span>
         </button>
