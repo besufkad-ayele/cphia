@@ -257,7 +257,7 @@ export function CurrentLanding() {
             aria-label={`${platform.name} home`}
             className={`inline-flex min-h-11 items-center gap-2 rounded-lg ${focusRing}`}
           >
-            <LandingLogo variant="mark" className="h-10 w-auto" />
+            <LandingLogo variant="mark-white" className="h-10 w-auto" />
             <span className="text-base font-semibold text-white">{platform.name}</span>
           </Link>
           <div className="flex shrink-0 items-center gap-2">
