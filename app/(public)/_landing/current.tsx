@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type TouchEvent } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
-import { CphiaLogo } from '@/components/brand/cphia-logo';
 import { consumePublicFirstTransition, requestBrandTransition } from '@/app/lib/brand-transition';
 import { href } from '@/lib/app-href';
-import { event, eligibility, highlights, reasons, roles, stats, useLandingActions } from './content';
+import { useLandingActions } from './content';
+import { eligibility, highlights, platform, recentWork, roles, stats, uReport } from './copy';
+import { LandingLogo } from './LandingLogo';
 
 const SLIDE_COUNT = 4;
 const KNOB = 48;
@@ -199,8 +201,8 @@ export function CurrentLanding() {
   const hideUntilKnown = registrationKnown ? '' : 'invisible';
 
   const slideTitles = [
-    'Volunteer at CPHIA 2026 in Addis Ababa',
-    'About the opportunity',
+    platform.tagline,
+    'Recent work',
     'Roles and eligibility',
     registrationOpen ? 'Start your application' : 'Registration closed',
   ];
@@ -241,9 +243,10 @@ export function CurrentLanding() {
     <main className="relative h-dvh overflow-hidden text-white">
       <style>{motionCss}</style>
       <div
-        aria-hidden
+        role="img"
+        aria-label={platform.heroAlt}
         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: `url('${event.heroImage}')` }}
+        style={{ backgroundImage: `url('${platform.heroImage}')` }}
       />
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-[#041816]/82 via-[#0b3a34]/76 to-[#041816]/90" />
 
@@ -251,11 +254,11 @@ export function CurrentLanding() {
         <header className="flex shrink-0 items-center justify-between gap-3">
           <Link
             href="/"
-            aria-label="CPHIA 2026 home"
+            aria-label={`${platform.name} home`}
             className={`inline-flex min-h-11 items-center gap-2 rounded-lg ${focusRing}`}
           >
-            <CphiaLogo variant="mark" priority alt="" className="size-10" />
-            <span className="text-base font-semibold text-white">CPHIA 2026</span>
+            <LandingLogo variant="mark" className="h-10 w-auto" />
+            <span className="text-base font-semibold text-white">{platform.name}</span>
           </Link>
           <div className="flex shrink-0 items-center gap-2">
             <Link
@@ -307,11 +310,9 @@ export function CurrentLanding() {
                   {slideTitles[0]}
                 </h1>
                 <p className="mt-4 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
-                  Join {event.hosts} in welcoming 30,000+ health leaders.{' '}
+                  {platform.intro}{' '}
                   <span className={hideUntilKnown} aria-hidden={pending}>
-                    {registrationOpen
-                      ? 'Register once, on this device, for the CPHIA-26 volunteer cohort.'
-                      : 'Volunteer registration for this intake is now closed.'}
+                    {registrationOpen ? 'Registration is open now.' : 'Volunteer registration for this intake is now closed.'}
                   </span>
                 </p>
                 <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/90">
@@ -325,7 +326,7 @@ export function CurrentLanding() {
                     );
                   })}
                 </ul>
-                <dl className="mt-6 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-4">
+                <dl className="mt-6 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
                   {stats.map(([label, value], i) => (
                     <div key={label} className="rounded-xl border border-white/20 bg-white/10 px-3 py-3 backdrop-blur-sm">
                       <dt className="text-xs text-white/80">{label}</dt>
@@ -340,29 +341,30 @@ export function CurrentLanding() {
               </div>
             </section>
 
-            <section className="h-full w-full shrink-0 overflow-y-auto pr-1" aria-label="About the opportunity">
-              <p className="text-sm font-medium text-[#F5C518]">About the opportunity</p>
-              <h2 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
-                Help host Africa’s public health conference
-              </h2>
-              <p className="mt-3 max-w-3xl leading-7 text-white/85">
-                The {event.edition} ({event.name}) meets under the theme “{event.theme}.” Volunteers keep it running
-                smoothly in Addis Ababa, {event.dates}.
+            <section className="h-full w-full shrink-0 overflow-y-auto pr-1" aria-label={slideTitles[1]}>
+              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">{slideTitles[1]}</h2>
+              <p className="mt-2 max-w-3xl leading-7 text-white/85">Where U-Reporters have volunteered recently.</p>
+              <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {recentWork.map((item) => (
+                  <li key={item.short} className="flex overflow-hidden rounded-2xl bg-white/10 backdrop-blur-sm sm:flex-col">
+                    <div className="relative w-28 shrink-0 sm:h-32 sm:w-full">
+                      <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 640px) 33vw, 112px" className="object-cover" />
+                    </div>
+                    <div className="min-w-0 p-3 sm:p-4">
+                      <p className="text-sm font-semibold text-[#F5C518]">{item.short}</p>
+                      <h3 className="mt-0.5 text-base leading-snug font-semibold">{item.name}</h3>
+                      <p className="mt-1 text-sm text-white/80">
+                        {item.when} · {item.where}
+                      </p>
+                      <p className="mt-1 text-sm text-white/80">{item.fact}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-5 max-w-3xl text-sm leading-6 text-white/80">
+                <span className="font-semibold text-white">About U-Report.</span> {uReport.about} {uReport.reporters}{' '}
+                U-Reporters in Ethiopia. {uReport.sms}. On Telegram: {uReport.telegram}
               </p>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                {reasons.map((reason) => {
-                  const Icon = reason.icon;
-                  return (
-                    <article key={reason.title} className="rounded-2xl bg-white/10 p-4 backdrop-blur-sm">
-                      <span className="grid size-10 place-items-center rounded-full bg-[#F5C518] text-[#1a1a1a]">
-                        <Icon aria-hidden className="size-5" strokeWidth={ICON_STROKE} />
-                      </span>
-                      <h3 className="mt-3 text-lg font-semibold">{reason.title}</h3>
-                      <p className="mt-1 text-sm leading-6 text-white/80">{reason.text}</p>
-                    </article>
-                  );
-                })}
-              </div>
             </section>
 
             <section className="h-full w-full shrink-0 overflow-y-auto pr-1" aria-label="Roles and eligibility">
@@ -406,13 +408,13 @@ export function CurrentLanding() {
               aria-label={slideTitles[3]}
             >
               <div className={`my-auto flex flex-col items-center ${hideUntilKnown}`} aria-hidden={pending}>
-                <p className="text-sm font-medium text-[#F5C518]">CPHIA 2026 volunteers</p>
+                <p className="text-sm font-medium text-[#F5C518]">{platform.name}</p>
                 <h2 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight sm:text-5xl">
-                  {registrationOpen ? 'Ready to represent Ethiopia and the continent?' : 'Registration is closed'}
+                  {registrationOpen ? 'Ready to volunteer for Ethiopia?' : 'Registration is closed'}
                 </h2>
                 <p className="mt-4 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
                   {registrationOpen
-                    ? 'Slide below to continue to registration for the CPHIA-26 volunteer cohort. Already applied? Check your status anytime.'
+                    ? 'Slide below to continue to registration. You register once, get a registration ID, and can check your status anytime.'
                     : 'We are no longer accepting new volunteer applications. Already applied? Check your status with your registration ID and phone number.'}
                 </p>
               </div>
