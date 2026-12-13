@@ -99,3 +99,24 @@ export const stats = [
   ['People at ACS2', '25,000'],
   ['People at CPHIA 2026', '30,000+'],
 ] as const;
+
+/* The story: what volunteering means, and the levels it happens at. */
+
+export const principles = [
+  { title: 'Given freely', text: 'Nobody is paid to show up. People choose to, and that choice is the point.' },
+  { title: 'Done together', text: 'No one runs a summit alone. Teams of volunteers make the day work, shift by shift.' },
+  { title: 'For the country', text: 'Every guest you help leaves with an impression of Ethiopia. You are part of it.' },
+];
+
+export const proverb = {
+  am: 'ድር ቢያብር አንበሳ ያስር',
+  en: 'When spider webs unite, they can tie up a lion.',
+  source: 'Ethiopian proverb',
+};
+
+export const levels = [
+  { name: 'Your community', text: 'It starts close to home: your neighbourhood, your school, your kebele.' },
+  { name: 'Addis Ababa', text: 'The city hosts the continent, and the city needs hands.' },
+  { name: 'Ethiopia', text: 'At national events, volunteers are the first face of the country.' },
+  { name: 'Africa', text: 'At continental summits, U-Reporters work alongside delegates from across Africa.' },
+];
