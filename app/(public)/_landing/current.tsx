@@ -6,9 +6,22 @@ import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { CphiaLogo } from '@/components/brand/cphia-logo';
 import { consumePublicFirstTransition, requestBrandTransition } from '@/app/lib/brand-transition';
 import { href } from '@/lib/app-href';
-import { eligibility, highlights, reasons, roles, stats, useLandingActions } from './content';
+import { event, eligibility, highlights, reasons, roles, stats, useLandingActions } from './content';
 
 const SLIDE_COUNT = 4;
+const KNOB = 48;
+const ICON_STROKE = 1.75;
+
+const noMotion = 'motion-reduce:transition-none [html[data-motion=off]_&]:transition-none';
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5C518]';
+const pressable = `transition-[background-color,scale] duration-150 active:scale-[0.98] ${noMotion}`;
+
+function motionOff() {
+  return (
+    document.documentElement.dataset.motion === 'off' ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
 
 function SlideToAction({
   label,
@@ -18,9 +31,11 @@ function SlideToAction({
   onComplete: () => void;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
-  const dragging = useRef(false);
   const startX = useRef(0);
   const startOffset = useRef(0);
+  const moved = useRef(false);
+  const timers = useRef<number[]>([]);
+  const [dragging, setDragging] = useState(false);
   const [offset, setOffset] = useState(0);
   const [maxTravel, setMaxTravel] = useState(0);
   const [done, setDone] = useState(false);
@@ -28,8 +43,7 @@ function SlideToAction({
   const measure = useCallback(() => {
     const track = trackRef.current;
     if (!track) return;
-    const knob = 56;
-    setMaxTravel(Math.max(0, track.clientWidth - knob - 8));
+    setMaxTravel(Math.max(0, track.clientWidth - KNOB - 8));
   }, []);
 
   useEffect(() => {
@@ -39,57 +53,69 @@ function SlideToAction({
   }, [measure, label]);
 
   useEffect(() => {
-    setOffset(0);
-    setDone(false);
-  }, [label]);
+    const pending = timers.current;
+    return () => pending.forEach((id) => window.clearTimeout(id));
+  }, []);
 
-  const finish = useCallback(() => {
+  const later = (fn: () => void, ms: number) => {
+    timers.current.push(window.setTimeout(fn, ms));
+  };
+
+  const finish = () => {
     if (done) return;
     setDone(true);
     setOffset(maxTravel);
-    window.setTimeout(() => onComplete(), 180);
-  }, [done, maxTravel, onComplete]);
+    later(onComplete, 180);
+  };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (done) return;
-    dragging.current = true;
+    setDragging(true);
+    moved.current = false;
     startX.current = event.clientX;
     startOffset.current = offset;
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!dragging.current || done) return;
-    const next = Math.min(maxTravel, Math.max(0, startOffset.current + (event.clientX - startX.current)));
-    setOffset(next);
+    if (!dragging || done) return;
+    const dx = event.clientX - startX.current;
+    if (Math.abs(dx) > 4) moved.current = true;
+    setOffset(Math.min(maxTravel, Math.max(0, startOffset.current + dx)));
   };
 
   const onPointerUp = () => {
-    if (!dragging.current) return;
-    dragging.current = false;
+    if (!dragging) return;
+    setDragging(false);
     if (offset >= maxTravel * 0.82) {
       finish();
+      return;
+    }
+    if (!moved.current && !motionOff()) {
+      // A tap shows which way the knob goes.
+      setOffset(24);
+      later(() => setOffset(0), 180);
       return;
     }
     setOffset(0);
   };
 
   const progress = maxTravel ? offset / maxTravel : 0;
+  const settle = dragging ? 'duration-0' : `duration-300 ease-out ${noMotion}`;
 
   return (
     <div
       ref={trackRef}
-      className="relative h-14 w-full overflow-hidden rounded-full border border-white/30 bg-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-md"
-      role="group"
-      aria-label={label}
+      className="relative h-14 w-full overflow-hidden rounded-full border border-white/30 bg-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-md has-[button:focus-visible]:outline-2 has-[button:focus-visible]:outline-offset-2 has-[button:focus-visible]:outline-[#F5C518]"
     >
       <div
         aria-hidden
-        className="absolute inset-y-0 left-0 rounded-full bg-[#F5C518]/35 transition-[width] duration-75"
+        className={`absolute inset-y-0 left-0 rounded-full bg-[#F5C518]/35 transition-[width] ${settle}`}
         style={{ width: `${Math.max(14, progress * 100)}%` }}
       />
       <p
-        className="pointer-events-none absolute inset-0 flex items-center justify-center px-16 text-sm font-semibold tracking-wide text-white transition-opacity"
+        aria-hidden
+        className="pointer-events-none absolute inset-0 flex items-center justify-center px-16 text-sm font-semibold text-white"
         style={{ opacity: Math.max(0.2, 1 - progress * 1.35) }}
       >
         {label}
@@ -108,19 +134,29 @@ function SlideToAction({
             finish();
           }
         }}
-        className="absolute top-1 left-1 z-10 grid size-12 place-items-center rounded-full bg-[#F5C518] text-[#1a1a1a] shadow-lg transition-transform duration-75 touch-none select-none hover:bg-[#e6b70f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-90"
+        className={`absolute top-1 left-1 z-10 grid size-12 touch-none place-items-center rounded-full bg-[#F5C518] text-[#1a1a1a] shadow-lg outline-none select-none transition-[transform,scale] hover:bg-[#e6b70f] active:scale-95 disabled:opacity-90 ${settle}`}
         style={{ transform: `translateX(${offset}px)` }}
       >
-        <ArrowRight className="size-5" />
+        <ArrowRight className="size-5" strokeWidth={ICON_STROKE} />
       </button>
     </div>
   );
 }
 
 export function CurrentLanding() {
-  const { registrationOpen, goToRegister, goToStatus } = useLandingActions();
+  const { registrationOpen, registrationKnown, goToRegister, goToStatus } = useLandingActions();
   const [index, setIndex] = useState(0);
+  const touchStart = useRef({ x: 0, y: 0 });
   const last = index === SLIDE_COUNT - 1;
+  const pending = registrationKnown ? undefined : true;
+  const hideUntilKnown = registrationKnown ? '' : 'invisible';
+
+  const slideTitles = [
+    'Volunteer at CPHIA 2026 in Addis Ababa',
+    'About the opportunity',
+    'Roles and eligibility',
+    registrationOpen ? 'Start your application' : 'Registration closed',
+  ];
 
   const goNext = useCallback(() => {
     setIndex((value) => Math.min(value + 1, SLIDE_COUNT - 1));
@@ -140,14 +176,18 @@ export function CurrentLanding() {
   }, [goBack, goNext, last]);
 
   const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    event.currentTarget.dataset.x = String(event.changedTouches[0]?.clientX ?? 0);
+    const touch = event.changedTouches[0];
+    touchStart.current = { x: touch?.clientX ?? 0, y: touch?.clientY ?? 0 };
   };
 
   const onTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
-    const start = Number(event.currentTarget.dataset.x ?? 0);
-    const delta = (event.changedTouches[0]?.clientX ?? start) - start;
-    if (delta < -48 && !last) goNext();
-    if (delta > 48) goBack();
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+    const dx = touch.clientX - touchStart.current.x;
+    const dy = touch.clientY - touchStart.current.y;
+    if (Math.abs(dx) <= Math.abs(dy) || Math.abs(dx) <= 48) return;
+    if (dx < 0 && !last) goNext();
+    if (dx > 0) goBack();
   };
 
   return (
@@ -155,17 +195,20 @@ export function CurrentLanding() {
       <div
         aria-hidden
         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: "url('/hero.jpg')" }}
+        style={{ backgroundImage: `url('${event.heroImage}')` }}
       />
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-[#041816]/82 via-[#0b3a34]/76 to-[#041816]/90" />
 
       <div className="relative z-10 mx-auto flex h-full max-w-6xl flex-col px-4 py-4 sm:px-6">
         <header className="flex shrink-0 items-center justify-between gap-3">
-          <CphiaLogo
+          <Link
             href="/"
-            priority
-            className="h-10 w-auto max-w-[170px] object-contain object-left sm:h-12 sm:max-w-[240px]"
-          />
+            aria-label="CPHIA 2026 home"
+            className={`inline-flex min-h-11 items-center gap-2 rounded-lg ${focusRing}`}
+          >
+            <CphiaLogo variant="mark" priority alt="" className="size-10" />
+            <span className="text-base font-semibold text-white">CPHIA 2026</span>
+          </Link>
           <div className="flex shrink-0 items-center gap-2">
             <Link
               href={href('/status')}
@@ -174,26 +217,32 @@ export function CurrentLanding() {
                   requestBrandTransition({ label: 'Checking application status' });
                 }
               }}
-              className="inline-flex h-11 items-center gap-2 rounded-lg bg-white/10 px-3 text-sm font-semibold text-white ring-1 ring-white/30 backdrop-blur-md hover:bg-white/20 sm:px-4"
+              className={`inline-flex h-11 items-center rounded-full bg-white/10 px-3 text-sm font-semibold text-white ring-1 ring-white/30 backdrop-blur-md hover:bg-white/20 active:bg-white/25 sm:px-4 ${pressable} ${focusRing}`}
             >
               Status
             </Link>
             {registrationOpen ? (
               <Link
                 href="/register"
+                aria-hidden={pending}
+                tabIndex={registrationKnown ? undefined : -1}
                 onClick={() => {
                   if (consumePublicFirstTransition()) {
                     requestBrandTransition({ label: 'Opening registration' });
                   }
                 }}
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-white/15 px-4 text-sm font-semibold text-white ring-1 ring-white/35 backdrop-blur-md hover:bg-white/25"
+                className={`inline-flex h-11 items-center gap-2 rounded-full bg-[#F5C518] px-4 text-sm font-semibold text-[#1a1a1a] hover:bg-[#e6b70f] active:bg-[#d9ab0b] ${pressable} ${focusRing} ${hideUntilKnown}`}
               >
                 Register
-                <ArrowRight className="size-4" />
+                <ArrowRight className="hidden size-4 sm:block" strokeWidth={ICON_STROKE} />
               </Link>
             ) : null}
           </div>
         </header>
+
+        <p className="sr-only" aria-live="polite" aria-atomic="true">
+          {`Slide ${index + 1} of ${SLIDE_COUNT}: ${slideTitles[index]}`}
+        </p>
 
         <div
           className="relative mt-4 min-h-0 flex-1 overflow-hidden"
@@ -201,54 +250,60 @@ export function CurrentLanding() {
           onTouchEnd={onTouchEnd}
         >
           <div
-            className="flex h-full transition-transform duration-500 ease-out"
+            className={`flex h-full transition-transform duration-500 ease-out ${noMotion}`}
             style={{ transform: `translateX(-${index * 100}%)` }}
-            aria-live="polite"
           >
-            <section className="flex h-full w-full shrink-0 flex-col justify-center overflow-y-auto pr-1" aria-label="Welcome">
-              <p className="text-xs font-semibold tracking-[0.18em] text-[#F5C518] uppercase">Volunteer opportunity</p>
-              <h1 className="mt-3 max-w-3xl text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl">
-                Volunteer at CPHIA 2026 in Addis Ababa
-              </h1>
-              <p className="mt-4 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
-                {registrationOpen
-                  ? 'Join Africa CDC and the Government of Ethiopia in welcoming 30,000+ health leaders. Register once, on this device, for the CPHIA-26 volunteer cohort.'
-                  : 'Join Africa CDC and the Government of Ethiopia in welcoming 30,000+ health leaders. Volunteer registration for this intake is now closed.'}
-              </p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                {highlights.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <span key={item.label} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-3 text-xs font-medium text-white">
-                      <Icon className="size-3.5" />
-                      {item.label}
-                    </span>
-                  );
-                })}
+            <section className="flex h-full w-full shrink-0 flex-col overflow-y-auto pr-1" aria-label="Welcome">
+              <div className="my-auto">
+                <h1 className="max-w-3xl text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl">
+                  {slideTitles[0]}
+                </h1>
+                <p className="mt-4 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
+                  Join {event.hosts} in welcoming 30,000+ health leaders.{' '}
+                  <span className={hideUntilKnown} aria-hidden={pending}>
+                    {registrationOpen
+                      ? 'Register once, on this device, for the CPHIA-26 volunteer cohort.'
+                      : 'Volunteer registration for this intake is now closed.'}
+                  </span>
+                </p>
+                <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/90">
+                  {highlights.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <li key={item.label} className="inline-flex items-center gap-2">
+                        <Icon aria-hidden className="size-4 shrink-0 text-[#F5C518]" strokeWidth={ICON_STROKE} />
+                        {item.label}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <dl className="mt-6 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-4">
+                  {stats.map(([label, value]) => (
+                    <div key={label} className="rounded-xl border border-white/20 bg-white/10 px-3 py-3 backdrop-blur-sm">
+                      <dt className="text-xs text-white/80">{label}</dt>
+                      <dd className="mt-1 text-lg font-semibold text-[#F5C518]">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
-              <dl className="mt-6 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-4">
-                {stats.map(([label, value]) => (
-                  <div key={label} className="rounded-xl border border-white/20 bg-white/10 px-3 py-3 backdrop-blur-sm">
-                    <dt className="text-[11px] text-white/70">{label}</dt>
-                    <dd className="mt-1 text-lg font-semibold text-[#F5C518]">{value}</dd>
-                  </div>
-                ))}
-              </dl>
             </section>
 
             <section className="h-full w-full shrink-0 overflow-y-auto pr-1" aria-label="About the opportunity">
-              <p className="text-xs font-semibold tracking-[0.18em] text-[#F5C518] uppercase">About the opportunity</p>
-              <h2 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">Be part of a historic public health gathering</h2>
+              <p className="text-sm font-medium text-[#F5C518]">About the opportunity</p>
+              <h2 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
+                Help host Africa’s public health conference
+              </h2>
               <p className="mt-3 max-w-3xl leading-7 text-white/85">
-                The 5th International Conference on Public Health in Africa (CPHIA 2026) convenes under the theme “Africa’s Health Security and Sovereignty.” Volunteers help deliver a world-class experience in Addis Ababa.
+                The {event.edition} ({event.name}) meets under the theme “{event.theme}.” Volunteers keep it running
+                smoothly in Addis Ababa, {event.dates}.
               </p>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 {reasons.map((reason) => {
                   const Icon = reason.icon;
                   return (
-                    <article key={reason.title} className="rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
+                    <article key={reason.title} className="rounded-2xl bg-white/10 p-4 backdrop-blur-sm">
                       <span className="grid size-10 place-items-center rounded-full bg-[#F5C518] text-[#1a1a1a]">
-                        <Icon className="size-5" />
+                        <Icon aria-hidden className="size-5" strokeWidth={ICON_STROKE} />
                       </span>
                       <h3 className="mt-3 text-lg font-semibold">{reason.title}</h3>
                       <p className="mt-1 text-sm leading-6 text-white/80">{reason.text}</p>
@@ -259,57 +314,57 @@ export function CurrentLanding() {
             </section>
 
             <section className="h-full w-full shrink-0 overflow-y-auto pr-1" aria-label="Roles and eligibility">
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Roles and eligibility</h2>
+              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">{slideTitles[2]}</h2>
               <div className="mt-5 grid gap-4 lg:grid-cols-2">
                 <div className="rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
                   <h3 className="text-lg font-semibold">Volunteer roles</h3>
-                  <div className="mt-3 grid gap-2">
+                  <ul className="mt-3 grid gap-1">
                     {roles.map((role) => {
                       const Icon = role.icon;
                       return (
-                        <div key={role.label} className="flex items-center gap-3 rounded-lg border border-white/15 bg-black/15 px-3 py-3 text-sm font-medium">
-                          <Icon className="size-4 shrink-0 text-[#F5C518]" />
+                        <li key={role.label} className="flex items-center gap-3 rounded-lg bg-black/15 px-3 py-3 text-sm font-medium">
+                          <Icon aria-hidden className="size-4 shrink-0 text-[#F5C518]" strokeWidth={ICON_STROKE} />
                           {role.label}
-                        </div>
+                        </li>
                       );
                     })}
-                  </div>
+                  </ul>
                 </div>
                 <div className="rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
                   <h3 className="text-lg font-semibold">Who can apply</h3>
-                  <div className="mt-3 grid gap-2">
+                  <ul className="mt-3 grid gap-1">
                     {eligibility.map((item) => (
-                      <div key={item} className="flex items-start gap-3 rounded-lg border border-white/15 bg-black/15 px-3 py-3 text-sm text-white/85">
-                        <Check className="mt-0.5 size-4 shrink-0 text-[#F5C518]" />
+                      <li key={item} className="flex items-start gap-3 rounded-lg bg-black/15 px-3 py-3 text-sm text-white/85">
+                        <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-[#F5C518]" strokeWidth={ICON_STROKE} />
                         {item}
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
               </div>
             </section>
 
             <section
-              className="flex h-full w-full shrink-0 flex-col items-center justify-center overflow-y-auto px-2 text-center"
-              aria-label={registrationOpen ? 'Start your application' : 'Registration closed'}
+              className="flex h-full w-full shrink-0 flex-col overflow-y-auto px-2 text-center"
+              aria-label={slideTitles[3]}
             >
-              <p className="text-xs font-semibold tracking-[0.18em] text-[#F5C518] uppercase">CPHIA 2026 volunteers</p>
-              <h2 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight sm:text-5xl">
-                {registrationOpen
-                  ? 'Ready to represent Ethiopia and the continent?'
-                  : 'Registration is closed'}
-              </h2>
-              <p className="mt-4 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
-                {registrationOpen
-                  ? 'Applications close soon. Slide below to continue to registration for the CPHIA-26 volunteer cohort. Already applied? Check your status anytime.'
-                  : 'We are no longer accepting new volunteer applications. Already applied? Check your status with your registration ID and phone number.'}
-              </p>
+              <div className={`my-auto flex flex-col items-center ${hideUntilKnown}`} aria-hidden={pending}>
+                <p className="text-sm font-medium text-[#F5C518]">CPHIA 2026 volunteers</p>
+                <h2 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight sm:text-5xl">
+                  {registrationOpen ? 'Ready to represent Ethiopia and the continent?' : 'Registration is closed'}
+                </h2>
+                <p className="mt-4 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
+                  {registrationOpen
+                    ? 'Slide below to continue to registration for the CPHIA-26 volunteer cohort. Already applied? Check your status anytime.'
+                    : 'We are no longer accepting new volunteer applications. Already applied? Check your status with your registration ID and phone number.'}
+                </p>
+              </div>
             </section>
           </div>
         </div>
 
-        <div className="mt-4 grid shrink-0 gap-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-          <div className="flex items-center justify-center gap-2" aria-label="Slide progress">
+        <div className="mt-2 grid shrink-0 gap-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-center justify-center" role="group" aria-label="Slide progress">
             {Array.from({ length: SLIDE_COUNT }, (_, dot) => (
               <button
                 key={dot}
@@ -317,51 +372,60 @@ export function CurrentLanding() {
                 aria-label={`Go to slide ${dot + 1}`}
                 aria-current={dot === index ? 'true' : undefined}
                 onClick={() => setIndex(dot)}
-                className={`h-2.5 rounded-full transition-all ${dot === index ? 'w-8 bg-[#F5C518]' : 'w-2.5 bg-white/45'}`}
-              />
+                className={`group grid h-11 min-w-11 place-items-center rounded-full ${focusRing}`}
+              >
+                <span
+                  aria-hidden
+                  className={`block h-2.5 rounded-full transition-[width,background-color] duration-300 ease-out group-active:scale-90 ${noMotion} ${
+                    dot === index ? 'w-8 bg-[#F5C518]' : 'w-2.5 bg-white/45 group-hover:bg-white/70'
+                  }`}
+                />
+              </button>
             ))}
           </div>
           {last ? (
-            registrationOpen ? (
-              <div className="grid gap-2">
-                <SlideToAction label="Slide to start your application" onComplete={goToRegister} />
+            <div className={hideUntilKnown} aria-hidden={pending}>
+              {registrationOpen ? (
+                <div className="grid gap-2">
+                  <SlideToAction label="Slide to start your application" onComplete={goToRegister} />
+                  <button
+                    type="button"
+                    onClick={goToStatus}
+                    className={`inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-white/25 text-sm font-semibold text-white/90 hover:bg-white/10 active:bg-white/15 ${pressable} ${focusRing}`}
+                  >
+                    Already applied? Check status
+                    <ArrowRight aria-hidden className="size-4" strokeWidth={ICON_STROKE} />
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
                   onClick={goToStatus}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-transparent text-sm font-semibold text-white/90 hover:bg-white/10"
+                  className={`inline-flex h-14 w-full items-center justify-center gap-2 rounded-full border border-white/30 bg-white/10 text-sm font-semibold text-white backdrop-blur-md hover:bg-white/15 active:bg-white/20 ${pressable} ${focusRing}`}
                 >
-                  Already applied? Check status
-                  <ArrowRight className="size-4" />
+                  Check application status
+                  <ArrowRight aria-hidden className="size-4" strokeWidth={ICON_STROKE} />
                 </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={goToStatus}
-                className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full border border-white/30 bg-white/10 text-sm font-semibold text-white backdrop-blur-md hover:bg-white/15"
-              >
-                Check application status
-                <ArrowRight className="size-4" />
-              </button>
-            )
+              )}
+            </div>
           ) : (
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={goBack}
                 disabled={index === 0}
-                className="inline-flex h-12 items-center gap-2 rounded-lg border border-white/40 bg-white/10 px-4 text-sm font-semibold text-white backdrop-blur-md hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+                className={`inline-flex h-12 items-center gap-2 rounded-full border border-white/40 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur-md hover:bg-white/20 active:bg-white/25 disabled:cursor-not-allowed disabled:opacity-40 ${pressable} ${focusRing}`}
               >
-                <ArrowLeft className="size-4" />
+                <ArrowLeft aria-hidden className="size-4" strokeWidth={ICON_STROKE} />
                 Back
               </button>
               <button
                 type="button"
                 onClick={goNext}
-                className="inline-flex h-12 items-center gap-2 rounded-lg bg-[#F5C518] px-4 text-sm font-semibold text-[#1a1a1a] hover:bg-[#e6b70f]"
+                className={`inline-flex h-12 items-center gap-2 rounded-full bg-[#F5C518] px-5 text-sm font-semibold text-[#1a1a1a] hover:bg-[#e6b70f] active:bg-[#d9ab0b] ${pressable} ${focusRing}`}
               >
                 Next
-                <ArrowRight className="size-4" />
+                <ArrowRight aria-hidden className="size-4" strokeWidth={ICON_STROKE} />
               </button>
             </div>
           )}
