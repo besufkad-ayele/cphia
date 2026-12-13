@@ -1,4 +1,4 @@
-/* 02 Soft, scoped under .v-02. CPHIA teal and gold by default; lab tokens override. */
+/* 02 Soft, scoped under .v-02. Teal and gold by default; lab tokens override. */
 .v-02{
   --forest:var(--lab-forest,#186059);
   --forest-deep:var(--lab-forest-deep,#041816);
@@ -108,7 +108,8 @@
 }
 .v-02 .nav.is-solid{background:color-mix(in srgb,var(--paper) 84%,transparent);color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 7%,transparent),0 20px 40px -24px color-mix(in srgb,var(--ink) 25%,transparent)}
 .v-02 .brand{display:flex;align-items:center;gap:.6rem;min-height:44px;text-decoration:none;font-weight:600;font-size:var(--fs-sm);line-height:1.1;min-width:0;border-radius:999px}
-.v-02 .brand .brand-mark{width:2.25rem;height:2.25rem;flex:none;border-radius:50%;background:#fff;padding:2px}
+.v-02 .brand .brand-mark{width:2.25rem;height:2.25rem;flex:none;border-radius:50%;background:#fff;padding:3px;object-fit:contain}
+.v-02 .brand span{max-width:6.5rem}
 .v-02 .nav-links{display:flex;gap:1.5rem;font-size:var(--fs-sm)}
 .v-02 .nav-links a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;opacity:.85;transition:opacity .3s var(--ease-soft)}
 .v-02 .nav-cta{min-height:44px;padding:.6rem 1.15rem;font-size:var(--fs-sm)}
@@ -143,6 +144,7 @@
 .v-02.menu-open .menu li:nth-child(2) a{transition-delay:.06s}
 .v-02.menu-open .menu li:nth-child(3) a{transition-delay:.12s}
 .v-02.menu-open .menu li:nth-child(4) a{transition-delay:.18s}
+.v-02.menu-open .menu li:nth-child(5) a{transition-delay:.24s}
 .v-02 .menu-ctas{margin-top:2.5rem;display:flex;flex-wrap:wrap;align-items:center;gap:1.25rem 1.75rem}
 
 /* ---------- hero ---------- */
@@ -230,6 +232,29 @@ html[data-motion="off"] .v-02.is-ready .reveal:not(.in){opacity:1;transform:none
 .v-02 .tile-label{margin-top:.9rem;font-size:var(--fs-md);color:color-mix(in srgb,var(--paper) 80%,transparent);max-width:26ch}
 .v-02 .tile-meta{font-size:var(--fs-sm);color:color-mix(in srgb,var(--gold) 85%,transparent)}
 .v-02 .tile-wide{grid-column:span 2}
+.v-02 .stats-foot{position:relative;margin-top:clamp(2rem,4vw,3rem);font-size:var(--fs-md);color:color-mix(in srgb,var(--paper) 80%,transparent);overflow-wrap:anywhere}
+
+/* ---------- recent work: photo plates with a caption card laid over the corner ---------- */
+.v-02 .work-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr));gap:clamp(2.5rem,5vw,4rem) clamp(1.5rem,3vw,2.5rem);margin-top:clamp(3rem,6vw,5rem)}
+.v-02 .work-grid:is([data-count="1"],[data-count="2"]){grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))}
+.v-02 .work-grid[data-count="1"]{max-width:46rem}
+.v-02 .work-card{position:relative;min-width:0;display:flex;flex-direction:column}
+.v-02 .work-photo{position:relative}
+.v-02 .work-photo::before{ /* the plate underneath, same move as the stat tiles */
+  content:"";position:absolute;inset:1rem -.75rem -.75rem 1rem;border-radius:var(--r-tile);
+  background:color-mix(in srgb,var(--gold) 14%,var(--paper));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold-700) 14%,transparent);
+}
+.v-02 .work-photo img{position:relative;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--r-tile);background:var(--sunken);
+  box-shadow:0 40px 70px -45px color-mix(in srgb,var(--forest-deep) 55%,transparent)}
+.v-02 .work-cap{position:relative;margin:-3.5rem 0 0 clamp(1rem,8%,2.5rem);padding:1.25rem 1.4rem 1.35rem;border-radius:1.1rem;background:#fff;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 5%,transparent),0 30px 60px -36px color-mix(in srgb,var(--ink) 35%,transparent)}
+.v-02 .work-short{display:block;font-size:var(--fs-sm);font-weight:600;color:var(--bronze)}
+.v-02 .work-cap h3{margin-top:.35rem;font-size:clamp(1.3rem,2.2vw,1.6rem);line-height:1.15;color:var(--forest)}
+.v-02 .work-meta{margin-top:.6rem;font-size:var(--fs-md);color:var(--ink-700)}
+.v-02 .work-fact{margin-top:.2rem;font-family:var(--serif);font-style:italic;font-size:var(--fs-lg);color:var(--forest)}
+@media (min-width:961px){
+  .v-02 .work-grid:not([data-count="1"]) .work-card:nth-child(even){margin-top:4.5rem}
+}
 
 /* ---------- how it works ---------- */
 .v-02 .journey{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:clamp(3rem,8vw,8rem);align-items:start;margin-top:clamp(3rem,6vw,5rem)}
@@ -316,8 +341,8 @@ html[data-motion="off"] .v-02.is-ready .tile .num span{opacity:1;transform:none}
 .v-02 .sched{border-radius:1rem;background:var(--forest-deep);color:var(--paper);padding:.85rem .9rem;display:flex;flex-direction:column;gap:.5rem}
 .v-02 .sched-head{font-size:var(--m-xs);color:color-mix(in srgb,var(--gold) 85%,transparent)}
 .v-02 .sched-row{display:grid;grid-template-columns:4.6rem 1fr;gap:.5rem;align-items:baseline}
-.v-02 .sched-row time{font-family:var(--serif);font-size:.98rem;color:var(--gold-200);white-space:nowrap}
 .v-02 .sched-row span{font-size:var(--m-sm);color:color-mix(in srgb,var(--paper) 80%,transparent)}
+.v-02 .sched-row .sched-k{font-family:var(--serif);font-size:.98rem;color:var(--gold-200);white-space:nowrap}
 .v-02 .dots{display:flex;justify-content:center;margin-top:.75rem}
 .v-02 .dots button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
 .v-02 .dots i{width:.4rem;height:.4rem;border-radius:999px;background:color-mix(in srgb,var(--ink-500) 55%,var(--paper));transition:transform .5s var(--ease-soft),background-color .5s var(--ease-soft)}
