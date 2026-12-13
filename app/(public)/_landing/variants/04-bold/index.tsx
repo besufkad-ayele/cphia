@@ -14,6 +14,8 @@ const WORDS = [event.name, 'Africa’s health security', 'health sovereignty', '
 const OPENS = Date.parse('2026-11-23T09:00:00+03:00');
 const CLOSES = Date.parse('2026-11-28T00:00:00+03:00');
 
+const SERVE = `Serve in ${event.city.split(',')[0]}, 21–27 November 2026.`;
+
 const FACTS = [
   event.dates,
   `${event.venue}, ${event.city}`,
@@ -25,7 +27,7 @@ const FACTS = [
 
 const STEPS = [
   { icon: Smartphone, title: 'Register on this device', text: 'Fill in the form right here. One registration, one device, one person.' },
-  { icon: IdCard, title: 'Get your registration ID', text: 'You get an ID when you finish. Keep it, you need it to check where you stand.' },
+  { icon: IdCard, title: 'Get your registration ID', text: 'You get an ID when you finish. Keep it. You need it to check where you stand.' },
   { icon: BadgeCheck, title: 'Check your status', text: 'Come back any time with your registration ID and phone number to see your application.' },
   { icon: CalendarCheck, title: 'Serve 21–27 Nov in Addis', text: `Join the volunteer team at the ${event.venue} for the week of the conference.` },
 ];
@@ -74,7 +76,7 @@ function EventPanel() {
     <aside className="event" aria-label="Conference dates and countdown">
       <div className="event-head">
         <span className="live">
-          <span className="dot" />
+          <span className={'dot' + (phase === 'during' ? ' ping' : '')} />
           {phase === 'during' ? 'Happening now' : phase === 'after' ? 'CPHIA 2026 has ended' : 'Opening day in'}
         </span>
         <span className="mono">{clock}</span>
@@ -112,7 +114,10 @@ function EventPanel() {
 }
 
 export default function Variant() {
-  const { registrationOpen, goToRegister, goToStatus } = useLandingActions();
+  const { registrationOpen, registrationKnown, goToRegister, goToStatus } = useLandingActions();
+  /* Until the registration check answers, CTA slots hold their space but stay invisible. */
+  const slot = registrationKnown ? {} : { 'aria-hidden': true };
+  const pending = registrationKnown ? '' : ' pending';
   const root = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
   const howRef = useRef<HTMLElement>(null);
@@ -120,7 +125,7 @@ export default function Variant() {
   const barRef = useRef<HTMLElement>(null);
 
   const [solid, setSolid] = useState(false);
-  const [rot, setRot] = useState<{ i: number; phase: '' | 'out' | 'pre' }>({ i: 0, phase: '' });
+  const [word, setWord] = useState({ cur: 0, prev: -1 });
   const [active, setActive] = useState(0);
 
   useEffect(() => {
@@ -133,28 +138,26 @@ export default function Variant() {
     };
   }, []);
 
-  /* Rotating word under the wordmark */
+  /* Rotating word under the wordmark: one pass through the words, then rest on the first */
   useEffect(() => {
     if (motionOff()) return;
-    const timeouts: number[] = [];
-    const frames: number[] = [];
-    const interval = window.setInterval(() => {
-      setRot((r) => ({ ...r, phase: 'out' }));
-      timeouts.push(
-        window.setTimeout(() => {
-          setRot((r) => ({ i: (r.i + 1) % WORDS.length, phase: 'pre' }));
-          frames.push(
-            requestAnimationFrame(() => {
-              frames.push(requestAnimationFrame(() => setRot((r) => ({ ...r, phase: '' }))));
-            }),
-          );
-        }, 380),
-      );
-    }, 2800);
+    let step = 0;
+    let t = 0;
+    const tick = () => {
+      if (document.hidden) return;
+      step += 1;
+      setWord((w) => ({ cur: step % WORDS.length, prev: w.cur }));
+      if (step < WORDS.length) t = window.setTimeout(tick, 2800);
+    };
+    const onVisible = () => {
+      clearTimeout(t);
+      if (!document.hidden && step < WORDS.length) t = window.setTimeout(tick, 2800);
+    };
+    t = window.setTimeout(tick, 2800);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
-      clearInterval(interval);
-      timeouts.forEach(clearTimeout);
-      frames.forEach(cancelAnimationFrame);
+      clearTimeout(t);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 
@@ -226,21 +229,25 @@ export default function Variant() {
       return () => how.classList.remove('static');
     }
 
+    /* The section's height comes from CSS (svh + --dist), so only the track distance is measured here,
+       and only when the width changes: height-only resizes are the mobile URL bar. */
+    const sticky = track.parentElement as HTMLElement;
     let dist = 0;
+    let width = -1;
     let raf = 0;
     let alive = true;
     const update = () => {
       raf = 0;
       const r = how.getBoundingClientRect();
-      const span = how.offsetHeight - window.innerHeight;
+      const span = how.offsetHeight - sticky.offsetHeight;
       const p = span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0;
       track.style.transform = `translate3d(${(-p * dist).toFixed(1)}px,0,0)`;
       bar.style.transform = `scaleX(${p.toFixed(4)})`;
     };
-    const size = () => {
-      if (!alive) return;
-      dist = Math.max(0, track.scrollWidth - window.innerWidth);
-      how.style.height = window.innerHeight + dist + 'px';
+    const size = (force?: unknown) => {
+      if (!alive || (force !== true && window.innerWidth === width)) return;
+      width = window.innerWidth;
+      dist = Math.max(0, track.scrollWidth - width);
       update();
     };
     const onScroll = () => {
@@ -249,15 +256,14 @@ export default function Variant() {
 
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', size);
-    document.fonts?.ready.then(size);
-    size();
+    document.fonts?.ready.then(() => size(true));
+    size(true);
 
     return () => {
       alive = false;
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', size);
       if (raf) cancelAnimationFrame(raf);
-      how.style.height = '';
       track.style.transform = '';
       bar.style.transform = '';
     };
@@ -267,10 +273,10 @@ export default function Variant() {
   const [big, ...rest] = STATS;
 
   const ctas = registrationOpen ? (
-    <div className="ctas">
+    <div className={'ctas' + pending} {...slot}>
       <button type="button" className="btn btn-gold" onClick={goToRegister}>
         Apply to volunteer
-        <ArrowRight size={18} aria-hidden />
+        <ArrowRight size={20} strokeWidth={1.75} aria-hidden />
       </button>
       <button type="button" className="btn btn-ghost" onClick={goToStatus}>
         Already applied? Check status
@@ -280,7 +286,7 @@ export default function Variant() {
     <div className="ctas">
       <button type="button" className="btn btn-gold" onClick={goToStatus}>
         Check application status
-        <ArrowRight size={18} aria-hidden />
+        <ArrowRight size={20} strokeWidth={1.75} aria-hidden />
       </button>
     </div>
   );
@@ -289,7 +295,7 @@ export default function Variant() {
     <div className="v-04" ref={root}>
       <link
         rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800;900&family=Geist+Mono:wght@400;500&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800;900&family=Geist+Mono&display=swap"
         precedence="default"
       />
 
@@ -310,7 +316,7 @@ export default function Variant() {
               Status
             </button>
             {registrationOpen ? (
-              <button type="button" className="btn btn-gold" onClick={goToRegister}>
+              <button type="button" className={'btn btn-gold' + pending} onClick={goToRegister} {...slot}>
                 Register
               </button>
             ) : null}
@@ -336,13 +342,22 @@ export default function Variant() {
             </h1>
             <div className="hero-grid">
               <div>
-                <p className="for" aria-hidden="true">
-                  for <span className={'rot' + (rot.phase ? ' ' + rot.phase : '')}>{WORDS[rot.i]}</span>
+                <p className="for">
+                  <span className="sr-only">for {event.name} and Africa’s health security</span>
+                  <span aria-hidden="true">
+                    for{' '}
+                    <span className="rot">
+                      {WORDS.map((w, i) => (
+                        <span className={'w' + (i === word.cur ? ' on' : i === word.prev ? ' was' : '')} key={w}>
+                          {w}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
                 </p>
                 <p className="hero-sub">
-                  {registrationOpen
-                    ? `Join ${event.hosts} in welcoming 30,000+ health leaders to ${event.city.split(',')[0]}. Register once, on this device, for the CPHIA-26 volunteer cohort.`
-                    : `Join ${event.hosts} in welcoming 30,000+ health leaders. Volunteer registration for this intake is now closed.`}
+                  Join {event.hosts} in welcoming {stats[0][1]} health leaders to {event.city.split(',')[0]},{' '}
+                  {event.dates}.
                 </p>
                 {ctas}
               </div>
@@ -430,16 +445,14 @@ export default function Variant() {
                 <br />
                 <span className="light">to show up.</span>
               </h2>
-              <figure className="preview" aria-live="polite">
+              <figure className="preview">
                 <span className="preview-n mono">
                   {pad(active + 1)} / {pad(roles.length)}
                 </span>
-                <ActiveIcon className="preview-icon" aria-hidden strokeWidth={1.4} key={active} />
+                <ActiveIcon className="preview-icon" aria-hidden strokeWidth={1.75} key={active} />
                 <figcaption>
                   <strong>{roles[active].label}</strong>
-                  <span>
-                    {event.city}, 21–27 November 2026
-                  </span>
+                  <span>{SERVE}</span>
                 </figcaption>
               </figure>
             </div>
@@ -452,15 +465,22 @@ export default function Variant() {
                       type="button"
                       aria-pressed={active === i}
                       onClick={() => setActive(i)}
-                      onPointerEnter={() => setActive(i)}
                       onFocus={() => setActive(i)}
                     >
                       <span className="n mono">{pad(i + 1)}</span>
                       <span className="ic">
-                        <Icon size={22} aria-hidden />
+                        <Icon size={24} strokeWidth={1.75} aria-hidden />
                       </span>
                       <span className="t">{role.label}</span>
                     </button>
+                    <div className="role-panel">
+                      <div>
+                        <Icon className="role-panel-icon" strokeWidth={1.75} aria-hidden />
+                        <p>
+                          Role {pad(i + 1)} of {pad(roles.length)}. {SERVE}
+                        </p>
+                      </div>
+                    </div>
                   </li>
                 );
               })}
@@ -488,7 +508,7 @@ export default function Variant() {
                       {pad(i + 1)}
                     </span>
                     <span className="step-icon" aria-hidden="true">
-                      <Icon size={30} strokeWidth={1.6} />
+                      <Icon size={24} strokeWidth={1.75} />
                     </span>
                     <div>
                       <h3>{step.title}</h3>
@@ -521,7 +541,7 @@ export default function Variant() {
                   const Icon = reason.icon;
                   return (
                     <li key={reason.title}>
-                      <Icon size={20} aria-hidden />
+                      <Icon size={20} strokeWidth={1.75} aria-hidden />
                       <div>
                         <b>{reason.title}</b>
                         <span>{reason.text}</span>
@@ -540,7 +560,7 @@ export default function Variant() {
                 {eligibility.map((item) => (
                   <li key={item}>
                     <span className="tick">
-                      <Check size={16} aria-hidden />
+                      <Check size={16} strokeWidth={1.75} aria-hidden />
                     </span>
                     {item}
                   </li>
@@ -552,12 +572,12 @@ export default function Variant() {
 
         <section className="final" id="join" aria-labelledby="v04-final-title">
           <div className="wrap">
-            <h2 className="h2 rv" id="v04-final-title">
+            <h2 className={'h2 rv' + pending} id="v04-final-title">
               {registrationOpen ? 'Ready to represent Ethiopia and the continent?' : 'Registration is closed.'}
             </h2>
-            <p className="lede rv">
+            <p className={'lede rv' + pending} {...slot}>
               {registrationOpen
-                ? 'Register once, on this device, for the CPHIA-26 volunteer cohort. Already applied? Check your status any time.'
+                ? 'Register once, on this device, to join the CPHIA-26 volunteer cohort. Already applied? Check your status any time.'
                 : 'We are no longer accepting new volunteer applications. Already applied? Check your status with your registration ID and phone number.'}
             </p>
             <div className="rv">{ctas}</div>
@@ -589,7 +609,7 @@ export default function Variant() {
               <h4>Your application</h4>
               <ul>
                 {registrationOpen ? (
-                  <li>
+                  <li className={pending.trim() || undefined} {...slot}>
                     <button type="button" onClick={goToRegister}>Register</button>
                   </li>
                 ) : null}

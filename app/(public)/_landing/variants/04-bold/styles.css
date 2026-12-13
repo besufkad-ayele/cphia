@@ -22,8 +22,9 @@
   --gut: clamp(1rem, 4vw, 3rem);
   --band: clamp(4.5rem, 10vw, 8rem);
   --r-btn: var(--lab-radius-btn, 999px);
-  --r-tile: var(--lab-radius-card, 18px);
   --r-panel: var(--lab-radius-card, 28px);
+  --r-tile: calc(var(--r-panel) * .6);
+  --head: 68px;
   --r-ic: 12px;
 
   min-height: 100dvh;
@@ -42,6 +43,9 @@
 .v-04 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer }
 .v-04 h1, .v-04 h2, .v-04 h3, .v-04 h4, .v-04 p, .v-04 figure, .v-04 dl, .v-04 dd { margin: 0 }
 .v-04 :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
+.v-04 .ticker :focus-visible, .v-04 .impact :focus-visible, .v-04 .roles :focus-visible, .v-04 .checklist :focus-visible { outline-color: var(--forest) }
+.v-04 .pending { visibility: hidden }
+.v-04 :is(#roles, #how, #apply, #join) { scroll-margin-top: calc(var(--head) + 16px) }
 .v-04 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0 }
 .v-04 .wrap { width: 100%; max-width: 1400px; margin: 0 auto; padding: 0 var(--gut) }
 .v-04 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums }
@@ -50,7 +54,7 @@
 .v-04 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; min-height: 48px; padding: .8rem 1.4rem; border-radius: var(--r-btn); font-weight: 600; font-size: 1rem; text-decoration: none; border: 1.5px solid transparent; transition: background-color .2s var(--ease-ui), color .2s var(--ease-ui), border-color .2s var(--ease-ui), transform .15s var(--ease-ui) }
 .v-04 .btn:active { transform: scale(.98) }
 .v-04 .btn svg { transition: transform .3s var(--ease) }
-.v-04 .btn:hover svg { transform: translateX(3px) }
+@media (hover: hover) { .v-04 .btn:hover svg { transform: translateX(3px) } }
 .v-04 .btn-gold { background: var(--gold); color: #14110b; box-shadow: 0 8px 24px color-mix(in srgb, var(--gold) 26%, transparent) }
 .v-04 .btn-gold:hover { background: color-mix(in srgb, var(--gold) 88%, #ffffff) }
 .v-04 .btn-ghost { border-color: color-mix(in srgb, var(--cream-hi) 45%, transparent); color: var(--cream-hi) }
@@ -59,16 +63,17 @@
 /* Header */
 .v-04 .site-head { position: fixed; inset: 0 0 auto 0; z-index: 50; color: var(--cream-hi); transition: background-color .5s var(--ease), box-shadow .5s var(--ease) }
 .v-04 .site-head.solid { background-color: color-mix(in srgb, var(--forest-950) 94%, transparent); box-shadow: 0 1px 0 color-mix(in srgb, var(--cream-hi) 8%, transparent) }
-.v-04 .head-in { display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: 68px }
-.v-04 .brand { display: flex; align-items: center; gap: .7rem; text-decoration: none; min-width: 0 }
+.v-04 .head-in { display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: var(--head) }
+.v-04 .brand { display: flex; align-items: center; gap: .7rem; min-height: 44px; text-decoration: none; min-width: 0 }
 .v-04 .brand img { width: 40px; height: 40px; flex: none }
 .v-04 .brand b { font-family: var(--display); font-weight: 700; font-size: 1rem; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap }
 .v-04 .brand b span { display: block; font-weight: 400; font-size: .78rem; opacity: .7; letter-spacing: 0 }
 .v-04 .nav { display: flex; align-items: center; gap: 1.5rem }
-.v-04 .nav a.link, .v-04 .nav .link-btn { text-decoration: none; font-size: .95rem; opacity: .82; transition: opacity .2s var(--ease-ui) }
+.v-04 .nav a.link, .v-04 .nav .link-btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-size: .95rem; opacity: .88; transition: opacity .2s var(--ease-ui) }
 .v-04 .nav a.link:hover, .v-04 .nav .link-btn:hover { opacity: 1 }
-.v-04 .nav .link-btn { min-height: 40px; font-weight: 500 }
-.v-04 .nav .btn { min-height: 40px; padding: .5rem 1.1rem; font-size: .92rem }
+.v-04 .nav a.link:active, .v-04 .nav .link-btn:active { opacity: .7 }
+.v-04 .nav .link-btn { font-weight: 500 }
+.v-04 .nav .btn { min-height: 44px; padding: .5rem 1.1rem; font-size: .92rem }
 @media (max-width: 860px) { .v-04 .nav a.link { display: none } .v-04 .nav { gap: 1rem } }
 @media (max-width: 420px) { .v-04 .brand b { display: none } }
 
@@ -76,7 +81,7 @@
 .v-04 .hero { position: relative; min-height: 100vh; min-height: 100dvh; background: var(--forest-950); color: var(--cream-hi); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; isolation: isolate }
 .v-04 .hero-photo { position: absolute; inset: 0; z-index: 0; overflow: hidden }
 .v-04 .hero-photo img { position: relative; z-index: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; transform: scale(1.02); transition: transform 20s linear }
-.v-04 .hero:hover .hero-photo img { transform: scale(1.1) }
+@media (hover: hover) { .v-04 .hero:hover .hero-photo img { transform: scale(1.1) } }
 .v-04 .hero-photo::before, .v-04 .hero-photo::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none }
 .v-04 .hero-photo::before {
   background:
@@ -93,31 +98,35 @@
 }
 .v-04 .wordmark .l { display: inline-block; transition: transform .5s var(--ease), color .5s var(--ease); will-change: transform }
 .v-04 .wordmark .l i { display: inline-block; font-style: normal; animation: v04-rise 1.1s var(--ease) both; animation-delay: calc(var(--i) * 55ms + 120ms) }
-.v-04 .wordmark .l:hover { color: var(--gold); transform: translateY(-4px) scale(1.1) }
-.v-04 .wordmark .l:hover + .l, .v-04 .wordmark .l:has(+ .l:hover) { transform: translateY(-2px) scale(1.04) }
+@media (hover: hover) {
+  .v-04 .wordmark .l:hover { color: var(--gold); transform: translateY(-4px) scale(1.1) }
+  .v-04 .wordmark .l:hover + .l, .v-04 .wordmark .l:has(+ .l:hover) { transform: translateY(-2px) scale(1.04) }
+}
 @keyframes v04-rise { from { transform: translateY(60%); opacity: 0 } to { transform: none; opacity: 1 } }
 .v-04 .hero-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 2.5rem; align-items: end }
 .v-04 .for { display: block; font-family: var(--display); font-weight: 300; font-size: clamp(1.7rem, 4.6vw, 3.8rem); line-height: 1.06; letter-spacing: -.03em; margin: 0 }
-.v-04 .rot { display: inline-block; font-weight: 800; color: var(--gold); transition: opacity .35s var(--ease-ui), transform .45s var(--ease) }
-.v-04 .rot.out { opacity: 0; transform: translateY(.3em) }
-.v-04 .rot.pre { opacity: 0; transform: translateY(-.3em); transition: none }
+/* Every word sits in one grid cell, so the rotor always reserves the widest and tallest word */
+.v-04 .rot { display: inline-grid; vertical-align: top; font-weight: 800; color: var(--gold) }
+.v-04 .rot .w { grid-area: 1 / 1; opacity: 0; transform: translateY(-.3em); transition: opacity .35s var(--ease-ui), transform .4s var(--ease) }
+.v-04 .rot .w.was { transform: translateY(.3em) }
+.v-04 .rot .w.on { opacity: 1; transform: none }
 .v-04 .hero-sub { max-width: 46ch; font-size: clamp(1.02rem, 1.6vw, 1.2rem); color: color-mix(in srgb, var(--cream-hi) 84%, transparent); margin: 1.1rem 0 1.75rem }
 .v-04 .ctas { display: flex; flex-wrap: wrap; gap: .75rem }
 
 /* Event panel */
 .v-04 .event { justify-self: end; width: min(100%, 420px); border-radius: var(--r-tile); border: 1px solid rgba(255,255,255,.14); background: color-mix(in srgb, var(--forest-950) 40%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); padding: 1.2rem 1.3rem 1.15rem }
-.v-04 .event-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: .88rem; color: color-mix(in srgb, var(--cream-hi) 72%, transparent) }
+.v-04 .event-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: .88rem; color: color-mix(in srgb, var(--cream-hi) 80%, transparent) }
 .v-04 .live { display: inline-flex; align-items: center; gap: .45rem; color: var(--gold); font-weight: 600 }
 .v-04 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); position: relative; flex: none }
-.v-04 .dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: v04-ping 1.8s var(--ease-ui) infinite }
+.v-04 .dot.ping::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: v04-ping 1.8s var(--ease-ui) infinite }
 @keyframes v04-ping { from { transform: scale(1); opacity: .7 } to { transform: scale(3); opacity: 0 } }
 .v-04 .count { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin-top: .9rem }
 .v-04 .count strong { display: block; font-family: var(--display); font-weight: 900; font-size: clamp(1.7rem, 3.2vw, 2.5rem); line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--cream-hi) }
-.v-04 .count span { font-size: .8rem; color: color-mix(in srgb, var(--cream-hi) 62%, transparent) }
+.v-04 .count span { font-size: .8rem; color: color-mix(in srgb, var(--cream-hi) 80%, transparent) }
 .v-04 .event-note { margin-top: .9rem; font-size: 1.02rem; line-height: 1.4; color: var(--cream-hi) }
 .v-04 .event-facts { margin-top: 1rem; padding-top: .9rem; border-top: 1px solid rgba(255,255,255,.12); display: grid; gap: .55rem }
 .v-04 .event-facts div { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: .75rem; font-size: .9rem }
-.v-04 .event-facts dt { color: color-mix(in srgb, var(--cream-hi) 55%, transparent) }
+.v-04 .event-facts dt { color: color-mix(in srgb, var(--cream-hi) 78%, transparent) }
 .v-04 .event-facts dd { color: var(--cream-hi) }
 @media (max-width: 860px) { .v-04 .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 1.75rem } .v-04 .event { justify-self: start } }
 
@@ -136,7 +145,7 @@
 .v-04 .ticker-label { flex: none; display: flex; align-items: center; gap: .5rem; padding: 1rem var(--gut); background: var(--cream); font-weight: 700; font-size: .9rem; color: var(--forest); position: relative; z-index: 1; box-shadow: 12px 0 16px -6px var(--cream) }
 .v-04 .ticker-label .dot { background: var(--forest) }
 .v-04 .ticker-track { display: flex; width: max-content; animation: v04-marquee 60s linear infinite }
-.v-04 .ticker:hover .ticker-track { animation-play-state: paused }
+@media (hover: hover) { .v-04 .ticker:hover .ticker-track { animation-play-state: paused } }
 .v-04 .ticker-item { display: flex; align-items: center; gap: .75rem; padding: 1rem 2.25rem 1rem 0; white-space: nowrap; font-size: .95rem; color: var(--ink-2) }
 .v-04 .ticker-item::before { content: ""; width: 6px; height: 6px; transform: rotate(45deg); background: var(--gold); flex: none }
 @keyframes v04-marquee { from { transform: translate3d(0, 0, 0) } to { transform: translate3d(-50%, 0, 0) } }
@@ -164,7 +173,7 @@
 .v-04 .stat-b { grid-column: 6 / span 3; margin-top: 5rem }
 .v-04 .stat-c { grid-column: 10 / span 3 }
 .v-04 .stat-a .num, .v-04 .stat-b .num, .v-04 .stat-c .num { font-size: clamp(2.6rem, 5.4vw, 4.75rem) }
-.v-04 .stat-c .num { color: var(--bronze) }
+.v-04 .stat-c .num { color: color-mix(in srgb, var(--bronze) 72%, var(--ink)) }
 @media (max-width: 860px) {
   .v-04 .impact-grid { grid-template-columns: minmax(0, 1fr) }
   .v-04 .impact-intro, .v-04 .stat-big, .v-04 .stat-a, .v-04 .stat-b, .v-04 .stat-c { grid-column: 1 / -1; margin-top: 0 }
@@ -174,12 +183,12 @@
 .v-04 .roles { padding: 0 0 var(--band) }
 .v-04 .roles-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 5rem); align-items: start }
 .v-04 .roles-side { position: sticky; top: 96px }
-.v-04 .preview { position: relative; margin-top: 2rem; aspect-ratio: 4 / 4.4; border-radius: var(--r-panel); overflow: hidden; background: radial-gradient(120% 90% at 85% 10%, color-mix(in srgb, var(--forest) 70%, transparent), transparent 60%), var(--forest-950); color: var(--cream-hi); display: flex; flex-direction: column; justify-content: space-between; padding: clamp(1.25rem, 3vw, 2rem) }
+.v-04 .preview { position: relative; margin-top: 2rem; aspect-ratio: 4 / 4.4; border-radius: var(--r-panel); overflow: hidden; background: color-mix(in srgb, var(--forest) 28%, var(--forest-950)); color: var(--cream-hi); display: flex; flex-direction: column; justify-content: space-between; padding: clamp(1.25rem, 3vw, 2rem) }
 .v-04 .preview-n { font-size: .85rem; color: var(--gold) }
 .v-04 .preview-icon { width: clamp(5rem, 14vw, 9rem); height: auto; aspect-ratio: 1; color: var(--gold); animation: v04-pop .6s var(--ease) both }
 @keyframes v04-pop { from { opacity: 0; transform: translateY(14px) scale(.92) } to { opacity: 1; transform: none } }
 .v-04 .preview figcaption strong { display: block; font-family: var(--display); font-weight: 800; font-size: clamp(1.5rem, 2.8vw, 2.3rem); line-height: 1.05; letter-spacing: -.03em }
-.v-04 .preview figcaption span { display: block; margin-top: .5rem; font-size: .92rem; color: color-mix(in srgb, var(--cream-hi) 68%, transparent) }
+.v-04 .preview figcaption span { display: block; margin-top: .5rem; font-size: .92rem; color: color-mix(in srgb, var(--cream-hi) 80%, transparent) }
 .v-04 .role-list { list-style: none; margin: 0; padding: 0 }
 .v-04 .role { border-bottom: 1px solid var(--line) }
 .v-04 .role:first-child { border-top: 1px solid var(--line) }
@@ -187,32 +196,48 @@
 .v-04 .role .n { font-size: .82rem; color: var(--ink-3) }
 .v-04 .role .ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--r-ic); background: var(--sunken); color: var(--forest); transition: background-color .3s var(--ease-ui), color .3s var(--ease-ui) }
 .v-04 .role .t { font-family: var(--display); font-weight: 700; font-size: clamp(1.3rem, 2.8vw, 2.3rem); line-height: 1.08; letter-spacing: -.03em; transition: transform .45s var(--ease), color .3s var(--ease-ui) }
-.v-04 .role button:hover .t, .v-04 .role.active .t { transform: translateX(.6rem); color: var(--forest) }
+.v-04 .role.active .t { transform: translateX(.6rem); color: var(--forest) }
+@media (hover: hover) { .v-04 .role button:hover .t { transform: translateX(.6rem); color: var(--forest) } }
+.v-04 .role button:active .t { color: var(--forest) }
 .v-04 .role.active .ic { background: var(--forest); color: var(--gold) }
+.v-04 .role-panel { display: none }
 @media (max-width: 860px) {
   .v-04 .roles-grid { grid-template-columns: minmax(0, 1fr) }
   .v-04 .roles-side { position: static }
-  .v-04 .preview { aspect-ratio: auto; min-height: 220px; gap: 1rem }
+  .v-04 .preview { display: none }
+  /* On phones the selected role opens in place instead of changing a panel off screen */
+  .v-04 .role-panel { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .3s var(--ease), visibility .3s }
+  .v-04 .role.active .role-panel { grid-template-rows: 1fr; visibility: visible }
+  .v-04 .role-panel > div { overflow: hidden; display: flex; align-items: center; gap: 1rem; border-radius: var(--r-tile); background: color-mix(in srgb, var(--forest) 28%, var(--forest-950)); color: var(--cream-hi); padding: 0 1.1rem; margin-bottom: 0; transition: padding .3s var(--ease), margin .3s var(--ease) }
+  .v-04 .role.active .role-panel > div { padding: 1.1rem; margin-bottom: 1.1rem }
+  .v-04 .role-panel-icon { flex: none; width: 56px; height: 56px; color: var(--gold) }
+  .v-04 .role-panel p { font-size: .95rem; color: color-mix(in srgb, var(--cream-hi) 82%, transparent) }
   .v-04 .role button { grid-template-columns: 44px minmax(0, 1fr); gap: .9rem; padding: 1.1rem 0 }
   .v-04 .role .n { display: none }
   .v-04 .role .ic { width: 44px; height: 44px }
 }
 
 /* How it works: horizontal scroll */
-.v-04 .how { position: relative; background: var(--forest-950); color: var(--cream-hi) }
+/* Scroll length = one small viewport plus the track's overflow, worked out in CSS from the track's own sizes,
+   so it is right before JS runs and doesn't jump when the mobile URL bar resizes the viewport. */
+.v-04 .how {
+  --dist: max(0px, calc(min(86vw, 520px) + 4 * min(80vw, 420px) + 4 * clamp(1rem, 3vw, 2.5rem) + 2 * var(--gut) - 100vw));
+  position: relative; height: calc(100svh + var(--dist)); background: var(--forest-950); color: var(--cream-hi);
+}
 .v-04 .how-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: flex; flex-direction: column; justify-content: center }
 .v-04 .how-track { display: flex; gap: clamp(1rem, 3vw, 2.5rem); padding: 0 var(--gut); width: max-content; will-change: transform }
 .v-04 .how-intro { width: min(86vw, 520px); flex: none; align-self: center; padding-right: 1rem }
 .v-04 .how-intro .kicker { color: var(--gold) }
-.v-04 .how-intro p { margin-top: 1.25rem; color: color-mix(in srgb, var(--cream-hi) 72%, transparent); font-size: 1.1rem; max-width: 36ch }
+.v-04 .how-intro p { margin-top: 1.25rem; color: color-mix(in srgb, var(--cream-hi) 80%, transparent); font-size: 1.1rem; max-width: 36ch }
 .v-04 .step { flex: none; width: min(80vw, 420px); min-height: min(62vh, 480px); border-radius: var(--r-panel); background: var(--forest); padding: clamp(1.4rem, 3vw, 2.2rem); display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem; position: relative; overflow: hidden }
 .v-04 .step:nth-child(odd) { background: color-mix(in srgb, var(--forest) 55%, var(--forest-950)) }
 .v-04 .step .big { font-family: var(--display); font-weight: 900; font-size: clamp(5rem, 12vw, 9rem); line-height: .8; letter-spacing: -.06em; color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--gold) 60%, transparent) }
 .v-04 .step-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--r-ic); background: color-mix(in srgb, var(--paper) 8%, transparent); border: 1px solid color-mix(in srgb, var(--paper) 12%, transparent); color: var(--gold) }
 .v-04 .step h3 { font-family: var(--display); font-weight: 700; font-size: clamp(1.35rem, 2.4vw, 1.8rem); line-height: 1.1; letter-spacing: -.025em; margin-bottom: .5rem }
-.v-04 .step p { color: color-mix(in srgb, var(--cream-hi) 72%, transparent) }
+.v-04 .step p { color: color-mix(in srgb, var(--cream-hi) 84%, transparent) }
 .v-04 .how-progress { margin: clamp(1.5rem, 4vh, 3rem) var(--gut) 0; height: 2px; background: color-mix(in srgb, var(--cream-hi) 14%, transparent); max-width: 1400px; overflow: hidden }
 .v-04 .how-progress i { display: block; height: 100%; background: var(--gold); transform-origin: 0 50%; transform: scaleX(0) }
+.v-04 .how.static { height: auto }
 .v-04 .how.static .how-sticky { position: static; height: auto; padding: var(--band) 0 }
 .v-04 .how.static .how-track { flex-direction: column; width: auto; transform: none !important }
 .v-04 .how.static .step, .v-04 .how.static .how-intro { width: auto; min-height: 0 }
@@ -222,12 +247,12 @@
 .v-04 .about { background: var(--forest); color: var(--paper); padding: var(--band) 0; position: relative; overflow: hidden }
 .v-04 .about-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(2.5rem, 6vw, 6rem); align-items: center }
 .v-04 .about .kicker { color: var(--gold) }
-.v-04 .about .lede { color: color-mix(in srgb, var(--paper) 78%, transparent) }
+.v-04 .about .lede { color: color-mix(in srgb, var(--paper) 86%, transparent) }
 .v-04 .reasons { list-style: none; padding: 0; margin: 2.25rem 0 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem 2rem }
 .v-04 .reasons li { display: flex; gap: .8rem; align-items: flex-start }
 .v-04 .reasons svg { flex: none; margin-top: .2rem; color: var(--gold) }
 .v-04 .reasons b { display: block; font-family: var(--display); font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em }
-.v-04 .reasons span { display: block; margin-top: .25rem; font-size: .93rem; color: color-mix(in srgb, var(--paper) 72%, transparent) }
+.v-04 .reasons span { display: block; margin-top: .25rem; font-size: .93rem; color: color-mix(in srgb, var(--paper) 84%, transparent) }
 .v-04 .checklist { border-radius: var(--r-panel); background: var(--paper); color: var(--ink); padding: clamp(1.1rem, 2.5vw, 1.75rem); box-shadow: 0 30px 60px -25px rgba(2, 14, 12, .6); transform: rotate(1.2deg) }
 .v-04 .checklist-head { padding-bottom: 1rem }
 .v-04 .checklist-head h3 { font-family: var(--display); font-size: 1.3rem; font-weight: 800; letter-spacing: -.02em }
@@ -239,7 +264,7 @@
 @media (max-width: 560px) { .v-04 .reasons { grid-template-columns: minmax(0, 1fr) } }
 
 /* Final CTA */
-.v-04 .final { position: relative; color: var(--cream-hi); overflow: hidden; isolation: isolate; padding: clamp(5rem, 12vw, 10rem) 0; background: radial-gradient(70% 90% at 100% 100%, color-mix(in srgb, var(--gold) 22%, transparent), transparent 70%), radial-gradient(60% 80% at 0% 0%, color-mix(in srgb, var(--forest) 60%, transparent), transparent 70%), var(--forest-950) }
+.v-04 .final { position: relative; color: var(--cream-hi); overflow: hidden; isolation: isolate; padding: clamp(5rem, 12vw, 10rem) 0; background: var(--forest-950) }
 .v-04 .final .h2 { font-size: clamp(2.4rem, 7vw, 6rem); max-width: 14ch }
 .v-04 .final .lede { color: color-mix(in srgb, var(--cream-hi) 80%, transparent) }
 .v-04 .final .ctas { margin-top: 2rem }
@@ -252,18 +277,19 @@
 .v-04 .foot-theme { font-family: var(--display); font-weight: 700; font-size: clamp(1.4rem, 3vw, 2rem); line-height: 1.15; letter-spacing: -.02em; color: var(--gold) }
 .v-04 .foot-sub { margin-top: .5rem; font-size: .92rem }
 .v-04 .foot h4 { margin-bottom: .9rem; font-family: var(--display); font-size: .95rem; font-weight: 700; color: var(--paper) }
-.v-04 .foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem }
-.v-04 .foot ul a, .v-04 .foot ul button { text-decoration: none; opacity: .85; transition: opacity .2s var(--ease-ui), color .2s var(--ease-ui) }
-.v-04 .foot ul a:hover, .v-04 .foot ul button:hover { opacity: 1; color: var(--gold) }
-.v-04 .foot-base { margin-top: 3.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; font-size: .85rem; opacity: .75 }
+.v-04 .foot ul { list-style: none; margin: 0; padding: 0; display: grid }
+.v-04 .foot ul a, .v-04 .foot ul button, .v-04 .foot-base a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; opacity: .9; transition: opacity .2s var(--ease-ui), color .2s var(--ease-ui) }
+.v-04 .foot ul a:hover, .v-04 .foot ul button:hover, .v-04 .foot-base a:hover { opacity: 1; color: var(--gold) }
+.v-04 .foot ul a:active, .v-04 .foot ul button:active, .v-04 .foot-base a:active { opacity: .7 }
+.v-04 .foot-base { margin-top: 3.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; font-size: .85rem; opacity: .8 }
 @media (max-width: 760px) { .v-04 .foot-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) } .v-04 .foot-grid > div:first-child { grid-column: 1 / -1 } }
 
 @media (prefers-reduced-motion: reduce) {
   .v-04 *, .v-04 *::before, .v-04 *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important }
   .v-04 .ticker { overflow-x: auto }
-  .v-04 .hero:hover .hero-photo img { transform: scale(1.02) }
+  .v-04 .hero-photo img { transform: scale(1.02) !important }
   .v-04.js .rv { opacity: 1; transform: none }
 }
 html[data-motion="off"] .v-04 .ticker { overflow-x: auto }
-html[data-motion="off"] .v-04 .hero:hover .hero-photo img { transform: scale(1.02) }
+html[data-motion="off"] .v-04 .hero-photo img { transform: scale(1.02) !important }
 html[data-motion="off"] .v-04.js .rv { opacity: 1; transform: none }
