@@ -6,7 +6,9 @@ import { ArrowRight, Check } from 'lucide-react';
 import { consumePublicFirstTransition, requestBrandTransition } from '@/app/lib/brand-transition';
 import { href } from '@/lib/app-href';
 import { useLandingActions } from './content';
-import { eligibility, levels, platform, principles, roles, stats, uReport, voices } from './copy';
+import { eligibility, hero as heroCopy, levels, platform, principles, roles, stats, uReport, voices, type HeroMode } from './copy';
+import { HeroBackdrop } from './current-hero';
+import { parseMedia, useLab } from './lab/lab';
 import { VolunteerWeb } from './current-web';
 import { LandingLogo } from './LandingLogo';
 import './current.css';
@@ -81,6 +83,14 @@ export function CurrentLanding() {
   }, []);
 
   const pending = registrationKnown ? undefined : true;
+
+  /* the lab can preview other hero modes and plug in its own media */
+  const lab = useLab();
+  const labMedia = parseMedia(lab?.media);
+  const heroMode: HeroMode =
+    lab && lab.hero !== 'default' ? (lab.hero as HeroMode) : heroCopy.mode;
+  const heroPhotos = labMedia.images.length ? labMedia.images : heroCopy.photos;
+  const heroVideo = labMedia.videos[0] ?? heroCopy.video.src;
   const onStatusLink = () => {
     if (consumePublicFirstTransition()) requestBrandTransition({ label: 'Checking application status' });
   };
@@ -135,10 +145,10 @@ export function CurrentLanding() {
         </div>
       </header>
 
-      {/* 1. Immersive: the photo, and a two-weight lockup whose gold word climbs */}
-      <section ref={hero} className="cur-hero" aria-labelledby="cur-title">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="cur-hero-img" src={platform.heroImage} alt={platform.heroAlt} fetchPriority="high" />
+      {/* 1. Immersive: a living backdrop (photos, type or video), and the
+          two-weight lockup whose gold word climbs. Kept short. */}
+      <section ref={hero} className={`cur-hero is-${heroMode}`} aria-labelledby="cur-title">
+        <HeroBackdrop mode={heroMode} photos={heroPhotos} video={heroVideo} />
         <div className="cur-wrap cur-hero-in">
           <h1 id="cur-title" className="cur-lockup">
             <span className="cur-lockup-bold">Volunteer</span>
@@ -154,12 +164,10 @@ export function CurrentLanding() {
               <span className="sr-only">Ethiopia</span>
             </span>
           </h1>
-          <p className="cur-lede">{platform.intro}</p>
-          <p className="cur-urgent" data-pending={pending} aria-hidden={pending}>
-            {registrationOpen
-              ? 'Registration is open now. It takes about five minutes.'
-              : 'Registration for this intake is closed. You can still check your status.'}
-          </p>
+          <p className="cur-lede">{heroCopy.line}</p>
+          {registrationKnown && !registrationOpen ? (
+            <p className="cur-urgent">Registration for this intake is closed. You can still check your status.</p>
+          ) : null}
           {actions}
         </div>
       </section>
