@@ -7,7 +7,7 @@
    with reduced motion, and always shows its poster first. */
 
 import { useEffect, useRef, useState } from 'react';
-import { hero, platform, type HeroMode } from './copy';
+import { hero, type HeroMode } from './copy';
 
 type Props = {
   mode: HeroMode;
@@ -56,7 +56,7 @@ function Sequence({ photos }: { photos: string[] }) {
             key={src + i}
             className={i === on ? 'ch-photo is-on' : 'ch-photo'}
             src={src}
-            alt={i === 0 ? platform.heroAlt : ''}
+            alt={i === 0 ? hero.alt : ''}
             fetchPriority={i === 0 ? 'high' : 'low'}
             decoding="async"
             onLoad={i === 0 ? () => setReady(true) : undefined}
@@ -119,7 +119,7 @@ function Lines() {
 
 export function HeroBackdrop({ mode, photos, video }: Props) {
   if (mode === 'type') return <Lines />;
-  if (mode === 'video' && video) return <Video src={video} poster={photos[0] ?? hero.video.poster} />;
+  if (mode === 'video' && video) return <Video src={video} poster={video === hero.video.src ? hero.video.poster : photos[0]} />;
   if (mode === 'photo') return <Sequence photos={photos.slice(0, 1)} />;
   return <Sequence photos={photos} />;
 }
