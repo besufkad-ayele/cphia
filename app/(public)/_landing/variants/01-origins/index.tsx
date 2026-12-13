@@ -230,14 +230,16 @@ function StatStory() {
     };
 
     const update = () => {
-      const el = section.current!;
+      const el = section.current;
+      const g = grid.current;
+      if (!el || !g) return;
       const r = el.getBoundingClientRect();
       const total = el.offsetHeight - window.innerHeight;
       const p = Math.min(1, Math.max(0, -r.top / total));
       if (r.top < window.innerHeight * 0.6 && active === -1) setStat(0);
       if (r.top <= 0) setStat(Math.min(stats.length - 1, Math.floor(p * stats.length)));
-      grid.current!.style.setProperty('--panel-w', (38 + p * 20).toFixed(2) + '%');
-      grid.current!.style.setProperty('--panel-h', (34 + p * 26).toFixed(2) + '%');
+      g.style.setProperty('--panel-w', (38 + p * 20).toFixed(2) + '%');
+      g.style.setProperty('--panel-h', (34 + p * 26).toFixed(2) + '%');
     };
 
     const onScroll = () => {
