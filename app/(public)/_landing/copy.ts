@@ -120,3 +120,19 @@ export const levels = [
   { name: 'Ethiopia', text: 'At national events, volunteers are the first face of the country.' },
   { name: 'Africa', text: 'At continental summits, U-Reporters work alongside delegates from across Africa.' },
 ];
+
+/* Volunteers in their own words. Real quotes and photos only, with consent;
+   the section stays hidden while this is empty. */
+export type Voice = {
+  quote: string;
+  name: string;
+  role: string;
+  event: string;
+  image: string;
+  imageAlt: string;
+};
+
+export const voices: Voice[] = [];
+
+/* Amharic for "volunteer", set beside the English headline. */
+export const volunteerAm = 'በጎ ፈቃደኛ';
