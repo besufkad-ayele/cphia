@@ -3,7 +3,7 @@
 /* "How far one volunteer goes": the scroll-driven set piece on the current
    landing. A real dot map in kilometres around Meskel Square (built by
    scripts/build-landing-map.mjs): one gold dot (you), your neighbourhood
-   threaded to you like a web, then the camera pulls out to Addis Ababa,
+   threaded to you, then the camera pulls out to Addis Ababa,
    Ethiopia and Africa. Five steps, each flown with a slow ease; the zoom
    interpolates logarithmically so a 1000× pull-out still feels even. */
 

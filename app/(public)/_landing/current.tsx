@@ -6,7 +6,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import { consumePublicFirstTransition, requestBrandTransition } from '@/app/lib/brand-transition';
 import { href } from '@/lib/app-href';
 import { useLandingActions } from './content';
-import { eligibility, levels, platform, principles, proverb, roles, stats, uReport, voices, volunteerAm } from './copy';
+import { eligibility, levels, platform, principles, roles, stats, uReport, voices } from './copy';
 import { VolunteerWeb } from './current-web';
 import { LandingLogo } from './LandingLogo';
 import './current.css';
@@ -109,13 +109,6 @@ export function CurrentLanding() {
         precedence="default"
         href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;600;700&display=swap"
       />
-      <link
-        rel="stylesheet"
-        precedence="default"
-        href={`https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@300;700&display=swap&text=${encodeURIComponent(
-          volunteerAm + proverb.am,
-        )}`}
-      />
 
       <header className={solid ? 'cur-head is-solid' : 'cur-head'}>
         <div className="cur-wrap cur-head-in">
@@ -147,9 +140,6 @@ export function CurrentLanding() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="cur-hero-img" src={platform.heroImage} alt={platform.heroAlt} fetchPriority="high" />
         <div className="cur-wrap cur-hero-in">
-          <p className="cur-am" lang="am">
-            {volunteerAm}
-          </p>
           <h1 id="cur-title" className="cur-lockup">
             <span className="cur-lockup-bold">Volunteer</span>
             <span className="cur-lockup-light">
@@ -188,15 +178,6 @@ export function CurrentLanding() {
             ))}
           </p>
           <p className="cur-principles-sub">{principles.map((p) => p.text).join(' ')}</p>
-          <figure className="cur-proverb">
-            <blockquote>
-              <p lang="am" className="cur-proverb-am">
-                “{proverb.am}”
-              </p>
-              <p className="cur-proverb-en">“{proverb.en}”</p>
-            </blockquote>
-            <figcaption>{proverb.source}</figcaption>
-          </figure>
         </div>
       </section>
 
