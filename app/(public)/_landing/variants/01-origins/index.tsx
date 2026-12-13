@@ -147,44 +147,17 @@ function Wave() {
 function StatStory() {
   const section = useRef<HTMLElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const nums = useRef<(HTMLDivElement | null)[]>([]);
   const [current, setCurrent] = useState(-1);
 
   useEffect(() => {
-    const fmt = new Intl.NumberFormat('en-US');
-    const parsed = stats.map(([, value]) => ({
-      target: Number(value.replace(/\D/g, '')),
-      suffix: value.replace(/[\d,]/g, ''),
-    }));
     let active = -1;
-    let countRaf = 0;
     let scrollRaf = 0;
     let ticking = false;
-
-    const countUp = (i: number) => {
-      const el = nums.current[i];
-      if (!el) return;
-      const { target, suffix } = parsed[i];
-      cancelAnimationFrame(countRaf);
-      if (still()) {
-        el.textContent = fmt.format(target) + suffix;
-        return;
-      }
-      const start = performance.now();
-      const step = (now: number) => {
-        const t = Math.min(1, (now - start) / 1400);
-        const eased = 1 - Math.pow(1 - t, 3);
-        el.textContent = fmt.format(Math.round(target * eased)) + suffix;
-        if (t < 1) countRaf = requestAnimationFrame(step);
-      };
-      step(start);
-    };
 
     const setStat = (i: number) => {
       if (i === active) return;
       active = i;
       setCurrent(i);
-      countUp(i);
     };
 
     const update = () => {
@@ -211,7 +184,6 @@ function StatStory() {
     update();
     return () => {
       window.removeEventListener('scroll', onScroll);
-      cancelAnimationFrame(countRaf);
       cancelAnimationFrame(scrollRaf);
     };
   }, []);
@@ -229,14 +201,7 @@ function StatStory() {
                   className={i === Math.max(0, current) ? 'stat-item on' : 'stat-item'}
                   aria-hidden={i === Math.max(0, current) ? undefined : true}
                 >
-                  <div
-                    className="stat-num"
-                    ref={(el) => {
-                      nums.current[i] = el;
-                    }}
-                  >
-                    {value}
-                  </div>
+                  <div className="stat-num">{value}</div>
                   <p className="stat-cap">{STAT_STORY[i].cap}</p>
                 </div>
               ))}
