@@ -12,6 +12,7 @@ const variants: Record<Exclude<VariantKey, 'current'>, ComponentType> = {
   '02-soft': dynamic(() => import('./_landing/variants/02-soft')),
   '03-editorial': dynamic(() => import('./_landing/variants/03-editorial')),
   '04-bold': dynamic(() => import('./_landing/variants/04-bold')),
+  '05-blend': dynamic(() => import('./_landing/variants/05-blend')),
 };
 
 const LandingLab = dynamic(() => import('./_landing/lab/LandingLab').then((m) => m.LandingLab));

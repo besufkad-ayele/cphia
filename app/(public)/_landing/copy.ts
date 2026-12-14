@@ -137,8 +137,17 @@ export type HeroMode = 'photo' | 'sequence' | 'type' | 'video';
 export const hero = {
   mode: 'sequence' as HeroMode,
   line: 'Summits, conferences and community events across Addis Ababa. Register once, then show up.',
-  photos: ['/landing/addis-ababa.jpg', '/landing/urban-corridor.jpg', '/hero.jpg'],
-  video: { src: '', poster: '/landing/addis-ababa.jpg' },
+  /* real photos of young delegates (consent to be confirmed before launch);
+     web copies are 1920px with all metadata, including GPS, stripped */
+  photos: [
+    '/landing/people/hall-wide.jpg',
+    '/landing/people/delegate-speaking.jpg',
+    '/landing/people/delegation-hall.jpg',
+    '/landing/people/group-together.jpg',
+  ],
+  alt: 'Young delegates during a session in a conference hall in Addis Ababa',
+  /* 8s portrait clip, 540×960 H.264, no audio, ~1.1 MB */
+  video: { src: '/landing/people/session.mp4', poster: '/landing/people/session-poster.jpg' },
   /* one line per role, for the moving-type hero */
   lines: ['Welcome a delegate.', 'Run a session.', 'Look after a guest.', 'Tell the story.', 'Show the way.'],
 };
