@@ -1,5 +1,6 @@
 'use client';
 
+import {TrackingDesk} from '@/components/tracking/desk';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -378,7 +379,7 @@ function FloorPageInner() {
 export default function FloorPage() {
   return (
     <Suspense fallback={<div className="flex min-h-[40vh] items-center justify-center"><CphiaLoader label="Loading floor…" /></div>}>
-      <FloorPageInner />
+      <TrackingDesk><FloorPageInner /></TrackingDesk>
     </Suspense>
   );
 }

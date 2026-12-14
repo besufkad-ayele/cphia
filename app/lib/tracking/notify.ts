@@ -1,0 +1,120 @@
+import { phase, alertText, assistanceText, type Row } from './model';
+import { sample } from './store';
+import { withTracking } from './persistence';
+import { syncRoster } from './roster';
+import webpush from 'web-push';
+
+export function notices(rows: Row[], now: number) {
+  const tasks: { person: string; text: string; id: string }[] = [];
+  for (const r of rows) {
+    const c = r.pending;
+    if (!c || r.duty === 'Break' || r.duty === 'Checked out' || r.end <= now) continue;
+    const stage = phase(c, now);
+    if (stage === 4 || c.inPerson) {
+      for (const lead of rows)
+        if (
+          lead.team === r.team &&
+          lead.duty !== 'Break' &&
+          lead.duty !== 'Checked out' &&
+          lead.end > now &&
+          lead.role !== 'Volunteer' &&
+          lead.person !== r.person &&
+          (r.role === 'Volunteer' || (r.role === 'Zone captain' && lead.role === 'Supervisor'))
+        ) {
+          tasks.push({
+            person: lead.person,
+            id: c.id + (stage === 4 ? ':escalate:' : ':assist:') + lead.person,
+            text: stage === 4 ? alertText[4] : assistanceText,
+          });
+        }
+    }
+    if (stage < 4 && r.consent !== false) {
+      tasks.push({
+        person: r.person,
+        id: c.id + ':' + stage,
+        text: alertText[stage],
+      });
+    }
+  }
+  return tasks;
+}
+export async function deliver(task: ReturnType<typeof notices>[number], destination?: '/admin/alerts') {
+  const env = process.env,
+    path = destination ?? (task.person.startsWith('a:') ? '/admin/floor?tab=checks' : '/portal');
+  const scope = { view: 'device' as const, key: task.person, sent: ['tg' + task.id, 'push' + task.id] };
+  // Reserve delivery before contacting providers. A retried transaction never sends twice.
+  const { tm, sub } = await withTracking(scope, (store) => {
+    const allowed = !destination || !!store.get('incident-opt-in', task.person);
+    const tm =
+      allowed &&
+      env.TRACKING_BOT_TOKEN &&
+      env.TRACKING_APP_URL?.startsWith('https://') &&
+      !store.get('sent', 'tg' + task.id) &&
+      store.get<string>('telegram', task.person);
+    const sub =
+      allowed &&
+      env.TRACKING_VAPID_PUBLIC &&
+      env.TRACKING_VAPID_PRIVATE &&
+      env.TRACKING_VAPID_SUBJECT &&
+      !store.get('sent', 'push' + task.id) &&
+      store.get<webpush.PushSubscription>('push', task.person);
+    if (tm) store.put('sent', 'tg' + task.id, true);
+    if (sub) store.put('sent', 'push' + task.id, true);
+    return { tm, sub };
+  });
+  async function once(channel: string, send: () => Promise<void>) {
+    try {
+      await send();
+    } catch {
+      await withTracking(scope, (store) => store.remove('sent', channel + task.id));
+    }
+  }
+  if (tm && env.TRACKING_BOT_TOKEN && env.TRACKING_APP_URL?.startsWith('https://'))
+    await once('tg', async () => {
+      const r = await fetch('https://api.telegram.org/bot' + env.TRACKING_BOT_TOKEN + '/sendMessage', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: AbortSignal.timeout(7500),
+        body: JSON.stringify({ chat_id: tm, text: task.text + ' ' + env.TRACKING_APP_URL + path }),
+      });
+      if (!r.ok) throw Error('Telegram delivery failed');
+    });
+  if (sub && env.TRACKING_VAPID_PUBLIC && env.TRACKING_VAPID_PRIVATE && env.TRACKING_VAPID_SUBJECT)
+    await once('push', async () => {
+      try {
+        await webpush.sendNotification(sub, JSON.stringify({ text: task.text, path }), {
+          TTL: 120,
+          timeout: 7500,
+          vapidDetails: {
+            subject: env.TRACKING_VAPID_SUBJECT!,
+            publicKey: env.TRACKING_VAPID_PUBLIC!,
+            privateKey: env.TRACKING_VAPID_PRIVATE!,
+          },
+        });
+      } catch (err) {
+        if ([404, 410].includes((err as { statusCode: number }).statusCode))
+          await withTracking(scope, (store) => {
+            if (store.get<webpush.PushSubscription>('push', task.person)?.endpoint === sub.endpoint)
+              store.remove('push', task.person);
+          });
+        else throw err;
+      }
+    });
+}
+let running = false;
+export async function runChecks() {
+  if (running || sample || process.env.TRACKING_MODE !== 'live') return;
+  running = true;
+  try {
+    const now = Date.now();
+    const rows = await withTracking({ view: 'board', prune: true }, async (store) => {
+      await syncRoster(store, now, true);
+      return store.transaction(() => store.tick(now));
+    });
+    const tasks = notices(rows, now);
+    for (let i = 0; i < tasks.length; i += 10)
+      await Promise.all(tasks.slice(i, i + 10).map((task) => deliver(task)));
+  } finally {
+    running = false;
+  }
+}

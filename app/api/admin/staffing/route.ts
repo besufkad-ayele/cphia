@@ -67,6 +67,13 @@ export async function GET(request: NextRequest) {
       approvedPool.set(sector, (approvedPool.get(sector) || 0) + 1);
     }
 
+    const { data: training, error: trainingError } = await supabase.rpc('training_by_sector', {
+      p_events: [...new Set((shifts ?? []).map((s) => s.cohort_id).filter(Boolean))],
+    });
+    if (trainingError && trainingError.code !== 'PGRST202') return dbError(trainingError);
+    const pending = new Map<string, number>();
+    for (const row of training ?? []) pending.set(row.sector, Number(row.pending));
+
     const sectors = new Set([...demand.keys(), ...present.keys(), ...approvedPool.keys()]);
     const rows = [...sectors]
       .sort((a, b) => a.localeCompare(b))
@@ -78,6 +85,7 @@ export async function GET(request: NextRequest) {
           demand: demandCount,
           present: presentCount,
           gap: Math.max(0, demandCount - presentCount),
+          trainingPending: trainingError ? null : pending.get(sector) ?? 0,
           approvedPool: approvedPool.get(sector) || 0,
         };
       });

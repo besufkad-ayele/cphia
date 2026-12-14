@@ -1,3 +1,4 @@
+import { shiftTrainingGate, trainingReason } from '@/app/lib/courses/deployment';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
@@ -62,6 +63,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       }
     }
 
+    const warning = await shiftTrainingGate(payload.team_id, body);
+    if (warning) return warning;
+
     const { error } = await supabase.from('ops_shifts').update(payload).eq('id', id);
     if (error) return dbError(error);
     await logActivity({
@@ -70,7 +74,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       summary: `${gate.session.fullName} updated shift “${payload.name}”`,
       entityType: 'shift',
       entityId: id,
-      metadata: payload,
+      metadata: { ...payload, trainingReason: trainingReason(body) || undefined },
       request,
     });
     return NextResponse.json({ ok: true });

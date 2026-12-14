@@ -31,5 +31,6 @@ export const viewport: Viewport = {
 };
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  return <AdminLayoutClient>{children}</AdminLayoutClient>;
+  const sampleCourses = process.env.NODE_ENV === 'development' && process.env.TRACKING_MODE === 'sample';
+  return <AdminLayoutClient sampleCourses={sampleCourses}>{children}</AdminLayoutClient>;
 }

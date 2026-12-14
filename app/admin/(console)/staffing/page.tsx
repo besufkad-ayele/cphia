@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { adminFetch } from '@/app/lib/admin/messages';
 
-type Row = { sector: string; demand: number; present: number; gap: number; approvedPool: number };
+type Row = { sector: string; demand: number; present: number; gap: number; approvedPool: number; trainingPending: number | null };
 
 export default function StaffingPage() {
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -53,6 +53,7 @@ export default function StaffingPage() {
               <th className="px-3 py-2">Present</th>
               <th className="px-3 py-2">Gap</th>
               <th className="px-3 py-2">Approved pool</th>
+              <th className="px-3 py-2" title="Volunteers with unfinished mandatory courses in events scheduled on this date">Training pending</th>
             </tr>
           </thead>
           <tbody>
@@ -63,11 +64,12 @@ export default function StaffingPage() {
                 <td className="px-3 py-2 tabular-nums">{row.present}</td>
                 <td className={`px-3 py-2 tabular-nums ${row.gap > 0 ? 'text-amber-300' : ''}`}>{row.gap}</td>
                 <td className="px-3 py-2 tabular-nums">{row.approvedPool}</td>
+                <td className="px-3 py-2 tabular-nums">{row.trainingPending ?? '—'}</td>
               </tr>
             ))}
             {!rows.length ? (
               <tr>
-                <td colSpan={5} className="px-3 py-6 text-zinc-500">No sector demand for this date.</td>
+                <td colSpan={6} className="px-3 py-6 text-zinc-500">No sector demand for this date.</td>
               </tr>
             ) : null}
           </tbody>

@@ -1,0 +1,100 @@
+.check-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #141416;
+  color: #fafafa;
+  border: 1px solid #ffffff24;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.tracking button:not([role]):not(.team-alert),
+.check-card button {
+  padding: 9px 12px;
+  border: 1px solid #ffffff26;
+  border-radius: 10px;
+  background: #ffffff09;
+  color: #fafafa;
+  font-size: 14px;
+  cursor: pointer;
+}
+.tracking .check-card button.check-share {
+  background: #e7c15a;
+  color: #1a1404;
+  font-weight: 600;
+}
+.tracking button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.tracking button:hover:not(:disabled) {
+  border-color: #e7c15a;
+}
+.live-desk small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  margin: 3px 0;
+}
+.live-desk button:not(:disabled) {
+  cursor: pointer;
+}
+.live-desk .leaflet-tooltip {
+  color: #0f262d;
+}
+.live-desk .leaflet-container {
+  z-index: 0;
+}
+.live-desk .person-pin {
+  display: grid;
+  place-items: center;
+  border: 2px solid white;
+  color: #fff;
+  border-radius: 50%;
+  height: 30px;
+  width: 30px;
+  font: bold 16px system-ui;
+  box-shadow: 0 2px 7px #1237;
+  transition: scale 0.15s;
+}
+.live-desk .person-pin:hover,
+.live-desk .person-pin.is-selected {
+  scale: 1.17;
+  outline: 3px solid #e7c15a;
+}
+.live-desk .venue-label {
+  background: #18181b;
+  color: white;
+  font-weight: 700;
+  border: none;
+}
+.live-desk .area-label {
+  font-weight: 600;
+  color: #075449;
+}
+.live-desk .zone-handle {
+  display: grid;
+  place-items: center;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #18181b;
+  color: #f4cf68;
+  font: bold 14px system-ui;
+  box-shadow: 0 1px 6px #0007;
+}
+.live-desk .zone-handle.leaflet-marker-draggable {
+  cursor: grab;
+}
+.live-desk .zone-handle:active {
+  cursor: grabbing;
+}
+.tracking button[aria-pressed='true'] {
+  border-color: #e7c15a;
+  color: #f6e7b2;
+  background: #e7c15a1f;
+}
+.tracking .live-desk .map-tools button {
+  background: #18181b;
+  color: white;
+  padding: 5px 8px;
+}

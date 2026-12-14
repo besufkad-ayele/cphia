@@ -1,11 +1,12 @@
 'use client';
 
+import { LocationPrompt } from '@/components/tracking/prompt';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { AdminShell } from '@/components/admin/admin-shell';
 import type { PermissionKey } from '@/app/lib/admin/permissions';
 
-export default function AdminLayoutClient({ children }: { children: React.ReactNode }) {
+export default function AdminLayoutClient({ children, sampleCourses }: { children: React.ReactNode; sampleCourses: boolean }) {
   const pathname = usePathname();
   const [admin, setAdmin] = useState<{
     fullName: string;
@@ -57,12 +58,14 @@ export default function AdminLayoutClient({ children }: { children: React.ReactN
         children
       ) : (
         <AdminShell
+          sampleCourses={sampleCourses}
           name={admin?.fullName || 'Admin'}
           email={admin?.email || ''}
           role={admin?.role || 'admin'}
           roleKey={admin?.roleKey || admin?.role || 'admin'}
           permissions={admin?.permissions ?? null}
         >
+          {admin && <LocationPrompt view="lead" />}
           {children}
         </AdminShell>
       )}

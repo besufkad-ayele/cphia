@@ -30,6 +30,8 @@ const SHORT_LABELS: Record<string, string> = {
   shifts: 'Shifts',
   teams: 'Crews',
   cohorts: 'Events',
+  courses: 'Courses',
+  alerts: 'Alerts',
   forms: 'Forms',
   users: 'Admins',
   roles: 'Roles',
@@ -55,7 +57,7 @@ export function AdminMobileDock({
   loading,
   onMore,
   onItemNavigate,
-  priority = ['dashboard', 'volunteers', 'floor', 'shifts'],
+  priority = ['dashboard', 'volunteers', 'floor', 'shifts', 'courses'],
   excludeKeys = ['attendance'],
 }: {
   items: DockItem[];
@@ -69,8 +71,10 @@ export function AdminMobileDock({
 }) {
   const dockItems = items.filter((item) => !excludeKeys.includes(item.key));
   const ordered = orderForDock(dockItems, priority);
-  const showMore = Boolean(onMore) && ordered.length > 4;
-  const visible = showMore ? ordered.slice(0, 4) : ordered.slice(0, 5);
+  // Preserve the four existing shortcuts when Courses is available.
+  const slots = 4 + ordered.filter((item) => ['courses', 'alerts'].includes(item.key)).length;
+  const showMore = Boolean(onMore) && ordered.length > slots;
+  const visible = ordered.slice(0, showMore ? slots : ordered.length);
   const railRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<Array<HTMLElement | null>>([]);
   const [marker, setMarker] = useState<Marker>({ left: 0, width: 0 });

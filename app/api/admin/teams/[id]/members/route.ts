@@ -1,3 +1,4 @@
+import { trainingGate, trainingReason } from '@/app/lib/courses/deployment';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
@@ -116,6 +117,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       );
     }
 
+    const warning = await trainingGate(teamId, candidateIds, body.confirmTraining === true && !!trainingReason(body));
+    if (warning) return warning;
     const rows = candidateIds.map((registrationId) => ({
       team_id: teamId,
       registration_id: registrationId,
@@ -135,7 +138,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       summary: `${gate.session.fullName} added ${rows.length} volunteer(s) to “${team.name}” as ${assignmentRole}`,
       entityType: 'team',
       entityId: teamId,
-      metadata: { count: rows.length, role, assignmentRole },
+      metadata: { trainingReason: body.confirmTraining === true ? trainingReason(body) : undefined, count: rows.length, role, assignmentRole, trainingWarningAccepted: body.confirmTraining === true },
       request,
     });
     return NextResponse.json({ ok: true, added: rows.length, assignmentRole });
@@ -167,7 +170,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     const { data: members, error: membersError } = await supabase
       .from('ops_team_members')
-      .select('id, assignment_role')
+      .select('id, registration_id, assignment_role')
       .eq('team_id', teamId);
     if (membersError) return dbError(membersError);
 
@@ -196,6 +199,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       );
     }
 
+    if (assignmentRole === 'primary' && target.assignment_role === 'backup') {
+      const warning = await trainingGate(teamId, [target.registration_id], body.confirmTraining === true && !!trainingReason(body));
+      if (warning) return warning;
+    }
     const { error } = await supabase
       .from('ops_team_members')
       .update({ assignment_role: assignmentRole })
@@ -203,6 +210,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       .eq('team_id', teamId);
     if (error) return dbError(error);
 
+    if(body.confirmTraining===true) await logActivity({actor:gate.session,action:'team.members.promote',summary:'Training warning accepted during promotion',entityType:'team',entityId:teamId,metadata:{memberId,trainingReason:trainingReason(body)},request});
     return NextResponse.json({ ok: true, assignmentRole });
   } catch (error) {
     return dbError(error as { message?: string });

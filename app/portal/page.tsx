@@ -1,4 +1,5 @@
 'use client';
+import {LocationPrompt} from '@/components/tracking/prompt';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -104,12 +105,15 @@ export default function PortalHomePage() {
           lat: position.coords.latitude,
           lng: position.coords.longitude,
           accuracy: position.coords.accuracy,
+          captured: Math.floor(position.timestamp),
+          consent: location.agreed,
         }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(payload.message || 'Check-in failed.');
       }
+      window.dispatchEvent(new Event('tracking:check-in'));
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Check-in failed.');
@@ -128,6 +132,7 @@ export default function PortalHomePage() {
 
   return (
     <main className="grid gap-6">
+      <LocationPrompt view="portal"/>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-zinc-500">Volunteer portal</p>

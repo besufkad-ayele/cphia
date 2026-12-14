@@ -211,10 +211,21 @@ export default function TeamDetailPage() {
     const registrationIds = [...selected];
     if (!registrationIds.length) return;
     try {
-      await adminFetch(`/api/admin/teams/${params.id}/members`, {
+      const url = `/api/admin/teams/${params.id}/members`;
+      const assign = (confirmTraining: boolean, trainingReason="") => fetch(url, {
         method: 'POST',
-        body: JSON.stringify({ registrationIds, role: 'member' }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ registrationIds, role: 'member', confirmTraining, trainingReason }),
       });
+      let response = await assign(false);
+      if (!response.ok) {
+        const problem = await response.json();
+        if (problem.error !== 'TRAINING_WARNING') throw new Error(problem.message || 'Could not add members.');
+        const reason=window.prompt(problem.message+' Enter a reason for the deployment audit.')?.trim();
+        if(!reason)return;
+        response = await assign(true,reason);
+        if (!response.ok) throw new Error((await response.json()).message || 'Could not add members.');
+      }
       toast.success(`Added ${registrationIds.length} volunteer(s).`);
       setSelected(new Set());
       await load();
