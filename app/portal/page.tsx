@@ -201,6 +201,18 @@ export default function PortalHomePage() {
       </section>
 
       <section className="rounded-2xl border border-white/10 bg-black/25 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-white">Lost &amp; Found</h2>
+            <p className="mt-1 text-sm text-zinc-400">Record found items and search reports while helping participants.</p>
+          </div>
+          <Link href={href('/portal/lost-found')} className="text-sm text-amber-200 underline">
+            Open Lost &amp; Found
+          </Link>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-white/10 bg-black/25 p-5">
         <h2 className="text-lg font-semibold text-white">Deployment</h2>
         {!data.forms.unlocked ? (
           <p className="mt-2 text-sm text-zinc-400">Finish the required forms to see your placement and shifts.</p>

@@ -25,6 +25,7 @@ type Team = {
   sector?: string;
   subsector?: string;
   status: string;
+  is_lost_and_found: boolean;
   members: number;
   leads?: number;
   supervisor_admin_id: string | null;
@@ -41,6 +42,7 @@ const empty = {
   subsector: '',
   supervisorAdminId: '',
   coSupervisorAdminId: '',
+  isLostAndFound: false,
 };
 
 function roleHint(roleKey?: string | null) {
@@ -150,6 +152,15 @@ export default function TeamsPage() {
               ))}
             </select>
           </Field>
+          <label className="flex items-center gap-2 text-sm text-zinc-200">
+            <input
+              type="checkbox"
+              className="size-4 accent-[#e7c15a]"
+              checked={form.isLostAndFound}
+              onChange={(event) => setForm({ ...form, isLostAndFound: event.target.checked })}
+            />
+            Dedicated Lost &amp; Found team for this event
+          </label>
           <div className="md:col-span-2 xl:col-span-3">
             <Field label="Detail"><textarea className={`${controlClass} min-h-20 py-3`} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
           </div>
@@ -167,6 +178,7 @@ export default function TeamsPage() {
                   <CardTitle>{team.name}</CardTitle>
                   <p className="text-xs uppercase tracking-[0.14em] text-[#e7c15a]">
                     {team.status}{cohort ? ` · ${cohort.code}` : ''}{team.code ? ` · ${team.code}` : ''}
+                    {team.is_lost_and_found ? ' · LOST & FOUND' : ''}
                   </p>
                 </CardHeader>
                 <CardContent className="text-sm text-zinc-400">

@@ -13,6 +13,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
   Radio,
@@ -62,6 +63,7 @@ const ICONS: Record<string, LucideIcon> = {
   staffing: UsersRound,
   hours: Timer,
   broadcasts: Mail,
+  lost_found: Package,
   users: UserPlus,
   roles: Shield,
 };

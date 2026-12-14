@@ -13,10 +13,14 @@ This repository contains the monorepo for the public volunteer registration site
 1. Install dependencies:
    `pnpm install`
 2. Copy `.env.example` to `.env.local` and fill in the required values.
-3. Start the web app:
-   `pnpm dev:web`
-4. Start the admin app:
-   `pnpm dev:admin`
+3. Use Node.js 22.12 or newer, then start the app from the repository root:
+   `pnpm dev`
+
+The public site and admin console are routes in the same Next.js app. The root
+package does not define separate `dev:web` or `dev:admin` scripts. The dev
+script uses webpack because the current Tailwind toolchain fails to load
+`magic-string` under Turbopack. The Node version requirement is needed because
+the Tailwind toolchain depends on loading this ESM-only package from CommonJS.
 
 ## Required environment variables
 
@@ -33,6 +37,21 @@ See `.env.example` for the baseline settings.
 ## Database and schema notes
 
 The SQL migration at `supabase/migrations/001_initial_schema.sql` creates the core tables, indexes, sequence, and `register_volunteer` RPC function. It enforces required uniqueness on FAN, email, phone, device token and idempotency key in Postgres so the database remains the source of truth.
+
+Apply the migrations in `supabase/migrations/` to the configured Supabase
+project before using the app. Lost & Found requires migrations
+`029_lost_and_found.sql` and `030_lost_found_handover_tracking.sql`. Configure
+one dedicated Lost & Found team per event from the admin Teams area. Approved
+volunteers use their portal to record found items (including photos), record
+participant-reported lost items, and search active found reports while
+assisting participants. Search results, descriptions, locations, and photos
+are limited to authenticated volunteers in the same event. Every report gets
+a searchable reference ID. Authorized Lost & Found admins manage reports and
+record permanent handover entries with the recipient's badge / participant ID
+and the responsible admin; do not record badge scans or unnecessary personal
+details. Report viewing and handover management use the `lost_found.view` and
+`lost_found.manage` capabilities. Admin accounts that only submit reports can
+be granted `lost_found.report`.
 
 ## Device and duplicate enforcement
 
