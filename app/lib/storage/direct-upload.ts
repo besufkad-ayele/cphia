@@ -17,12 +17,13 @@ type IntentResponse = {
  */
 export async function uploadFileDirect(options: {
   file: File;
-  slot: UploadSlot;
+  slot: UploadSlot | 'lostFound';
   intentUrl: string;
   objectPrefix: string;
   headers?: HeadersInit;
+  extraIntentBody?: Record<string, string>;
 }) {
-  const { file, slot, intentUrl, objectPrefix, headers } = options;
+  const { file, slot, intentUrl, objectPrefix, headers, extraIntentBody } = options;
   const intentResponse = await fetch(intentUrl, {
     method: 'POST',
     headers: {
@@ -34,6 +35,7 @@ export async function uploadFileDirect(options: {
       mime: file.type || 'image/jpeg',
       size: file.size,
       objectPrefix,
+      ...extraIntentBody,
       allowPdf: (file.type || '').includes('pdf'),
     }),
   });

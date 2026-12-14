@@ -28,7 +28,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { data: team, error } = await supabase
       .from('ops_teams')
       .select(
-        'id, cohort_id, name, code, description, sector, subsector, supervisor_admin_id, co_supervisor_admin_id, status, required_count, backup_count, created_at, ops_cohorts(id, name, code)',
+        'id, cohort_id, name, code, description, sector, subsector, supervisor_admin_id, co_supervisor_admin_id, status, is_lost_and_found, required_count, backup_count, created_at, ops_cohorts(id, name, code)',
       )
       .eq('id', id)
       .maybeSingle();
@@ -148,6 +148,46 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   try {
     const supabase = getSupabaseAdmin();
 
+    const { data: existingTeam, error: existingTeamError } = await supabase
+      .from('ops_teams')
+      .select('cohort_id')
+      .eq('id', id)
+      .maybeSingle();
+    if (existingTeamError) return dbError(existingTeamError);
+    if (!existingTeam) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
+
+    const [allReports, unresolvedReports] = await Promise.all([
+      supabase
+        .from('ops_lost_found_reports')
+        .select('id', { count: 'exact', head: true })
+        .eq('team_id', id),
+      supabase
+        .from('ops_lost_found_reports')
+        .select('id', { count: 'exact', head: true })
+        .eq('team_id', id)
+        .in('status', ['open', 'under_review', 'matched']),
+    ]);
+    if (allReports.error) return dbError(allReports.error);
+    if (unresolvedReports.error) return dbError(unresolvedReports.error);
+    if (allReports.count && existingTeam.cohort_id !== payload.cohort_id) {
+      return NextResponse.json(
+        { error: 'LOST_FOUND_REPORTS_EXIST', message: 'A team with Lost & Found reports cannot be moved to another event.' },
+        { status: 409 },
+      );
+    }
+    if (
+      unresolvedReports.count &&
+      (!payload.is_lost_and_found || payload.status !== 'active')
+    ) {
+      return NextResponse.json(
+        {
+          error: 'LOST_FOUND_REPORTS_UNRESOLVED',
+          message: 'Resolve all open Lost & Found reports before disabling or archiving this team.',
+        },
+        { status: 409 },
+      );
+    }
+
     const leadAdminIds = [payload.supervisor_admin_id, payload.co_supervisor_admin_id].filter(Boolean) as string[];
     if (leadAdminIds.length) {
       const { data: existingLeads, error: leadError } = await supabase
@@ -168,6 +208,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
 
     const { error } = await supabase.from('ops_teams').update(payload).eq('id', id);
+    if (error?.code === '23505' && error.message.includes('idx_ops_teams_lost_found_cohort')) {
+      return NextResponse.json(
+        { error: 'LOST_FOUND_TEAM_EXISTS', message: 'This event already has an active Lost & Found team.' },
+        { status: 409 },
+      );
+    }
     if (error) {
       if (error.code === '23505') {
         return NextResponse.json(

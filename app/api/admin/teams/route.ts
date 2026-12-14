@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
     let teamsQuery = supabase
       .from('ops_teams')
       .select(
-        'id, cohort_id, name, code, description, sector, subsector, supervisor_admin_id, co_supervisor_admin_id, status, required_count, backup_count, created_at, ops_cohorts(name, code), ops_team_members(count), ops_team_leads(count)',
+        'id, cohort_id, name, code, description, sector, subsector, supervisor_admin_id, co_supervisor_admin_id, status, is_lost_and_found, required_count, backup_count, created_at, ops_cohorts(name, code), ops_team_members(count), ops_team_leads(count)',
       )
       .order('created_at', { ascending: false });
     if (cohortId) teamsQuery = teamsQuery.eq('cohort_id', cohortId);
@@ -130,6 +130,12 @@ export async function POST(request: NextRequest) {
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase.from('ops_teams').insert(payload).select('id').single();
     if (error) {
+      if (error.code === '23505' && error.message.includes('idx_ops_teams_lost_found_cohort')) {
+        return NextResponse.json(
+          { error: 'LOST_FOUND_TEAM_EXISTS', message: 'This event already has an active Lost & Found team.' },
+          { status: 409 },
+        );
+      }
       if (error.code === '23505') {
         return NextResponse.json(
           { error: 'DUPLICATE', message: 'That space name already exists on this event.' },

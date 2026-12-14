@@ -31,6 +31,7 @@ export function teamPayload(body: Record<string, unknown>) {
     supervisor_admin_id: supervisorAdminId,
     co_supervisor_admin_id: coSupervisorAdminId,
     status: isTeamStatus(status) ? status : 'active',
+    is_lost_and_found: body.isLostAndFound === true || body.is_lost_and_found === true,
     required_count: requiredCount,
     backup_count: backupCount,
   };
