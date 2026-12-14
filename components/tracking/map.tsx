@@ -1,0 +1,337 @@
+'use client';
+import { useState, useRef, useEffect } from 'react';
+import type { Map as LeafMap, Marker, LayerGroup, Circle } from 'leaflet';
+import { IncidentLayer } from '@/components/alerts/floor';
+import { ZoneEditor } from './zone-editor';
+import { zoneColor } from '@/app/lib/tracking/geometry';
+import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+import { clock, colors, type Row, type Zone } from '@/app/lib/tracking/model';
+import { AICC, demoPoint, venueName } from '@/app/lib/tracking/venue';
+import { Maximize, Minimize, LocateFixed, Layers, Pause, Play, X } from 'lucide-react';
+const mapButton = cn(
+  buttonVariants({ variant: 'outline' }),
+  'cursor-pointer border-white/15 bg-zinc-950 text-white shadow-md hover:bg-zinc-800 hover:text-white aria-pressed:border-[#e7c15a] aria-pressed:bg-[#352c14] aria-pressed:text-[#e7c15a]',
+);
+export default function MapView({
+  rows,
+  zones,
+  selected,
+  onSelect,
+  draw,
+  polygon,
+  change,
+  sample,
+  onRequest,
+}: {
+  rows: Row[];
+  zones: Zone[];
+  selected: string;
+  onSelect: (id: string) => void;
+  draw: Zone | null;
+  polygon: boolean;
+  change: (z: Zone) => void;
+  sample: boolean;
+  onRequest?: (r: Row) => void;
+}) {
+  const node = useRef<HTMLDivElement>(null);
+  const [map, setMap] = useState<LeafMap>();
+  const [full, setFull] = useState(false),
+    [error, setError] = useState(false);
+  const [zoom, setZoom] = useState(17),
+    [showZones, setZones] = useState(true),
+    [playing, setPlaying] = useState(true);
+  const [follow, setFollow] = useState(false);
+  const [showNames, names] = useState(false);
+  const layer = useRef<LayerGroup | null>(null);
+  const first = useRef(true);
+  const people = useRef(new Map<string, { marker: Marker; row: Row; ring?: Circle }>());
+  const elapsed = useRef(0);
+  const chosen = rows.find((r) => r.id === selected);
+  useEffect(() => {
+    let active = true,
+      instance: LeafMap | undefined,
+      obs: ResizeObserver | undefined;
+    import('leaflet').then((L) => {
+      if (!active || !node.current) return;
+      const m = (instance = L.map(node.current, { zoomControl: true }).setView(AICC, 17));
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      })
+        .on('tileerror', () => setError(true))
+        .on('tileload', () => setError(false))
+        .addTo(m);
+      L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(m);
+      L.circleMarker(AICC, {
+        radius: 5,
+        weight: 2,
+        color: '#fff',
+        fillColor: '#0e303e',
+        fillOpacity: 1,
+        interactive: false,
+      })
+        .addTo(m)
+        .bindTooltip('AICC', { permanent: true, direction: 'top', className: 'venue-label' });
+      m.on('zoomend', () => setZoom(m.getZoom()));
+      m.on('dragstart', () => setFollow(false));
+      layer.current = L.layerGroup().addTo(m);
+      obs = new ResizeObserver(() => m.invalidateSize());
+      obs.observe(node.current);
+      setMap(m);
+    });
+    const close = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFull(false);
+    };
+    window.addEventListener('keydown', close);
+    return () => {
+      active = false;
+      obs?.disconnect();
+      instance?.remove();
+      window.removeEventListener('keydown', close);
+    };
+  }, []);
+  useEffect(() => {
+    if (!map) return;
+    let active = true;
+    import('leaflet').then((L) => {
+      if (!active || !layer.current) return;
+      const group = layer.current;
+      group.clearLayers();
+      people.current.clear();
+      for (const z of showZones ? zones : []) {
+        if (z.id === draw?.id) continue;
+        if (!z.points.length) continue;
+        const options = {
+          color: zoneColor(z),
+          weight: 2,
+          fillOpacity: 0.11,
+          dashArray: '6 5',
+          interactive: false,
+        };
+        const shape =
+          z.points.length === 1
+            ? L.circle(z.points[0], { ...options, radius: z.radius })
+            : L.polygon(z.points, options);
+        shape.addTo(group);
+        const title = document.createElement('span');
+        title.textContent = z.name + (z.locked ? ' · Locked' : '');
+        title.style.borderLeft = '4px solid ' + zoneColor(z);
+        title.style.paddingLeft = '5px';
+        if (z.name) shape.bindTooltip(title, { permanent: true, direction: 'top', className: 'area-label' });
+      }
+      if (draw) return;
+      const valid = rows.filter((r) => r.last?.fix);
+      if (first.current && valid.length && !sample) {
+        first.current = false;
+        map.fitBounds(L.latLngBounds(valid.map((r) => r.last!.fix!)), { padding: [40, 40], maxZoom: 18 });
+      }
+      const groups = new Map<string, Row[]>();
+      for (const r of valid) {
+        const p = map.project(r.last!.fix!, zoom);
+        const k = zoom >= 17 || r.id === selected ? r.id : Math.round(p.x / 42) + ':' + Math.round(p.y / 42);
+        const g = groups.get(k) || [];
+        g.push(r);
+        groups.set(k, g);
+      }
+      for (const g of groups.values()) {
+        const r = g[0],
+          f = r.last!.fix!,
+          cluster = g.length > 1;
+        const iconNode = document.createElement('span');
+        iconNode.className = 'person-pin' + (selected === r.id ? ' is-selected' : '');
+        iconNode.style.background = cluster ? '#123e4c' : colors[r.status] || '#64748b';
+        iconNode.textContent = cluster
+          ? String(g.length)
+          : r.role === 'Supervisor'
+            ? '★'
+            : r.role === 'Zone captain'
+              ? '◆'
+              : '●';
+        const label = document.createElement('span');
+        label.textContent = cluster
+          ? g.length + ' people'
+          : r.name + ' · ' + r.status + ' · ' + clock(f.captured);
+        const icon = L.divIcon({ className: '', iconSize: [30, 30], html: iconNode });
+        const marker = L.marker(f, {
+          icon,
+          interactive: !draw,
+          title: label.textContent,
+          zIndexOffset: selected === r.id ? 900 : 0,
+        })
+          .addTo(group)
+          .bindTooltip(label, { permanent: showNames && !cluster, direction: 'top', offset: [0, -13] })
+          .on('click', () => (cluster ? map.setView(f, Math.min(19, zoom + 2)) : onSelect(r.id)));
+        if (cluster) continue;
+        const ring =
+          selected === r.id
+            ? L.circle(f, {
+                radius: f.accuracy,
+                interactive: false,
+                color: '#155e75',
+                weight: 2,
+                fillOpacity: 0.2,
+              }).addTo(group)
+            : undefined;
+        people.current.set(r.id, { row: r, marker, ring });
+        if (sample && r.stream !== false && !r.pending) {
+          const pos = demoPoint(f, r.person, elapsed.current);
+          marker.setLatLng(pos);
+          ring?.setLatLng(pos);
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [map, rows, zones, selected, onSelect, draw, zoom, showZones, showNames, sample]);
+  useEffect(() => {
+    if (!map || !sample || !playing || draw) return;
+    const id = setInterval(() => {
+      if (document.hidden) return;
+      elapsed.current += 0.25;
+      for (const [key, { row, marker, ring }] of people.current) {
+        if (row.pending || row.stream === false) continue;
+        const point = demoPoint(row.last!.fix!, row.person, elapsed.current);
+        marker.setLatLng(point);
+        ring?.setLatLng(point);
+        if (follow && key === selected) map.panTo(point, { animate: false });
+      }
+    }, 250);
+    return () => clearInterval(id);
+  }, [map, sample, playing, follow, selected, draw]);
+  const focus = chosen?.last?.fix;
+  useEffect(() => {
+    if (!map || !focus || draw) return;
+    map.setView(focus, Math.max(map.getZoom(), 17));
+  }, [map, selected, !!focus, !!draw]);
+  useEffect(() => {
+    if (follow && focus && map && !draw && !sample) map.panTo(focus);
+  }, [follow, focus?.lat, focus?.lng, map, draw, sample]);
+  const fit = () => {
+    setFollow(false);
+    const pts = rows.flatMap((r) =>
+      r.last?.fix ? [[r.last.fix.lat, r.last.fix.lng] as [number, number]] : [],
+    );
+    if (pts.length) map?.fitBounds(pts, { padding: [50, 50], maxZoom: 18 });
+  };
+  return (
+    <div
+      className={
+        full
+          ? 'fixed inset-0 z-[9999]'
+          : 'relative isolate ring-1 ring-white/10 min-h-[500px] overflow-hidden rounded-xl'
+      }
+    >
+      <div
+        ref={node}
+        className="absolute inset-0 h-full w-full"
+        style={{ backgroundColor: '#d9e6e1', cursor: draw ? 'crosshair' : undefined }}
+      />
+      <div className="map-tools absolute right-2 top-2 z-[1000] flex max-w-[calc(100%-65px)] flex-wrap justify-end gap-1">
+        <button
+          className={mapButton}
+          title={'Center on ' + venueName}
+          onClick={() => {
+            setFollow(false);
+            map?.setView(AICC, 17);
+          }}
+        >
+          AICC
+        </button>
+        {!draw && <IncidentLayer map={map} className={mapButton} />}
+        <button className={mapButton} title="Fit locations" onClick={fit}>
+          <LocateFixed size={16} />
+        </button>
+        <button
+          className={mapButton}
+          title="Toggle team boundaries"
+          aria-pressed={showZones}
+          onClick={() => setZones(!showZones)}
+        >
+          <Layers size={16} />
+        </button>
+        <button className={mapButton} aria-pressed={showNames} onClick={() => names(!showNames)}>
+          Names
+        </button>
+        {sample && (
+          <button
+            className={mapButton}
+            title={playing ? 'Pause demo movement' : 'Resume demo movement'}
+            onClick={() => setPlaying(!playing)}
+          >
+            {playing ? <Pause size={15} /> : <Play size={15} />} Demo
+          </button>
+        )}
+        <button
+          className={mapButton}
+          title={full ? 'Exit full screen' : 'Full screen'}
+          onClick={() => setFull(!full)}
+        >
+          {full ? <Minimize size={16} /> : <Maximize size={16} />}
+        </button>
+      </div>
+      {map && draw && <ZoneEditor map={map} draft={draw} polygon={polygon} change={change} />}
+      {error && (
+        <span className="absolute top-24 left-3 z-[1000] rounded bg-black/80 p-2 text-white">
+          Map tiles unavailable. Check connectivity.
+        </span>
+      )}
+      {chosen && !draw && (
+        <div className="absolute bottom-7 left-2 right-2 z-[1001] max-w-sm rounded-xl border border-white/20 bg-zinc-950/95 p-3 text-white shadow-xl">
+          <div className="flex items-center justify-between gap-1">
+            <strong>
+              {chosen.name} · {chosen.status}
+            </strong>
+            <button
+              className={mapButton}
+              title="Close person"
+              onClick={() => {
+                onSelect('');
+                setFollow(false);
+              }}
+            >
+              <X size={14} />
+            </button>
+          </div>
+          <small>
+            {chosen.role} · {chosen.space}
+          </small>
+          <small>
+            {sample ? 'Simulated · ' : ''}
+            {focus
+              ? 'Last report ' + clock(focus.captured) + ' EAT · ±' + Math.ceil(focus.accuracy) + ' m'
+              : 'No location available'}
+          </small>
+          <div className="map-tools mt-2 flex flex-wrap gap-2">
+            {focus && (
+              <button
+                className={mapButton}
+                aria-pressed={follow}
+                onClick={() => {
+                  setFollow(!follow);
+                  if (!follow) map?.setView(focus, 18);
+                }}
+              >
+                {follow ? 'Stop following' : 'Follow'}
+              </button>
+            )}
+            {onRequest && chosen.consent !== false && chosen.duty !== 'Break' && (
+              <button
+                className={mapButton}
+                disabled={!!chosen.pending && chosen.pending.escalate > Date.now()}
+                onClick={() => onRequest(chosen)}
+              >
+                {chosen.pending && chosen.pending.escalate > Date.now()
+                  ? 'Check pending'
+                  : 'Request location'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

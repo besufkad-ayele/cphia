@@ -1,3 +1,6 @@
+import { withTracking } from '@/app/lib/tracking/persistence';
+import { syncRoster } from '@/app/lib/tracking/roster';
+import { shiftTime, minute } from '@/app/lib/tracking/model';
 import { NextRequest, NextResponse } from 'next/server';
 import { portalUnauthorized, verifyPortalSession } from '@/app/lib/portal/session';
 import { loadPortalFormProgress, loadPortalProfile } from '@/app/lib/portal/volunteer-data';
@@ -8,7 +11,7 @@ export const runtime = 'nodejs';
 const LATE_GRACE_MINUTES = 15;
 
 function isLate(shift: { shift_date: string; start_time: string }, now = new Date()) {
-  const start = new Date(`${shift.shift_date}T${String(shift.start_time).slice(0, 8)}`);
+  const start = new Date(`${shift.shift_date}T${String(shift.start_time).slice(0, 8)}+03:00`);
   if (Number.isNaN(start.getTime())) return false;
   return now.getTime() > start.getTime() + LATE_GRACE_MINUTES * 60 * 1000;
 }
@@ -23,7 +26,28 @@ export async function POST(request: NextRequest) {
   const lng = Number(body.lng);
   const accuracy = body.accuracy == null ? null : Number(body.accuracy);
 
-  if (!shiftId || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+  const live = process.env.TRACKING_MODE === 'live';
+  if (
+    live &&
+    (body.consent !== true ||
+      !Number.isSafeInteger(body.captured) ||
+      body.captured > Date.now() + 5000 ||
+      body.captured < Date.now() - minute ||
+      !Number.isFinite(accuracy) ||
+      !accuracy ||
+      accuracy <= 0)
+  ) {
+    return NextResponse.json({ message: 'Please consent and capture a fresh GPS reading.' }, { status: 400 });
+  }
+  if (
+    !shiftId ||
+    typeof body.lat !== 'number' ||
+    typeof body.lng !== 'number' ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    Math.abs(lat) > 90 ||
+    Math.abs(lng) > 180
+  ) {
     return NextResponse.json(
       { error: 'INVALID', message: 'shiftId, lat, and lng are required.' },
       { status: 400 },
@@ -51,7 +75,7 @@ export async function POST(request: NextRequest) {
 
     const { data: shift, error: shiftError } = await supabase
       .from('ops_shifts')
-      .select('id, team_id, shift_date, start_time, kind, sheet_status')
+      .select('id, team_id, shift_date, start_time, end_time, kind, sheet_status')
       .eq('id', shiftId)
       .maybeSingle();
     if (shiftError) throw shiftError;
@@ -60,6 +84,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'LOCKED', message: 'This shift sheet is locked.' }, { status: 400 });
     }
 
+    const times = shiftTime(shift.shift_date, shift.start_time, shift.end_time);
+    if (live && !(times.start <= body.captured && Date.now() < times.end)) {
+      return NextResponse.json(
+        { message: 'Location checks are only available during the shift.' },
+        { status: 409 },
+      );
+    }
     if (shift.team_id) {
       const { data: member } = await supabase
         .from('ops_team_members')
@@ -91,18 +122,37 @@ export async function POST(request: NextRequest) {
     );
     if (attendanceError) throw attendanceError;
 
-    const { error: locationError } = await supabase.from('ops_checkin_locations').insert({
-      registration_id: session.registrationUuid,
-      shift_id: shiftId,
-      team_id: shift.team_id,
-      lat,
-      lng,
-      accuracy: Number.isFinite(accuracy as number) ? accuracy : null,
-      source: 'volunteer',
-      recorded_at: now,
-    });
-    if (locationError) throw locationError;
-
+    if (live && shift.team_id) {
+      await withTracking({ view: 'board' }, async store => {
+        await syncRoster(store, Date.now(), true);
+        store.transaction(() => {
+          const id = shiftId + ':v:' + session.registrationUuid;
+          const m = store.members().find((x) => x.id === id);
+          if (!m || m.duty === 'Break' || m.duty === 'Checked out') return;
+          const prior = store
+            .all<import('@/app/lib/tracking/model').Check>('check')
+            .find((c) => c.member === id && c.kind === 'Initial');
+          if (prior?.fix) return;
+          const c = prior || store.create(m, 'Initial', body.captured);
+          if (c.due > body.captured) return;
+          store.record(m, c, { lat, lng, accuracy: accuracy!, captured: body.captured }, Date.now());
+          store.put('consent', m.id, true);
+          store.audit(m.person, 'check-in consent', m.id);
+        });
+      });
+    } else {
+      const { error: locationError } = await supabase.from('ops_checkin_locations').insert({
+        registration_id: session.registrationUuid,
+        shift_id: shiftId,
+        team_id: shift.team_id,
+        lat,
+        lng,
+        accuracy: Number.isFinite(accuracy as number) ? accuracy : null,
+        source: 'volunteer',
+        recorded_at: now,
+      });
+      if (locationError) throw locationError;
+    }
     await supabase
       .from('registrations')
       .update({ location_request_at: null })

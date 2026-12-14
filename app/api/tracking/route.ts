@@ -1,0 +1,433 @@
+import { alertKey, needsAttention } from '@/app/lib/tracking/model';
+import { venueName, teamCenter } from '@/app/lib/tracking/venue';
+import { validPolygon, zoneColor } from '@/app/lib/tracking/geometry';
+import type { ZoneChange } from '@/app/lib/tracking/model';
+import { participantPoint, foregroundInterval } from '@/app/lib/tracking/venue';
+import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { access } from '@/app/lib/tracking/access';
+import { withTracking } from '@/app/lib/tracking/persistence';
+import { sample, enabled } from '@/app/lib/tracking/store';
+import { syncRoster } from '@/app/lib/tracking/roster';
+import {
+  canRequest,
+  type Check,
+  type Member,
+  type Zone,
+  minute,
+  visibleTo,
+  complete,
+} from '@/app/lib/tracking/model';
+
+export const runtime = 'nodejs';
+const point = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
+const fix = point.extend({
+  accuracy: z.number().positive().max(100000),
+  captured: z.number().int().positive(),
+});
+const minutes = z.number().int().positive().max(1440);
+const settings = z
+  .object({
+    interval: minutes.min(30),
+    first: minutes,
+    second: minutes,
+    deadline: minutes,
+    escalation: minutes,
+    accuracy: minutes.max(500),
+    retention: minutes.max(90),
+  })
+  .refine(
+    (s) =>
+      s.first < s.second && s.second < s.deadline && s.deadline < s.escalation && s.escalation < s.interval,
+  );
+const zone = z.object({
+  id: z.string().max(128).optional(),
+  version: z.number().int().nonnegative().default(0),
+  color: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .optional(),
+  name: z.string().trim().min(1).max(64),
+  team: z.string(),
+  points: z
+    .array(point)
+    .max(100)
+    .refine((p) => p.length === 1 || p.length >= 3),
+  radius: z.number().min(10).max(20000),
+});
+const reply = (data: unknown, status = 200) =>
+  NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
+async function handle(req: NextRequest) {
+  const view = req.nextUrl.searchParams.get('view') || 'desk';
+  if (!enabled || (sample && view !== 'desk')) return reply({ disabled: true });
+  if (!['desk', 'lead', 'portal'].includes(view)) return reply({}, 400);
+  if (
+    req.method === 'POST' &&
+    (!req.headers.get('content-type')?.startsWith('application/json') ||
+      req.headers.get('sec-fetch-site') === 'cross-site')
+  )
+    return reply({}, 403);
+  const who = await access(req, view).catch(() => null);
+  if (!who) return reply({ message: 'Location access requires an active session and permission.' }, 403);
+  const body = req.method === 'POST' ? await req.json().catch(() => null) : {};
+  if (!body || typeof body !== 'object') return reply({}, 400);
+  try {
+    const full =
+      view === 'desk' && (req.nextUrl.searchParams.get('history') === '1' || body.action === 'review');
+    return await withTracking({ view: full ? 'history' : 'board', key: who.person }, async (store) => {
+      await syncRoster(store, Date.now(), req.method === 'POST');
+      return store.transaction(() => {
+        const now = Date.now(),
+          desk = view === 'desk';
+        const visible = (m: Member) => visibleTo(m, who.person, who.teams, who.captain);
+        const active = store.tick(now);
+        const rows = active.filter(visible);
+        const teamRows =
+          view === 'lead' && 'alerts' in who
+            ? active.filter(
+                (m) =>
+                  m.person !== who.person &&
+                  visibleTo(m, who.person, who.alerts === null ? null : who.alerts || [], who.captain),
+              )
+            : [];
+        const alerts = teamRows.filter((m) => m.status === 'Escalated').length;
+        const assistance = teamRows.filter((m) => m.pending?.inPerson).length;
+        const m = rows.find((r) => r.id === body.id);
+        const action = body.action;
+        if (req.method === 'POST') {
+          const denied = () => reply({ message: 'Action unavailable for this shift or account.' }, 403);
+
+          if (action === 'registerDemo' && sample && desk && who.manage) {
+            if (active.some((r) => r.team === 'aicc-practice'))
+              return reply({ message: 'The rehearsal shift is already active.' }, 409);
+            const names = z.array(z.string().trim().min(2).max(40)).length(3).parse(body.names);
+            const team = 'aicc-practice';
+            if (!store.get('zone', team))
+              store.put('zone', team, {
+                id: team,
+                team,
+                name: 'AICC rehearsal',
+                points: [teamCenter(team)],
+                radius: 75,
+                color: '#2563eb',
+              });
+            (['Volunteer', 'Zone captain', 'Supervisor'] as const).forEach((role, i) => {
+              const person = 'rehearsal-' + now + '-' + (i + 5);
+              const member: Member = {
+                person,
+                role,
+                id: person,
+                team,
+                space: 'AICC rehearsal',
+                name: names[i],
+                code: 'SIM-' + (101 + i),
+                venue: venueName,
+                sector: 'Protocol',
+                shift: 'Practice shift',
+                start: now,
+                end: now + 8 * 3600000,
+                duty: 'On duty',
+              };
+              store.put('member', member.id, member);
+              store.create(member, 'Initial', now);
+            });
+            store.audit(who.person, action, team);
+            return reply({ message: 'Three simulated registrations ready. Start with My checks.' });
+          }
+          if (desk && action === 'seen') {
+            store.put('seen', who.person, rows.filter(needsAttention).map(alertKey));
+            return reply({ ok: true, message: 'Alerts marked as read.' });
+          }
+          if (desk && action === 'presets') {
+            const value = z
+              .array(
+                z.record(
+                  z.enum(['name', 'space', 'sector', 'role', 'venue', 'shift', 'status']),
+                  z.string().max(200),
+                ),
+              )
+              .max(12)
+              .parse(body.presets);
+            store.put('presets', who.person, value);
+            return reply({ ok: true });
+          }
+          if (desk && (action === 'verifyPhysical' || action === 'raiseCheck')) {
+            if (
+              !m ||
+              m.person === who.person ||
+              (!who.manage && !(who.teams?.includes(m.team) && who.request))
+            )
+              return denied();
+            const c = m.pending;
+            if (!c || c.id !== body.check)
+              return reply({ message: 'The check changed. Refresh before reviewing.' }, 409);
+            const verified = action === 'verifyPhysical';
+            if (!verified && (c.raisedAt || now >= c.escalate))
+              return reply({ message: 'Already escalated.' }, 409);
+            if (verified)
+              store.save({
+                ...c,
+                result: 'Verified in person',
+                received: now,
+                inPerson: false,
+                fix: undefined,
+              });
+            else store.save({ ...c, raisedAt: now });
+            const note = verified ? 'Verified in person' : 'Escalated by team lead or desk';
+            store.put('review', c.id, { note, by: who.person, at: now });
+            store.audit(who.person, action, c.id);
+            return reply({ message: note + '. Attendance unchanged.' });
+          }
+          if (action === 'request' && who.request) {
+            const targets = rows.filter(
+              (r) =>
+                Array.isArray(body.ids) &&
+                body.ids.includes(r.id) &&
+                r.duty !== 'Break' &&
+                r.consent !== false,
+            );
+            if (!targets.length || targets.length !== body.ids.length) return denied();
+            let count = 0;
+            for (const r of targets) {
+              if (!canRequest(r, now)) continue;
+              store.create(r, 'Manual', now);
+              count++;
+            }
+            store.audit(who.person, action, targets.map((r) => r.id).join(','));
+            return reply({
+              message:
+                (count === 1 ? 'One new request.' : count + ' new requests.') +
+                ' Existing open checks keep their deadlines.',
+            });
+          }
+          if (action === 'review' && who.manage) {
+            const check = store.get<Check>('check', z.string().parse(body.check));
+            if (!check || !store.get<Member>('member', check.member)) return denied();
+            const note = z.string().trim().min(3).max(300).parse(body.note);
+            store.put('review', check.id, { note, at: now, by: who.person });
+            store.audit(who.person, 'review', check.id);
+            return reply({ message: 'Review saved. Attendance unchanged.' });
+          }
+          if (action === 'settings' && who.manage)
+            store.put('config', 'settings', settings.parse(body.settings));
+          else if (['zone', 'deleteZone', 'lockZone'].includes(action) && who.manage) {
+            const draft = action === 'zone' ? zone.parse(body.zone) : undefined;
+            const key = draft ? draft.id : z.string().min(1).parse(body.zoneId);
+            const before = key ? store.get<Zone>('zone', key) : undefined;
+            if (key && (!before || (before.version ?? 0) !== (draft ? draft.version : body.version)))
+              return reply(
+                { message: 'This zone changed. Cancel and reopen it to get the latest version.' },
+                409,
+              );
+            if (before?.locked && action !== 'lockZone')
+              return reply({ message: 'Unlock this zone before changing it.' }, 409);
+            const id = key || randomUUID(),
+              version = (before?.version ?? 0) + 1;
+            let after: Zone | undefined;
+            if (draft) {
+              if (draft.team !== before?.team && !rows.some((r) => r.team === draft.team)) return denied();
+              if (draft.points.length > 1 && !validPolygon({ ...draft, id }))
+                return reply({ message: 'Use distinct corners without crossing edges.' }, 400);
+              after = { ...draft, id, version, locked: false };
+              after.color = zoneColor(after);
+            } else if (action === 'lockZone' && before) {
+              after = { ...before, locked: z.boolean().parse(body.locked), version };
+            }
+            const change: ZoneChange = {
+              actor: who.person,
+              at: now,
+              before,
+              after,
+              action: !after
+                ? 'Removed'
+                : !before
+                  ? 'Created'
+                  : draft
+                    ? 'Edited'
+                    : after.locked
+                      ? 'Locked'
+                      : 'Unlocked',
+            };
+            if (after) store.put('zone', id, after);
+            else store.remove('zone', id);
+            store.put('zoneChange', randomUUID(), change);
+            store.audit(who.person, action, id);
+            return reply({ ok: true, message: change.action + ' zone · ' + (after ?? before)!.name });
+          } else if (
+            action === 'duty' &&
+            m &&
+            (who.manage || (m.person === who.person && body.duty === 'Checked out'))
+          ) {
+            const duty = z
+              .enum(['On duty', 'Break', 'Authorized movement', 'Reassigned', 'Checked out'])
+              .parse(body.duty);
+            const original = store.get<Member>('member', m.id)!;
+            store.setDuty(original, duty, now);
+            if (m.duty === 'Break' && duty === 'On duty') store.create(m, 'Manual', now);
+          } else if (action === 'export' && who.exportable) {
+            store.audit(who.person, 'export', 'compliance');
+            return reply({ ok: true });
+          } else if (action === 'unlink' && !sample) {
+            store.remove('telegram', who.person);
+            store.remove('push', who.person);
+          } else if (
+            action === 'pair' &&
+            !sample &&
+            process.env.TRACKING_BOT_NAME &&
+            process.env.TRACKING_BOT_TOKEN &&
+            process.env.TRACKING_WEBHOOK_SECRET
+          ) {
+            const code = randomUUID();
+            store.put('pair', code, { person: who.person, expires: now + 10 * minute });
+            return reply({ url: 'https://t.me/' + process.env.TRACKING_BOT_NAME + '?start=' + code });
+          } else if (action === 'push' && !sample && process.env.TRACKING_VAPID_PUBLIC) {
+            const sub = z
+              .object({
+                endpoint: z
+                  .string()
+                  .max(2048)
+                  .regex(
+                    /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]*push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)\//,
+                  ),
+                keys: z.object({ auth: z.string().max(160), p256dh: z.string().max(200) }),
+              })
+              .parse(body.subscription);
+            store.put('push', who.person, sub);
+          } else if (m && (sample || m.person === who.person)) {
+            if (action === 'withdraw') {
+              store.put('consent', m.id, false);
+              store.remove('stream', m.id);
+            } else if (action === 'stream') {
+              if (body.on === true && (!m.consent || m.duty === 'Break')) return denied();
+              store.put('stream', m.id, body.on === true);
+            } else if (action === 'decline') {
+              if (!m.pending || m.pending.id !== body.check)
+                return reply({ message: 'This request is no longer active.' }, 409);
+              store.remove('stream', m.id);
+              const inPerson = body.inPerson === true || m.pending.inPerson;
+              store.save({
+                ...m.pending,
+                inPerson,
+                result: body.denied ? 'Denied' : 'Unavailable',
+                received: now,
+              });
+              store.audit(who.person, inPerson ? 'in-person requested' : 'gps unavailable', m.pending.id);
+              return reply({
+                message: inPerson
+                  ? 'In-person check requested. Contact your lead to arrange it.'
+                  : 'GPS unavailable.',
+              });
+            } else if (action === 'share') {
+              const stream = body.foreground === true;
+              if (
+                m.duty === 'Break' ||
+                (stream && (!m.stream || !m.consent)) ||
+                (!stream && body.consent !== true)
+              )
+                return denied();
+              if (stream && m.last?.received && now - m.last.received < foregroundInterval - 1000)
+                return reply({}, 429);
+              if (!stream && (!m.pending || m.pending.id !== body.check))
+                return reply({ message: 'Check already completed or expired. Refresh and try again.' }, 409);
+              const reading = sample
+                ? { ...participantPoint(m.person, m.team), accuracy: 12, captured: now }
+                : fix.parse(body.fix);
+              if (
+                reading.captured < m.start ||
+                (!stream && reading.captured < m.pending!.due) ||
+                reading.captured >= m.end ||
+                reading.captured > now + 5000 ||
+                reading.captured < now - 5 * minute
+              )
+                return reply({ message: 'Please capture a fresh position.' }, 409);
+              const c = stream ? store.create(m, 'Foreground', reading.captured) : m.pending!;
+              const result = store.record(m, c, reading, now);
+              store.put('consent', m.id, true);
+              store.audit(who.person, stream ? 'foreground' : 'consented check', m.id);
+              return reply({
+                message:
+                  result.result === 'Uncertain'
+                    ? 'Accuracy is uncertain. Please retry outdoors if safe.'
+                    : 'Location received · ' + result.result,
+              });
+            } else return denied();
+          } else return denied();
+          store.audit(
+            who.person,
+            action + (action === 'duty' ? ':' + body.duty : ''),
+            String(body.id || body.zoneId || 'desk'),
+          );
+          return reply({ ok: true });
+        }
+        const history = desk && req.nextUrl.searchParams.get('history') === '1';
+        const members = store.members().filter(visible);
+        const byId = new Map(members.map((r) => [r.id, r]));
+        const reviews =
+          history && who.manage
+            ? new Map(store.entries<{ note: string }>('review').map(([key, value]) => [key, value.note]))
+            : new Map<string, string>();
+        const events = history
+          ? store
+              .all<Check>('check')
+              .filter((c) => byId.has(c.member) && c.kind !== 'Foreground')
+              .map((c) => {
+                const r = byId.get(c.member)!;
+                return {
+                  ...c,
+                  review: reviews.get(c.id),
+                  accuracy: c.fix?.accuracy,
+                  fix: undefined,
+                  name: r.name,
+                  code: r.code,
+                  space: r.space,
+                  role: r.role,
+                  shift: r.shift,
+                };
+              })
+              .sort((a, b) => b.due - a.due)
+          : [];
+        if (desk) store.audit(who.person, history ? 'history' : 'map', who.teams?.join(',') ?? 'all');
+        const zones = desk
+          ? store.all<Zone>('zone').filter((z) => !who.teams || who.teams.includes(z.team))
+          : [];
+        return reply({
+          now,
+          alerts,
+          assistance,
+          self: desk ? who.person : undefined,
+          scoped: desk && who.teams !== null,
+          seen: desk ? store.get('seen', who.person) : undefined,
+          presets: desk ? store.get('presets', who.person) : undefined,
+          rows,
+          zones,
+          history: events,
+          zoneChanges:
+            history && who.manage
+              ? store.all<ZoneChange>('zoneChange').sort((a, b) => b.at - a.at)
+              : undefined,
+          settings: store.settings(),
+          sample,
+          manage: who.manage,
+          request: who.request,
+          exportable: who.exportable,
+          telegram:
+            !sample && process.env.TRACKING_BOT_TOKEN && process.env.TRACKING_WEBHOOK_SECRET
+              ? process.env.TRACKING_BOT_NAME
+              : undefined,
+          linked: !!store.get('telegram', who.person),
+          pushKey:
+            !sample && process.env.TRACKING_VAPID_PRIVATE ? process.env.TRACKING_VAPID_PUBLIC : undefined,
+        });
+      });
+    });
+  } catch (err) {
+    if (err instanceof z.ZodError)
+      return reply({ message: 'Check the boundaries, values and timing order.' }, 400);
+    if (err instanceof Error && err.message === 'Expired or duplicate reading')
+      return reply({ message: err.message }, 409);
+    return reply({ message: 'Tracking temporarily unavailable. Please retry.' }, 503);
+  }
+}
+export const GET = handle;
+export const POST = handle;

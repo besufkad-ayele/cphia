@@ -1,3 +1,4 @@
+import { trainingGate, trainingReason } from '@/app/lib/courses/deployment';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
@@ -39,6 +40,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         { status: 400 },
       );
     }
+
+    const warning = await trainingGate(teamId, [backup.registration_id], body.confirmTraining === true && !!trainingReason(body));
+    if (warning) return warning;
 
     if (replaceMemberId) {
       const { data: primary, error: primaryError } = await supabase
@@ -85,7 +89,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       summary: `${gate.session.fullName} promoted a backup volunteer on a floor team`,
       entityType: 'team',
       entityId: teamId,
-      metadata: { backupMemberId, replaceMemberId: replaceMemberId || null, shiftId: markPresentShiftId || null },
+      metadata: { trainingReason: body.confirmTraining === true ? trainingReason(body) : undefined, backupMemberId, replaceMemberId: replaceMemberId || null, shiftId: markPresentShiftId || null },
       request,
     });
 

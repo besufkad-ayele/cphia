@@ -898,3 +898,16 @@ html.admin-dark [data-slot='dialog-content'],
     transition: none !important;
   }
 }
+/* Keep six bottom tabs readable on compact phones. */
+@media (max-width: 375px) {
+  .admin-mobile-dock:has(.admin-mobile-dock__item:nth-of-type(5)) {
+    padding-inline: 4px;
+  }
+  .admin-mobile-dock__rail:has(.admin-mobile-dock__item:nth-of-type(5)) {
+    padding-inline: 2px;
+    gap: 0;
+  }
+  .admin-mobile-dock__item {
+    padding-inline: 1px;
+  }
+}

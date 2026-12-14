@@ -2,10 +2,12 @@ export const ADMIN_FEATURES = [
   { key: 'dashboard', label: 'Dashboard', detail: 'Cohort totals and who is on duty today', href: '/admin' },
   { key: 'volunteers', label: 'Volunteers', detail: 'Review registrations and export the cohort', href: '/admin/volunteers' },
   { key: 'floor', label: 'Live floor', detail: 'Live present counts by team and shift', href: '/admin/floor' },
+  { key: 'alerts', label: 'Alert Center', detail: 'Report incidents and coordinate responses', href: '/admin/alerts' },
   { key: 'attendance', label: 'Attendance', detail: 'Mark present, late, absent, or excused', href: '/admin/attendance' },
   { key: 'shifts', label: 'Shifts', detail: 'Build the duty roster and capacities', href: '/admin/shifts' },
   { key: 'teams', label: 'Operational spaces', detail: 'Assign volunteers, supervisors, and zone captains per event', href: '/admin/teams' },
   { key: 'cohorts', label: 'Events & cohorts', detail: 'Venues, dates, and cohort detail', href: '/admin/cohorts' },
+  { key: 'courses', label: 'Courses', detail: 'Training, lessons and in-person sessions', href: '/admin/courses' },
   { key: 'forms', label: 'Forms', detail: 'Build briefings, checklists, and responses', href: '/admin/forms' },
   { key: 'staffing', label: 'Staffing', detail: 'Sector demand versus present volunteers', href: '/admin/staffing' },
   { key: 'hours', label: 'Hours', detail: 'Shift hours ledger for stipends and certificates', href: '/admin/hours' },
@@ -26,6 +28,7 @@ export const MOBILE_DOCK_PRIORITY: FeatureKey[] = [
   'volunteers',
   'floor',
   'shifts',
+  'courses',
   'teams',
   'cohorts',
   'forms',
@@ -100,6 +103,10 @@ export const MODULE_CAPABILITIES = {
     { key: 'shifts.delete', label: 'Delete shifts & blocks', detail: 'Remove a shift or bulk block and their attendance marks' },
   ],
   floor: [
+    { key: 'floor.locations', label: 'View duty locations', detail: 'View live team coordinates and check history' },
+    { key: 'floor.request', label: 'Request locations', detail: 'Ask deployed personnel for a new reading' },
+    { key: 'floor.zones', label: 'Manage location checks', detail: 'Change boundaries, exceptions and timing' },
+    { key: 'floor.locationExport', label: 'Export checks', detail: 'Download compliance reports without coordinates' },
     { key: 'floor.view', label: 'View live board', detail: 'See live present / gap counts' },
     { key: 'floor.teams', label: 'Team rollups', detail: 'Per-team totals on the live board' },
   ],
@@ -108,6 +115,17 @@ export const MODULE_CAPABILITIES = {
     { key: 'cohorts.create', label: 'Create events', detail: 'Add a new event / cohort' },
     { key: 'cohorts.edit', label: 'Edit events', detail: 'Change venue, dates, status, capacity' },
     { key: 'cohorts.delete', label: 'Delete events', detail: 'Remove an event / cohort' },
+  ],
+  alerts: [
+    { key: 'alerts.view', label: 'Alert Center', detail: 'Submit incidents and respond in assigned spaces' },
+    { key: 'alerts.manage', label: 'Manage incidents', detail: 'Coordinate operational incidents across events' },
+  ],
+  courses: [
+    { key: 'courses.learn', label: 'My courses', detail: 'Take assigned training' },
+    { key: 'courses.monitor', label: 'Team training', detail: 'View progress and send reminders in assigned spaces' },
+    { key: 'courses.attendance', label: 'Training attendance', detail: 'Verify in-person training in assigned spaces' },
+    { key: 'courses.author', label: 'Draft courses', detail: 'Create lessons for admin review' },
+    { key: 'courses.manage', label: 'Manage courses', detail: 'Publish, assign and report across the event' },
   ],
   forms: [
     { key: 'forms.view', label: 'View forms', detail: 'Open form list and design' },
@@ -153,6 +171,8 @@ export type ModuleCapabilityKey =
   | (typeof MODULE_CAPABILITIES.shifts)[number]['key']
   | (typeof MODULE_CAPABILITIES.floor)[number]['key']
   | (typeof MODULE_CAPABILITIES.cohorts)[number]['key']
+  | (typeof MODULE_CAPABILITIES.alerts)[number]['key']
+  | (typeof MODULE_CAPABILITIES.courses)[number]['key']
   | (typeof MODULE_CAPABILITIES.forms)[number]['key']
   | (typeof MODULE_CAPABILITIES.lost_found)[number]['key']
   | (typeof MODULE_CAPABILITIES.staffing)[number]['key']
@@ -205,6 +225,9 @@ export function allPermissionKeys(): PermissionKey[] {
 /** Defaults when a module is turned on with no nested choices yet. */
 export function defaultDetailsForFeature(feature: FeatureKey): PermissionKey[] {
   if (feature === 'volunteers') return ['volunteers.access.full'];
+  if (feature === 'floor') return ['floor.view', 'floor.teams'];
+  if (feature === 'alerts') return ['alerts.view'];
+  if (feature === 'courses') return ['courses.learn'];
   return detailsForFeature(feature).map((item) => item.key as PermissionKey);
 }
 

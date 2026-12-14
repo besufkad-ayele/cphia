@@ -1,0 +1,15 @@
+create role service_role bypassrls;
+create role anon; create role authenticated;
+create schema storage;
+create table storage.buckets(id text primary key,name text, public boolean,file_size_limit bigint,allowed_mime_types text[]);
+create table ops_cohorts(id uuid primary key default gen_random_uuid(),code text);
+create table registrations(id uuid primary key default gen_random_uuid(),registration_id text,cohort text,review_status text,sector text,first_name text,last_name text,middle_name text);
+create table admins(id uuid primary key,status text,role_key text,permissions text[],full_name text);
+create table ops_roles(key text,permissions text[]);
+create table ops_teams(id uuid primary key default gen_random_uuid(),cohort_id uuid,status text,supervisor_admin_id uuid,co_supervisor_admin_id uuid);
+create table ops_cohort_members(registration_id uuid,cohort_id uuid,status text);
+create table ops_team_leads(team_id uuid,admin_id uuid);
+create table ops_team_members(team_id uuid,registration_id uuid);
+insert into ops_cohorts(code) values('test');
+insert into ops_teams(cohort_id,status) select id,'active' from ops_cohorts;
+insert into registrations(cohort,review_status,sector) select 'test','approved','Desk' from generate_series(1,2);

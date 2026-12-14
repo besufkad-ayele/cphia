@@ -29,6 +29,14 @@ export async function adminFetch<T>(input: string, init?: RequestInit): Promise<
     throw new DOMException('Aborted', 'AbortError');
   }
   const payload = await response.json().catch(() => ({}));
+  if (response.status === 409 && payload.error === 'TRAINING_WARNING' &&
+      input.startsWith('/api/admin/shifts') && typeof init?.body === 'string') {
+    const body = JSON.parse(init.body);
+    if (!body.trainingReason) {
+      const reason = window.prompt(payload.message + ' Enter a reason for the deployment audit.')?.trim();
+      if (reason) return adminFetch<T>(input, { ...init, body: JSON.stringify({ ...body, trainingReason: reason }) });
+    }
+  }
   if (!response.ok) throw new Error(errorMessage(payload, 'Request failed.'));
   return payload as T;
 }

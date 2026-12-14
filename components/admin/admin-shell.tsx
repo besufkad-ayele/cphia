@@ -1,12 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  Siren,
   Activity,
   CalendarCheck,
   CalendarRange,
+  GraduationCap,
   ClipboardList,
   Clock3,
   LayoutDashboard,
@@ -36,6 +39,7 @@ import {
 } from '@/app/lib/admin/permissions';
 import { AttendanceFlag } from '@/components/admin/attendance-flag';
 import { ConnectionStatusProvider, useConnectionStatus } from '@/components/admin/connection-status';
+import { AlertProvider, AlertIndicator, AlertMenuBadge } from '@/components/alerts/indicator';
 import { DeviceSessionsButton } from '@/components/admin/device-sessions-sheet';
 import { AdminMobileDock } from '@/components/admin/mobile-dock';
 import { CphiaLoader } from '@/components/brand/cphia-loader';
@@ -58,7 +62,9 @@ const ICONS: Record<string, LucideIcon> = {
   attendance: CalendarCheck,
   shifts: Clock3,
   floor: Radio,
+  alerts: Siren,
   cohorts: CalendarRange,
+  courses: GraduationCap,
   forms: ClipboardList,
   staffing: UsersRound,
   hours: Timer,
@@ -68,7 +74,10 @@ const ICONS: Record<string, LucideIcon> = {
   roles: Shield,
 };
 
+const CoursePractice = dynamic(() => import('@/app/course-preview/practice').then((m) => m.Practice));
+
 function AdminShellInner({
+  sampleCourses,
   children,
   name,
   email,
@@ -82,6 +91,7 @@ function AdminShellInner({
   role: string;
   roleKey: string;
   permissions: PermissionKey[] | null;
+  sampleCourses: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -101,8 +111,11 @@ function AdminShellInner({
   const session = permissions ? { role, permissions } : null;
   const homePath = session ? firstAllowedAdminHref(session) || '/admin' : '/admin';
   const requiredFeature = featureForAdminPath(pathname);
+  // Sample mode shows only the isolated practice component. Never grant a live capability.
+  const practiceOnly = sampleCourses && session !== null && !hasFeature(session, 'courses');
+  const showPractice = practiceOnly && pathname === '/admin/courses';
   const accessDenied = Boolean(
-    session && requiredFeature && !hasFeature(session, requiredFeature),
+    session && requiredFeature && !(sampleCourses && requiredFeature === 'alerts') && !showPractice && !hasFeature(session, requiredFeature),
   );
   // Hold module pages until /api/admin/me resolves so denied routes never flash "not included".
   const awaitingAccess = permissions === null && Boolean(requiredFeature);
@@ -127,10 +140,12 @@ function AdminShellInner({
     router.replace('/admin/login');
   }
 
-  const items = ADMIN_FEATURES.filter((item) => permissions && hasFeature({ role, permissions }, item.key));
+  const items = ADMIN_FEATURES.filter((item) =>
+    session && (hasFeature(session, item.key) || (item.key === 'alerts' && sampleCourses) || (item.key === 'courses' && practiceOnly)),
+  );
   const roleLabel = (roleKey || role).replace(/_/g, ' ');
 
-  function NavLinks({ detailed }: { detailed: boolean }) {
+  function NavLinks({ detailed, mobile = false }: { detailed: boolean; mobile?: boolean }) {
     return (
       <>
         {permissions === null
@@ -162,7 +177,10 @@ function AdminShellInner({
                       <Icon className={cn('size-[18px] shrink-0', active && 'text-[#e7c15a]', detailed && 'mt-0.5')} />
                       {detailed ? (
                         <span className="min-w-0">
-                          <span className="block font-medium">{item.label}</span>
+                          <span className="flex items-center gap-2 font-medium">
+                            {item.label}
+                            {mobile && item.key === 'alerts' && <AlertMenuBadge />}
+                          </span>
                           <span className="mt-0.5 block text-[11px] leading-4 text-zinc-400">{item.detail}</span>
                         </span>
                       ) : (
@@ -293,13 +311,14 @@ function AdminShellInner({
                   Sign out
                 </Button>
               </div>
+              {session && (sampleCourses || hasFeature(session, 'alerts')) && <AlertIndicator />}
             </div>
           </div>
         </header>
         <main className="flex-1 p-4 pb-28 md:p-6 md:pb-6">
           {awaitingAccess || accessDenied ? (
             <CphiaLoader size="lg" label="Opening your desk" />
-          ) : children}
+          ) : showPractice ? <CoursePractice /> : children}
         </main>
 
         <AttendanceFlag
@@ -321,7 +340,7 @@ function AdminShellInner({
           onItemNavigate={(item) => {
             if (item.key === 'dashboard') triggerDashboardGate(pathname, homePath);
           }}
-          onMore={items.filter((item) => item.key !== 'attendance').length > 4 ? () => setMenuOpen(true) : undefined}
+          onMore={() => setMenuOpen(true)}
         />
       </div>
 
@@ -348,7 +367,7 @@ function AdminShellInner({
               </Button>
             </div>
             <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
-              <NavLinks detailed />
+              <NavLinks detailed mobile />
             </nav>
             <DeviceSessionsButton detailed className="mt-3" />
             <InstallAppButton
@@ -371,10 +390,11 @@ export function AdminShell(props: {
   role: string;
   roleKey: string;
   permissions: PermissionKey[] | null;
+  sampleCourses: boolean;
 }) {
   return (
     <ConnectionStatusProvider>
-      <AdminShellInner {...props} />
+      <AlertProvider practice={props.sampleCourses}><AdminShellInner {...props} /></AlertProvider>
     </ConnectionStatusProvider>
   );
 }

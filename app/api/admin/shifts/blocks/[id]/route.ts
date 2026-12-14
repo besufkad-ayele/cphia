@@ -1,3 +1,4 @@
+import { shiftTrainingGate, trainingReason } from '@/app/lib/courses/deployment';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { eachDateInclusive, PERIOD_PRESETS, periodLabel } from '@/app/lib/admin/attendance-columns';
@@ -67,6 +68,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         );
       }
     }
+
+    const warning = await shiftTrainingGate(syncShifts && hasStart && hasEnd ? block.team_id : null, body);
+    if (warning) return warning;
 
     const patch: Record<string, unknown> = {
       name,
@@ -233,7 +237,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       summary: `${gate.session.fullName} updated bulk block “${name}”${added || removed ? ` (+${added} / −${removed} shifts)` : ''}`,
       entityType: 'shift_block',
       entityId: id,
-      metadata: { ...patch, added, removed },
+      metadata: { ...patch, added, removed, trainingReason: trainingReason(body) || undefined },
       request,
     });
     return NextResponse.json({ ok: true, added, removed });

@@ -1,0 +1,68 @@
+// Optional in-memory Postgres backend for the live route test.
+const { PGlite } = require('@electric-sql/pglite');
+const { readFileSync } = require('node:fs');
+const assert = require('node:assert/strict');
+exports.start = async function () {
+  const db = new PGlite();
+  await db.exec('create role service_role bypassrls; create role anon; create role authenticated;');
+  const sql = readFileSync('supabase/migrations/035_live_tracking.sql', 'utf8');
+  await db.exec(sql);
+  await db.exec(sql);
+  for (const role of ['anon', 'authenticated']) {
+    await db.exec('set role ' + role);
+    for (const query of [
+      'select * from tracking_entries',
+      'select * from tracking_revision',
+      "select tracking_snapshot('history','', '{}')",
+      "select tracking_commit(null,'[]',true)",
+    ])
+      await assert.rejects(db.exec(query), /permission denied/);
+    await db.exec('reset role');
+  }
+  await db.exec('set role service_role');
+  async function rpc(name, args) {
+    const result =
+      name === 'tracking_snapshot'
+        ? await db.query('select tracking_snapshot($1,$2,$3) as result', [
+            args.p_view,
+            args.p_key,
+            args.p_sent,
+          ])
+        : await db.query('select tracking_commit($1,$2,$3) as result', [
+            args.p_revision,
+            JSON.stringify(args.p_changes),
+            args.p_prune,
+          ]);
+    return result.rows[0].result;
+  }
+  const snapshot = (p_view) => rpc('tracking_snapshot', { p_view, p_key: '', p_sent: [] });
+  const first = await snapshot('board');
+  const commit = {
+    p_revision: first.revision,
+    p_prune: true,
+    p_changes: [
+      ['check', 'expired', { due: 1 }],
+      ['zone', 'test', { team: 'other' }],
+      ['pair', 'old', { expires: 1 }],
+      ['push', 'other', { endpoint: 'private' }],
+      ['review', 'private', { note: 'test' }],
+    ],
+  };
+  assert.equal(await rpc('tracking_commit', commit), true);
+  assert.equal(await rpc('tracking_commit', { ...commit, p_changes: [['zone', 'test']] }), false);
+  assert.deepEqual((await snapshot('board')).entries, [['zone', 'test', { team: 'other' }]]);
+  assert.equal((await snapshot('history')).entries.length, 2);
+  assert.equal(
+    (await db.query("select * from tracking_entries where kind in ('check','pair')")).rows.length,
+    0,
+  );
+  const reservation = {
+    p_revision: (await snapshot('board')).revision,
+    p_prune: false,
+    p_changes: [['sent', 'tg-1', true]],
+  };
+  assert.equal(await rpc('tracking_commit', reservation), true);
+  assert.equal(await rpc('tracking_commit', reservation), false);
+  assert.equal(await rpc('tracking_commit', { ...reservation, p_changes: [['sent', 'tg-2', true]] }), true);
+  return { rpc, close: () => db.close() };
+};

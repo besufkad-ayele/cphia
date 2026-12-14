@@ -1,3 +1,4 @@
+import { shiftTrainingGate, trainingReason } from '@/app/lib/courses/deployment';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import {
@@ -117,6 +118,9 @@ export async function POST(request: NextRequest) {
     const ownership = await assertTeamOwnership(supabase, gate.session, payload);
     if (!ownership.ok) return ownership.error;
 
+    const warning = await shiftTrainingGate(payload.team_id, body);
+    if (warning) return warning;
+
     const { data, error } = await supabase.from('ops_shifts').insert(payload).select('id').single();
     if (error) return dbError(error);
     await logActivity({
@@ -125,7 +129,7 @@ export async function POST(request: NextRequest) {
       summary: `${gate.session.fullName} created ${payload.kind} shift “${payload.name}”`,
       entityType: 'shift',
       entityId: data.id,
-      metadata: payload,
+      metadata: { ...payload, trainingReason: trainingReason(body) || undefined },
       request,
     });
     return NextResponse.json({ id: data.id });
@@ -275,6 +279,9 @@ async function createBulkShifts(
     const ownership = await assertTeamOwnership(supabase, session, sample);
     if (!ownership.ok) return ownership.error;
 
+    const warning = await shiftTrainingGate(sample.team_id, body);
+    if (warning) return warning;
+
     const periodNames = periods.map((period) => periodLabel(period)).join(' + ');
     const blockName = String(body.blockName ?? '').trim()
       || `${periodNames} · ${startDate} → ${endDate}`.slice(0, 160);
@@ -327,6 +334,7 @@ async function createBulkShifts(
       entityType: 'shift_block',
       entityId: block.id,
       metadata: {
+        trainingReason: trainingReason(body) || undefined,
         blockId: block.id,
         count: data?.length ?? rows.length,
         startDate,
@@ -411,6 +419,9 @@ async function appendToBlock(
     const ownership = await assertTeamOwnership(supabase, session, sample);
     if (!ownership.ok) return ownership.error;
 
+    const warning = await shiftTrainingGate(sample.team_id, body);
+    if (warning) return warning;
+
     const { data: existing, error: existingError } = await supabase
       .from('ops_shifts')
       .select('shift_date, start_time, end_time, name')
@@ -476,7 +487,7 @@ async function appendToBlock(
       summary: `${session.fullName} added ${data?.length ?? rows.length} shifts to block “${block.name}”`,
       entityType: 'shift_block',
       entityId: blockId,
-      metadata: { blockId, count: data?.length ?? rows.length, slots: fresh },
+      metadata: { trainingReason: trainingReason(body) || undefined, blockId, count: data?.length ?? rows.length, slots: fresh },
       request,
     });
     return NextResponse.json({

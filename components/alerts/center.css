@@ -1,0 +1,127 @@
+.alert-center {
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+  color-scheme: dark;
+}
+.alert-center [data-slot='card'] {
+  background: #18191c;
+  color: #fafafa;
+  border: 1px solid #ffffff15;
+}
+.alert-center :is(input:not([type='checkbox']), select, textarea, .quick) {
+  border: 1px solid #ffffff25;
+  background: #101113;
+  color: #fafafa;
+  border-radius: 12px;
+  padding: 0.65rem 0.75rem;
+  font-size: 14px;
+}
+.alert-center label:not(.tick) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.alert-center label :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+.alert-center .tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.alert-center .tick input {
+  width: 18px;
+  accent-color: #e7c15a;
+}
+.alert-center button {
+  cursor: pointer;
+}
+.alert-center button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.alert-center .quick {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7px;
+  min-height: 86px;
+  font-weight: 500;
+}
+.alert-center .quick:hover,
+.alert-center .quick[aria-pressed='true'] {
+  border-color: #e7c15a;
+  background: #e7c15a17;
+}
+.alert-center .priority {
+  display: inline-block;
+  border-radius: 7px;
+  padding: 4px 8px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 12px;
+  background: #a1a1aa20;
+  color: #d4d4d8;
+}
+.alert-center .Critical {
+  background: #f43f5e20;
+  color: #fda4af;
+}
+.alert-center .High {
+  background: #fb923c20;
+  color: #fdba74;
+}
+.alert-center .Medium {
+  background: #e7c15a20;
+  color: #e7c15a;
+}
+@media print {
+  .alert-center,
+  .alert-center * {
+    color: black !important;
+    background: white !important;
+  }
+}
+.incident-report {
+  grid-template-columns: minmax(0, 1fr);
+}
+.incident-report button:focus-visible {
+  outline: 2px solid #e7c15a;
+  outline-offset: 3px;
+}
+@media print {
+  body:has(.incident-report) :is(aside, nav, header:not(.incident-report header), .admin-mobile-dock),
+  .alert-center:has(.incident-report) > :not(fieldset),
+  .alert-center:has(.incident-report) > fieldset > :not(.incident-report) {
+    display: none !important;
+  }
+  body:has(.incident-report),
+  body:has(.incident-report) main,
+  body:has(.incident-report) :has(.incident-report) {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: white !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+  .incident-report,
+  .incident-report [data-slot='card'] {
+    display: block !important;
+    overflow: visible !important;
+  }
+  .incident-report [data-slot='card'] {
+    break-inside: avoid;
+    box-shadow: none !important;
+    margin: 10pt 0;
+    border: 1px solid #bbb;
+  }
+  .incident-report .chart-bar {
+    border: 1px solid #235e52 !important;
+    background: #54b8a4 !important;
+    print-color-adjust: exact;
+  }
+  .incident-report .print\:hidden {
+    display: none !important;
+  }
+}
