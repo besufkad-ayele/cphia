@@ -1,0 +1,175 @@
+/* Workspace pages share the same preference, including portal-rendered dialogs.
+   Leave the public registration site and print layouts independent. */
+@media screen {
+  .theme-switch {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    border: 1px solid #bddbd6;
+    color: #075b56;
+    background: white;
+    cursor: pointer;
+  }
+  .theme-switch:hover { background: #dbf4ed; }
+  .theme-switch:focus-visible { outline: 3px solid #259f90; outline-offset: 2px; }
+  .theme-switch .to-light { display: none; }
+  html[data-workspace-theme="dark"] {
+    & .theme-switch { color: #f6e7b2; background: #18191c; border-color: #ffffff30; }
+    & .theme-switch:hover { background: #35342e; }
+    & .to-dark { display: none; }
+    & .to-light { display: block; }
+  }
+
+  html:not([data-workspace-theme="dark"]):has(.theme-switch) {
+    &, & .admin-dark {
+      color-scheme: light;
+      --background: #eff8f6;
+      --foreground: #092f32;
+      --primary: #00756c;
+      --primary-foreground: #fff;
+      --card: #fff;
+      --card-foreground: var(--foreground);
+      --popover: #fff;
+      --popover-foreground: var(--foreground);
+      --border: #cde4df;
+      --input: #abcac5;
+      --muted: #e8f5f2;
+      --muted-foreground: #466662;
+      --secondary: #ddf2ed;
+      --secondary-foreground: #075b56;
+      --accent: #d4f1eb;
+      --accent-foreground: #005c54;
+      --destructive: #bc163e;
+      --ring: #16897d;
+      --series-a: #5ed5be;
+      --series-b: #00756c;
+      --chart-grid: #d5e9e5;
+      --chart-label: #466662;
+      --tooltip-bg: white;
+      --tooltip-ink: var(--foreground);
+      --color-zinc-100: var(--foreground);
+      --color-zinc-200: #163c3d;
+      --color-zinc-300: #2d5050;
+      --color-zinc-400: var(--muted-foreground);
+      --color-zinc-500: #516b69;
+      background: var(--background);
+      color: var(--foreground);
+      accent-color: var(--primary);
+    }
+    & body, & .portal-shell, & .bg-\[\#050506\], & .bg-slate-950 {
+      background: var(--background);
+      color: var(--foreground);
+    }
+    & h1 { letter-spacing: -.035em; font-weight: 700; }
+    & :where(.text-white, .text-zinc-100, .hover\:text-white:hover, .focus\:text-white:focus) {
+      color: var(--foreground);
+    }
+    & :is(.text-amber-100,.text-amber-200,.text-amber-300,.text-orange-300,[class*="text-amber-200/"],[class*="text-amber-300/"]) { color: #895005; }
+    & :is(.text-rose-100,.text-rose-300,.text-red-300,.text-red-400) { color: #b31338; }
+    & :is(.text-emerald-100,.text-emerald-200,.text-emerald-300,.text-lime-300,[class*="text-emerald-300/"],[class*="text-emerald-200/"]) { color: #046746; }
+    & :is(.text-sky-200,.text-sky-300,.text-cyan-300) { color: #075985; }
+    & :is(.text-fuchsia-300,.text-violet-300) { color: #6b21a8; }
+    & :is(.text-teal-100,.text-\[\#e7c15a\],.text-\[\#f6e7b2\]) { color: #006a61; }
+    & :is(.bg-rose-950,.bg-orange-950) { background: #fff0ea; }
+    & :is(.bg-red-600,.bg-red-700,.bg-red-950,.bg-rose-600,.bg-rose-700,.bg-emerald-600,.bg-emerald-700,.bg-primary) { color: white; }
+    & .ring-zinc-950 { --tw-ring-color: white; }
+    & [class*="border-white/"] { border-color: var(--border); }
+    & [class*="divide-white/"] > * { border-color: var(--border); }
+    & :is(.bg-black\/20,.bg-black\/25,.bg-black\/30,.bg-black\/35,.bg-black\/40,.bg-black\/45,.bg-slate-900,.bg-zinc-950,.bg-zinc-900,.bg-zinc-950\/95) {
+      background-color: white;
+    }
+    & :is(.bg-white\/5,.bg-white\/8,.bg-white\/10,.bg-white\/15,.bg-white\/25) { background-color: var(--muted); }
+    & :is(.hover\:bg-white\/5,.hover\:bg-white\/8,.hover\:bg-white\/10,.hover\:bg-zinc-800):hover,
+    & .focus\:bg-white\/10:focus { background-color: var(--secondary); }
+    & :is(.bg-\[\#e7c15a\]\/5,.bg-\[\#e7c15a\]\/10,.bg-\[\#e7c15a\]\/15,.bg-\[\#e7c15a\]\/20) { background-color: var(--muted); }
+    & :is(.bg-\[\#e7c15a\],[class*="bg-[#e7c15a]/85"]) { background-color: var(--primary); color: white; }
+    & :is([class^="border-[#e7c15a]"],[class*=" border-[#e7c15a]"]) { border-color: #6db9af; }
+    & [class*="ring-[#e7c15a]"] { --tw-ring-color: #259f9066; }
+    & :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),
+    & .alert-center .quick {
+      background: white;
+      color: var(--foreground);
+      color-scheme: light;
+      border-color: var(--input);
+    }
+    & :is(input,textarea)::placeholder { color: #58736f; }
+    & :is(input,textarea,select,button,a):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+    & :is([data-slot="card"],[data-slot="dialog-content"],[data-slot="sheet-content"],.training .panel,.check-card,main > section.bg-white\/6) {
+      background: white;
+      border: 1px solid var(--border);
+      color: var(--foreground);
+      box-shadow: 0 3px 12px #155c5109;
+      backdrop-filter: none;
+    }
+    & .alert-center button.bg-rose-700 { min-height: 40px; padding-inline: 18px; }
+    @media (max-width: 480px) {
+      & .portal-shell .alert-center button.bg-rose-700 { width: 100%; }
+      & nav[aria-label="Alert views"] {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        & button { justify-content: center; padding-inline: 4px; }
+      }
+    }
+    & :is(aside,.desk-menu,header.sticky) { background: white; }
+    & :is(aside,.desk-menu) nav a[aria-current="page"],
+    & nav[aria-label="Volunteer"] [aria-current="page"],
+    & nav[aria-label="Alert views"] [aria-current="page"] {
+      background: var(--primary);
+      box-shadow: none;
+      color: white;
+      & :is(span,svg) { color: inherit; }
+      & .bg-red-600 { color: white; }
+    }
+    & :is(aside,.desk-menu) nav a[aria-current="page"] .text-zinc-400 { color: #dafffa; }
+    & :is(aside,.desk-menu) nav a[aria-current="page"] .bg-red-600 { background: #bc163e; }
+    & .admin-mobile-dock__shell { background: white; border-color: var(--border); box-shadow: 0 6px 30px #003f3624; }
+    & :is(.admin-mobile-dock__halo,.admin-mobile-dock__filament) { display: none; }
+    & .admin-mobile-dock__item { color: var(--muted-foreground); }
+    & .admin-mobile-dock__item.is-active :is(.admin-mobile-dock__icon,.admin-mobile-dock__label) { color: var(--primary); }
+    & .admin-mobile-dock__item.is-active .admin-mobile-dock__icon-wrap {
+      background: var(--accent);
+      border-color: var(--border);
+      animation: none;
+      box-shadow: none;
+    }
+    & :is(.admin-mobile-dock__marker,.admin-attendance-flag__pole,.admin-attendance-flag__cloth) {
+      background: var(--primary);
+      color: white;
+      box-shadow: none;
+    }
+    & .alert-center {
+      color-scheme: light;
+      & .quick:is(:hover,[aria-pressed="true"]) { border-color: var(--primary); background: var(--accent); }
+      & .priority { color: #344e51; }
+      & .Critical { color: #ab1130; background: #ffe1e5; }
+      & .High { color: #8b3808; background: #ffebd8; }
+      & .Medium { color: #775105; background: #fff3ce; }
+    }
+    & .training {
+      --line: var(--border);
+      --gold: var(--primary);
+      color: var(--foreground);
+      & :is(.panel .panel,.editor-tabs,.course-navigation,.stats > div) { background: white; }
+      & :is(.stats > div,p:not([class]),.course-navigation button,label) { color: var(--muted-foreground); }
+      & .stats strong { color: var(--foreground); }
+      & :is(.mint,.earned) { color: #08644f; }
+      & :is(.earned,.feedback) { background: var(--muted); border-color: var(--border); }
+      & .problem { color: #ab1130; background: #ffe1e5; }
+      & button:not([data-slot]):hover { background: var(--muted); color: var(--primary); }
+      & :is(button.gold,button[aria-pressed="true"]) { background: var(--primary); color: white; }
+      & input { accent-color: var(--primary); }
+    }
+    & :is(.tracking button:not([role]):not(.team-alert),.check-card button,.live-desk .map-tools button) {
+      color: var(--foreground);
+      border-color: var(--input);
+      background: white;
+      &:hover { border-color: var(--primary); background: var(--muted); }
+      &:is([aria-pressed="true"],.check-share) { background: var(--primary); color: white; }
+    }
+    & .live-desk .person-pin.is-selected { outline-color: var(--primary); }
+    & .live-desk .bg-black\/80, & .bg-black\/70:not(button) { background: white; }
+  }
+}

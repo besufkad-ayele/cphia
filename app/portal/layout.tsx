@@ -1,3 +1,4 @@
+import { ThemeToggle } from '@/components/theme-toggle';
 import { AlertProvider, AlertIndicator } from '@/components/alerts/indicator';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#e7c15a',
+  themeColor: '#eff8f6',
   width: 'device-width',
   initialScale: 1,
 };
@@ -35,7 +36,7 @@ export const viewport: Viewport = {
 export default function PortalLayout({ children }: { children: ReactNode }) {
   return (
     <AlertProvider portal practice={process.env.NODE_ENV==='development' && process.env.TRACKING_MODE==='sample'}>
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_#1a2332,_#0b0f14_55%)] text-zinc-100">
+    <div className="portal-shell min-h-screen bg-[radial-gradient(circle_at_top,_#1a2332,_#0b0f14_55%)] text-zinc-100">
       <div className="mx-auto max-w-3xl px-4 py-8">
         <div className="mb-4 flex items-center justify-end gap-3">
           <InstallAppButton
@@ -43,6 +44,7 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
             label="Install as app"
             className="w-auto border-white/15 bg-white/5 text-white"
           />
+          <ThemeToggle />
           <AlertIndicator />
         </div>
         <PortalTabs />

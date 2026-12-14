@@ -17,11 +17,11 @@ import type { DemographicsSummary } from '@/app/lib/admin/demographics';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
-const MALE = '#5b9fd4';
-const FEMALE = '#e7c15a';
+const MALE = 'var(--series-a, #5b9fd4)';
+const FEMALE = 'var(--series-b, #e7c15a)';
 const UNSPECIFIED = '#71717a';
-const GRID = 'rgba(255,255,255,0.08)';
-const TICK = '#a1a1aa';
+const GRID = 'var(--chart-grid, rgba(255,255,255,0.08))';
+const TICK = 'var(--chart-label, #a1a1aa)';
 
 const genderColors: Record<string, string> = {
   Male: MALE,
@@ -30,10 +30,10 @@ const genderColors: Record<string, string> = {
 };
 
 const tooltipStyle = {
-  backgroundColor: '#111113',
+  backgroundColor: 'var(--tooltip-bg, #111113)',
   border: '1px solid rgba(255,255,255,0.12)',
   borderRadius: 12,
-  color: '#fafafa',
+  color: 'var(--tooltip-ink, #fafafa)',
 };
 
 function EmptyNote({ children }: { children: string }) {

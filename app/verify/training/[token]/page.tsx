@@ -1,3 +1,4 @@
+import { ThemeToggle } from '@/components/theme-toggle';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
@@ -19,6 +20,7 @@ export default async function Verify({ params }: { params: Promise<{ token: stri
   const course = Array.isArray(data.training_courses) ? data.training_courses[0] : data.training_courses;
   return (
     <main className="min-h-screen bg-slate-950 text-white grid place-items-center p-6">
+      <div className="absolute right-5 top-5"><ThemeToggle /></div>
       <article className="rounded-2xl bg-slate-900 p-8 space-y-4 max-w-lg">
         <p>CPHIA · Training certificate</p>
         <h1 className={'text-3xl font-bold ' + (data.revoked ? 'text-red-300' : 'text-emerald-300')}>

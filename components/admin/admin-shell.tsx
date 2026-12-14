@@ -1,5 +1,6 @@
 'use client';
 
+import { ThemeToggle } from '@/components/theme-toggle';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
@@ -283,17 +284,17 @@ function AdminShellInner({
 
       <div className={cn('flex min-h-screen flex-col', expanded ? 'md:pl-[280px]' : 'md:pl-[92px]')}>
         <header className="sticky top-0 z-20 border-b border-white/10 bg-black/55 backdrop-blur-xl">
-          <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center justify-between gap-1 px-2 py-3 sm:gap-3 sm:px-4">
             <button
               type="button"
               className="inline-flex items-center gap-2 text-sm font-medium text-white md:hidden"
               onClick={() => setMenuOpen(true)}
             >
               <Menu className="size-4" />
-              CPHIA desk
+              <span className="hidden min-[420px]:inline">CPHIA desk</span><span className="sr-only min-[420px]:hidden">Menu</span>
             </button>
             <p className="hidden text-sm text-zinc-400 md:block">Volunteer desk</p>
-            <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-3">
               {notice ? (
                 <p
                   role="status"
@@ -309,6 +310,7 @@ function AdminShellInner({
                   Sign out
                 </Button>
               </div>
+              <ThemeToggle />
               {session && (sampleCourses || hasFeature(session, 'alerts')) && <AlertIndicator />}
             </div>
           </div>
@@ -345,7 +347,7 @@ function AdminShellInner({
       {menuOpen ? (
         <div className="fixed inset-0 z-40 md:hidden">
           <button type="button" className="absolute inset-0 bg-black/70" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-[min(100%,320px)] flex-col border-r border-white/10 bg-black/80 p-4 backdrop-blur-2xl">
+          <div className="desk-menu absolute inset-y-0 left-0 flex w-[min(100%,320px)] flex-col border-r border-white/10 bg-black/80 p-4 backdrop-blur-2xl">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <CphiaLogo
