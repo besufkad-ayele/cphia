@@ -28,7 +28,6 @@ export const MOBILE_DOCK_PRIORITY: FeatureKey[] = [
   'floor',
   'shifts',
   'courses',
-  'alerts',
   'teams',
   'cohorts',
   'forms',

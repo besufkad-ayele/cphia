@@ -38,7 +38,7 @@ import {
 } from '@/app/lib/admin/permissions';
 import { AttendanceFlag } from '@/components/admin/attendance-flag';
 import { ConnectionStatusProvider, useConnectionStatus } from '@/components/admin/connection-status';
-import { AlertProvider, AlertIndicator } from '@/components/alerts/indicator';
+import { AlertProvider, AlertIndicator, AlertMenuBadge } from '@/components/alerts/indicator';
 import { DeviceSessionsButton } from '@/components/admin/device-sessions-sheet';
 import { AdminMobileDock } from '@/components/admin/mobile-dock';
 import { CphiaLoader } from '@/components/brand/cphia-loader';
@@ -143,7 +143,7 @@ function AdminShellInner({
   );
   const roleLabel = (roleKey || role).replace(/_/g, ' ');
 
-  function NavLinks({ detailed }: { detailed: boolean }) {
+  function NavLinks({ detailed, mobile = false }: { detailed: boolean; mobile?: boolean }) {
     return (
       <>
         {permissions === null
@@ -175,7 +175,10 @@ function AdminShellInner({
                       <Icon className={cn('size-[18px] shrink-0', active && 'text-[#e7c15a]', detailed && 'mt-0.5')} />
                       {detailed ? (
                         <span className="min-w-0">
-                          <span className="block font-medium">{item.label}</span>
+                          <span className="flex items-center gap-2 font-medium">
+                            {item.label}
+                            {mobile && item.key === 'alerts' && <AlertMenuBadge />}
+                          </span>
                           <span className="mt-0.5 block text-[11px] leading-4 text-zinc-400">{item.detail}</span>
                         </span>
                       ) : (
@@ -335,7 +338,7 @@ function AdminShellInner({
           onItemNavigate={(item) => {
             if (item.key === 'dashboard') triggerDashboardGate(pathname, homePath);
           }}
-          onMore={items.filter((item) => item.key !== 'attendance').length > 4 ? () => setMenuOpen(true) : undefined}
+          onMore={() => setMenuOpen(true)}
         />
       </div>
 
@@ -362,7 +365,7 @@ function AdminShellInner({
               </Button>
             </div>
             <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
-              <NavLinks detailed />
+              <NavLinks detailed mobile />
             </nav>
             <DeviceSessionsButton detailed className="mt-3" />
             <InstallAppButton

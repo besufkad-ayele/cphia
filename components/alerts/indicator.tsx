@@ -65,6 +65,17 @@ export function AlertButton({
     </button>
   );
 }
+export function AlertMenuBadge() {
+  const pending = useContext(AlertContext)?.summary?.pending;
+  if (!pending) return null;
+  return (
+    <span className="min-w-5 rounded-full bg-red-600 px-1.5 text-center text-xs font-bold leading-5 text-white">
+      {pending}
+      <span className="sr-only"> awaiting response</span>
+    </span>
+  );
+}
+
 export function AlertIndicator() {
   const path = usePathname();
   const { portal, summary, setSummary, demo, role, openInbox } = useContext(AlertContext)!;
