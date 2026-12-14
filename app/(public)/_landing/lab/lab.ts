@@ -16,6 +16,7 @@ export const VARIANTS = [
   { key: '02-soft', label: '02 soft', note: 'Agency polish, phone journey' },
   { key: '03-editorial', label: '03 editorial', note: 'Annual report, lightest' },
   { key: '04-bold', label: '04 bold', note: 'After cop32ethiopia.et' },
+  { key: '05-blend', label: '05 blend', note: 'Bold hero, soft story, origins roles, current map' },
 ] as const;
 
 export type VariantKey = (typeof VARIANTS)[number]['key'];
