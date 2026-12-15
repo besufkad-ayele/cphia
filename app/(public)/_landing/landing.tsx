@@ -44,8 +44,6 @@ const STEPS = [
   { h: 'Your registration ID', p: 'It arrives straight away. Your status reads under review until the team has looked at it.' },
   { h: 'Approved, with a shift', p: 'Your cohort, team and first shift appear here. Check in on the day and your hours are logged.' },
 ];
-/* soft cycled the phone every 3.4s; slower here so each screen can be read */
-const CYCLE_MS = 8000;
 
 const ROLE_COPY = [
   'Be the first face guests meet. Help them get registered and accredited so they can get inside.',
@@ -242,18 +240,14 @@ export function Landing() {
   const root = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
   const burger = useRef<HTMLButtonElement>(null);
-  const phoneCol = useRef<HTMLDivElement>(null);
   const howRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLElement>(null);
-  const picked = useRef(false);
-  const syncCycle = useRef(() => {});
   const [ready, setReady] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [solid, setSolid] = useState(false);
   const [word, setWord] = useState({ cur: 0, prev: -1 });
   const [step, setStep] = useState(1);
-  const [stacked, setStacked] = useState(false);
 
   /* menu: Escape closes it and gives focus back to the burger; the page behind stops scrolling */
   useEffect(() => {
@@ -458,71 +452,39 @@ export function Landing() {
     };
   }, []);
 
-  /* Phone journey: on wide screens the steps and the phone are both pinned, and how far you have
-     scrolled through the journey picks the step; stacked layouts cycle the phone while it is on
-     screen, until someone picks a screen */
+  /* Phone journey: the steps and the phone are both pinned (side by side on wide screens,
+     stacked on phones), and how far you have scrolled through the journey picks the step */
+  const journeyProgress = () => {
+    const journey = root.current!.querySelector<HTMLElement>('.phone-section .journey')!;
+    const span = journey.offsetHeight - window.innerHeight * 0.8;
+    return { journey, span };
+  };
   useEffect(() => {
-    const el = root.current!;
-    const mq = window.matchMedia('(max-width:960px)');
-    let visible = false;
-    let cycle: number | undefined;
-    const sync = () => {
-      const run = mq.matches && visible && !picked.current && !motionOff();
-      if (run && cycle === undefined) {
-        cycle = window.setInterval(() => {
-          if (!document.hidden) setStep((n) => (n % 4) + 1);
-        }, CYCLE_MS);
-      } else if (!run && cycle !== undefined) {
-        clearInterval(cycle);
-        cycle = undefined;
-      }
-    };
-    syncCycle.current = sync;
-
-    const journey = el.querySelector<HTMLElement>('.phone-section .journey')!;
     let raf = 0;
     const follow = () => {
       raf = 0;
-      if (mq.matches) return;
-      const r = journey.getBoundingClientRect();
-      const span = journey.offsetHeight - window.innerHeight * 0.8;
-      const p = span > 0 ? Math.min(0.999, Math.max(0, (window.innerHeight * 0.2 - r.top) / span)) : 0;
+      const { journey, span } = journeyProgress();
+      const top = journey.getBoundingClientRect().top;
+      const p = span > 0 ? Math.min(0.999, Math.max(0, (window.innerHeight * 0.2 - top) / span)) : 0;
       setStep(Math.floor(p * STEPS.length) + 1);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(follow);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-
-    const colIO = new IntersectionObserver(
-      ([en]) => {
-        visible = en.isIntersecting;
-        sync();
-      },
-      { threshold: 0.4 },
-    );
-    colIO.observe(phoneCol.current!);
-
-    const applyLayout = () => {
-      setStacked(mq.matches);
-      setStep(1);
-      sync();
-    };
-    mq.addEventListener('change', applyLayout);
-    applyLayout();
+    follow();
     return () => {
       window.removeEventListener('scroll', onScroll);
       if (raf) cancelAnimationFrame(raf);
-      colIO.disconnect();
-      clearInterval(cycle);
-      mq.removeEventListener('change', applyLayout);
     };
   }, []);
 
+  /* a dot scrolls to its step, so the words and the screen stay in step */
   const pickScreen = (n: number) => {
-    picked.current = true;
-    syncCycle.current();
-    setStep(n);
+    const { journey, span } = journeyProgress();
+    const top = journey.getBoundingClientRect().top + window.scrollY;
+    const p = (n - 0.5) / STEPS.length;
+    window.scrollTo({ top: top - window.innerHeight * 0.2 + p * span, behavior: motionOff() ? 'auto' : 'smooth' });
   };
 
   const closeOnLink = (e: MouseEvent<HTMLDivElement>) => {
@@ -724,14 +686,14 @@ export function Landing() {
             <div className="journey">
               <ol className="steps">
                 {STEPS.map((s, i) => (
-                  <li key={s.h} className={`step${stacked || step === i + 1 ? ' active' : ''}${!stacked && i + 1 < step ? ' done' : ''}`} data-step={i + 1}>
+                  <li key={s.h} className={`step${step === i + 1 ? ' active' : ''}${i + 1 < step ? ' done' : ''}`} data-step={i + 1}>
                     <h3>{s.h}</h3>
                     <p>{s.p}</p>
                   </li>
                 ))}
               </ol>
 
-              <div className="phone-col" data-step={step} ref={phoneCol}>
+              <div className="phone-col" data-step={step}>
                 <div
                   className="phone"
                   data-step={step}

@@ -968,3 +968,66 @@ html:has(.v-05) {
     margin-bottom: 1.5rem;
   }
 }
+
+/* ---------- phone journey on phones: the step's words pinned over the phone ---------- */
+
+@media (max-width: 960px) {
+  /* three screens of scroll; the words and the phone stay pinned through them */
+  .v-05 .phone-section .journey {
+    height: 300svh;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: .5rem;
+  }
+  /* only the current step shows, in one fixed-height slot, so the phone never moves */
+  .v-05 .phone-section .steps {
+    position: sticky;
+    top: 5.25rem;
+    z-index: 1;
+    display: grid;
+    height: 7.5rem;
+  }
+  .v-05 .phone-section .step {
+    grid-area: 1 / 1;
+    padding: 0 0 0 2.6rem;
+    transition: opacity .6s cubic-bezier(.22, 1, .36, 1), transform .7s cubic-bezier(.22, 1, .36, 1);
+  }
+  .v-05 .phone-section .step:not(.active) {
+    opacity: 0;
+    transform: translateY(.75rem);
+    pointer-events: none;
+  }
+  .v-05 .phone-section .step::before {
+    top: .2rem;
+    font-size: 1.25rem;
+  }
+  .v-05 .phone-section .step::after {
+    display: none;
+  }
+  .v-05 .phone-section .step h3 {
+    font-size: 1.35rem;
+  }
+  .v-05 .phone-section .step p {
+    margin-top: .35rem;
+    font-size: .92rem;
+    line-height: 1.45;
+  }
+  .v-05 .v-02 .phone-col {
+    position: sticky;
+    top: calc(5.25rem + 7.5rem + .5rem);
+    order: 1;
+  }
+  .v-05 .phone-section .phone {
+    zoom: calc(205 / 310);
+    margin: 0 auto;
+  }
+  /* scrolling drives the screens here, so the dots have nothing to add */
+  .v-05 .phone-section .dots {
+    display: none;
+  }
+}
+@media (max-width: 960px) and (max-height: 700px) {
+  .v-05 .phone-section .phone {
+    zoom: calc(170 / 310);
+  }
+}
