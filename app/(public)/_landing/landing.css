@@ -872,3 +872,45 @@ html:has(.v-05) {
     border-top: 1px solid var(--line);
   }
 }
+
+/* ---------- stats on phones: all four numbers on one screen, counting together ---------- */
+
+@media (max-width: 767px) {
+  .v-05 .v-02 .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+  }
+  .v-05 .v-02 .tile:first-child,
+  .v-05 .v-02 .tile-wide {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  /* the plate under each tile would crowd a two-column grid */
+  .v-05 .v-02 .tile::before {
+    display: none;
+  }
+  .v-05 .v-02 .tile-in {
+    gap: 1rem;
+    padding: 1rem .9rem .95rem;
+  }
+  .v-05 .v-02 .tile-meta {
+    font-size: .75rem;
+    line-height: 1.3;
+  }
+  .v-05 .v-02 .num,
+  .v-05 .v-02 .tile:first-child .num {
+    font-size: clamp(1.4rem, 7vw, 1.9rem);
+    white-space: nowrap;
+  }
+  /* the SMS line is in the footer too; here it would make one tile taller than the rest */
+  .v-05 .v-02 .tile-label {
+    display: none;
+  }
+  .v-05 .v-02 .tile-bar {
+    left: .9rem;
+    right: .9rem;
+  }
+  .v-05 .v-02 .stats-head {
+    margin-bottom: 1.5rem;
+  }
+}
