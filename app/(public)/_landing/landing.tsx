@@ -55,6 +55,8 @@ const ROLE_COPY = [
   'Help guests find their way around the venue, from the gate to the right hall.',
 ];
 /* every photo on the page is used once; the hero's four never come back */
+/* how long each role stays open when phones advance them on their own */
+const ROLE_CYCLE_MS = 5000;
 const ROLE_PHOTOS = [
   '/landing/people/arrivals.jpg',
   '/landing/people/session-speaker.jpg',
@@ -131,29 +133,80 @@ function RoleStrips({ registrationOpen, held, onApply, onStatus }: {
   onStatus: () => void;
 }) {
   const [open, setOpen] = useState(0);
+  const [cycling, setCycling] = useState(false);
+  const row = useRef<HTMLDivElement>(null);
+  const picked = useRef(false);
+  const stopCycle = useRef(() => {});
+
+  /* Phones have no hover, so while the strips are on screen they advance on their
+     own, one role every ROLE_CYCLE_MS, until the first tap hands over control. */
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 860px)');
+    let visible = false;
+    let timer: number | undefined;
+    const sync = () => {
+      const run = mq.matches && visible && !picked.current && !motionOff();
+      setCycling(run);
+      if (run && timer === undefined) {
+        timer = window.setInterval(() => {
+          if (!document.hidden) setOpen((i) => (i + 1) % roles.length);
+        }, ROLE_CYCLE_MS);
+      } else if (!run && timer !== undefined) {
+        clearInterval(timer);
+        timer = undefined;
+      }
+    };
+    const io = new IntersectionObserver(
+      ([en]) => {
+        visible = en.isIntersecting;
+        sync();
+      },
+      { threshold: 0.5 },
+    );
+    io.observe(row.current!);
+    mq.addEventListener('change', sync);
+    stopCycle.current = () => {
+      picked.current = true;
+      sync();
+    };
+    return () => {
+      io.disconnect();
+      clearInterval(timer);
+      mq.removeEventListener('change', sync);
+    };
+  }, []);
+  const choose = (i: number) => {
+    stopCycle.current();
+    setOpen(i);
+  };
 
   return (
     <section className="band roles-strips" id="roles" aria-labelledby="v05-roles-title">
       <div className="wrap">
         <div className="rs-head">
           <h2 className="h2 reveal" id="v05-roles-title">Five roles, <em>one</em> registration.</h2>
-          <p className="lede reveal d2">Point at a role to see what it involves. Every role starts with the same registration.</p>
+          <p className="lede reveal d2">
+            <span className="rs-hint-hover">Point at a role</span>
+            <span className="rs-hint-touch">Tap a role</span> to see what it involves. Every role starts with the same registration.
+          </p>
         </div>
       </div>
-      <div className="rs-row">
+      <div className={cycling ? 'rs-row cycling' : 'rs-row'} ref={row}>
           {roles.map(({ icon: Icon, label }, i) => {
             const id = `v05-role-${i}`;
             return (
               <div key={label} className={i === open ? 'rs-strip open' : 'rs-strip'} onMouseEnter={() => setOpen(i)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={ROLE_PHOTOS[i]} alt="" loading="lazy" decoding="async" />
+                {/* fills while a phone waits to show the next role */}
+                {i === open ? <i className="rs-timer" aria-hidden="true" /> : null}
                 <button
                   type="button"
                   className="rs-tab"
                   aria-expanded={i === open}
                   aria-controls={id}
-                  onClick={() => setOpen(i)}
-                  onFocus={() => setOpen(i)}
+                  onClick={() => choose(i)}
+                  onFocus={() => choose(i)}
                 >
                   <span className="rs-n">{pad(i + 1)}</span>
                   <Icon className="rs-icon" strokeWidth={1.75} aria-hidden />

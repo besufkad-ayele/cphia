@@ -353,18 +353,72 @@
   outline: 2px solid var(--gold);
   outline-offset: -6px;
 }
+/* touch screens can't point, so the hint says tap */
+.v-05 .rs-hint-touch {
+  display: none;
+}
+@media (hover: none) {
+  .v-05 .rs-hint-hover {
+    display: none;
+  }
+  .v-05 .rs-hint-touch {
+    display: inline;
+  }
+}
+/* the line that fills while a phone waits to show the next role */
+.v-05 .rs-timer {
+  display: none;
+}
+.v-05 .rs-row.cycling .rs-timer {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  height: 3px;
+  width: 100%;
+  background: var(--gold);
+  transform-origin: 0 50%;
+  animation: v05-timer 5s linear both;
+}
+@keyframes v05-timer {
+  from { transform: scaleX(0) }
+  to { transform: scaleX(1) }
+}
 @media (max-width: 860px) {
+  /* the heading and all five roles fit one phone screen */
+  .v-05 .roles-strips .rs-head {
+    margin-bottom: 1.25rem;
+  }
   .v-05 .rs-row {
     flex-direction: column;
     height: auto;
+    gap: .35rem;
   }
   .v-05 .rs-strip {
     flex: none;
-    height: 64px;
+    height: 46px;
     transition: height .7s cubic-bezier(.22, 1, .36, 1);
   }
   .v-05 .rs-strip.open {
-    height: 26rem;
+    height: 16.5rem;
+  }
+  .v-05 .rs-body {
+    padding: 1.1rem 1.1rem 1.2rem;
+  }
+  .v-05 .rs-body h3 {
+    font-size: 1.5rem;
+  }
+  .v-05 .rs-body p {
+    margin-top: .45rem;
+    font-size: .9rem;
+    line-height: 1.45;
+  }
+  .v-05 .rs-body .btn {
+    margin-top: .9rem;
+    min-height: 44px;
+    padding-top: .55rem;
+    padding-bottom: .55rem;
   }
   .v-05 .rs-tab {
     flex-direction: row;
