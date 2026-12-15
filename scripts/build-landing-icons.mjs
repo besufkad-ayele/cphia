@@ -1,63 +1,42 @@
-// Builds the landing page's icons: the V of the VOLUNTEER wordmark, gold
-// Fraunces Black on the page's dark green.
+// Builds the landing page's icons from the U-Report Volunteers mark
+// (public/landing/volunteers-mark.svg), centred on a white square so it reads in
+// light and dark browser tabs.
 //   public/landing/icon.png        64px, rounded, for the browser tab
 //   public/landing/apple-icon.png  180px, square (iOS rounds it itself)
 // app/(public)/layout.tsx points the landing at them.
 //
-// Run once (needs network for the font): node scripts/build-landing-icons.mjs
+// Run after changing the mark: node scripts/build-landing-icons.mjs
 
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { createElement as h } from 'react';
 import { ImageResponse } from 'next/og.js';
 
-const FOREST_DEEP = '#0b2217';
-const GOLD = '#c8a24a';
+const mark = await readFile('public/landing/volunteers-mark.svg', 'utf8');
+const [x, y, w, hgt] = mark.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number);
+const shapes = mark.slice(mark.indexOf('>') + 1, mark.lastIndexOf('</svg>'));
 
-/* Fraunces Black, subset to the one letter */
-async function fraunces() {
-  const css = await (
-    await fetch('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@144,900&text=V')
-  ).text();
-  const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
-  if (!url) throw new Error('Fraunces not found in the Google Fonts response');
-  return (await fetch(url)).arrayBuffer();
-}
+/* a square around the mark's centre, with a little room on every side */
+const side = Math.max(w, hgt) * 1.12;
+const cx = x + w / 2;
+const cy = y + hgt / 2;
+const box = [cx - side / 2, cy - side / 2, side, side].map((n) => +n.toFixed(2));
 
-function icon(size, round, font) {
-  const mark = h(
-    'div',
-    {
-      style: {
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: FOREST_DEEP,
-        borderRadius: round ? size * 0.22 : 0,
-        color: GOLD,
-        fontFamily: 'Fraunces',
-        fontWeight: 900,
-        fontSize: size * 0.78,
-        lineHeight: 1,
-        /* the V's optical centre sits a little above its box */
-        paddingTop: size * 0.06,
-      },
-    },
-    'V',
+function icon(round) {
+  const r = round ? +(side * 0.22).toFixed(2) : 0;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(' ')}">` +
+    `<rect x="${box[0]}" y="${box[1]}" width="${side.toFixed(2)}" height="${side.toFixed(2)}" rx="${r}" fill="#ffffff"/>` +
+    shapes +
+    `</svg>`
   );
-  return new ImageResponse(mark, {
-    width: size,
-    height: size,
-    fonts: [{ name: 'Fraunces', data: font, weight: 900, style: 'normal' }],
-  });
 }
 
-const font = await fraunces();
-for (const [file, size, round] of [
-  ['public/landing/icon.png', 64, true],
-  ['public/landing/apple-icon.png', 180, false],
-]) {
-  await writeFile(file, Buffer.from(await icon(size, round, font).arrayBuffer()));
+async function png(svg, size, file) {
+  const src = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+  const image = new ImageResponse(h('img', { src, width: size, height: size }), { width: size, height: size });
+  await writeFile(file, Buffer.from(await image.arrayBuffer()));
   console.log(`wrote ${file} (${size}px)`);
 }
+
+await png(icon(true), 64, 'public/landing/icon.png');
+await png(icon(false), 180, 'public/landing/apple-icon.png');
