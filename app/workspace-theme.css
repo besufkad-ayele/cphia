@@ -1,0 +1,233 @@
+/* Workspace pages share the same preference, including portal-rendered dialogs.
+   Leave the public registration site and print layouts independent. */
+@media screen {
+  .theme-switch {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    color: var(--primary);
+    background: var(--card);
+    cursor: pointer;
+  }
+  .theme-switch:hover { background: var(--secondary); }
+
+  .theme-switch:focus-visible { outline: 3px solid #259f90; outline-offset: 2px; }
+  .theme-switch .to-light { display: none; }
+  html[data-workspace-theme="dark"] {
+    & .theme-switch { color: #f6e7b2; background: #18191c; border-color: #ffffff30; }
+    & .theme-switch:hover { background: #35342e; }
+    & .to-dark { display: none; }
+    & .to-light { display: block; }
+  }
+
+  html:not([data-workspace-theme="dark"]):has(.theme-switch) {
+    /* Soft Mist. Shared surface, edge and elevation tokens for both workspaces. */
+    --mist-shadow: 0 4px 20px rgb(54 95 100 / 5%);
+    --mist-lift: 0 6px 30px rgb(54 95 100 / 8%);
+    --mist-radius: 1.5rem;
+    --mist-rail-radius: 1rem;
+    --mist-rail-padding: .25rem;
+    --mist-dock-padding: .5rem;
+    &, & .admin-dark {
+      color-scheme: light;
+      --background: #edf5f4;
+      --foreground: #17343d;
+      --primary: #386e6c;
+      --primary-foreground: #f7fcfb;
+      --card: #f8fbfb;
+      --card-foreground: var(--foreground);
+      --popover: var(--card);
+      --popover-foreground: var(--foreground);
+      --border: #d2e2e2;
+      --input: #afc8c9;
+      --muted: #e8f1f1;
+      --muted-foreground: #476269;
+      --secondary: #dfedec;
+      --secondary-foreground: #365e60;
+      --accent: #d6e9e8;
+      --accent-foreground: #234f52;
+      --destructive: #ac3046;
+      --ring: #487f80;
+      --series-a: #b3dbd8;
+      --series-b: #508d8b;
+      --chart-grid: var(--border);
+      --chart-label: var(--muted-foreground);
+      --tooltip-bg: var(--card);
+      --tooltip-ink: var(--foreground);
+      --color-white: var(--primary-foreground);
+      --color-black: #132b33;
+      --color-zinc-100: var(--foreground);
+      --color-zinc-200: #203e47;
+      --color-zinc-300: #35545e;
+      --color-zinc-400: var(--muted-foreground);
+      --color-zinc-500: #506971;
+      --color-emerald-400: #78b3a3;
+      --color-emerald-500: #478978;
+      --color-emerald-600: #396e60;
+      --color-emerald-700: #305c52;
+      --color-teal-400: #619e99;
+      --color-red-600: #b33246;
+      --color-rose-700: #ac3046;
+      background: var(--background);
+      color: var(--foreground);
+      accent-color: var(--primary);
+    }
+    & body, & .portal-shell, & .bg-\[\#050506\], & .bg-slate-950 {
+      background: var(--background);
+      color: var(--foreground);
+    }
+    & h1 { letter-spacing: -.035em; font-weight: 700; }
+    & :where(.text-white, .text-zinc-100, .hover\:text-white:hover, .focus\:text-white:focus) {
+      color: var(--foreground);
+    }
+    & :is(.text-amber-100,.text-amber-200,.text-amber-300,.text-orange-300,[class*="text-amber-200/"],[class*="text-amber-300/"]) { color: #895005; }
+    & :is(.text-rose-100,.text-rose-300,.text-red-300,.text-red-400) { color: #a02b40; }
+    & :is(.text-emerald-100,.text-emerald-200,.text-emerald-300,.text-lime-300,[class*="text-emerald-300/"],[class*="text-emerald-200/"]) { color: #356653; }
+    & :is(.text-sky-200,.text-sky-300,.text-cyan-300) { color: #075985; }
+    & :is(.text-fuchsia-300,.text-violet-300) { color: #6b21a8; }
+    & :is(.text-teal-100,.text-\[\#e7c15a\],.text-\[\#f6e7b2\]) { color: var(--primary); }
+    & :is(.bg-rose-950,.bg-orange-950) { background: #fff0ea; }
+    & :is(.bg-red-600,.bg-red-700,.bg-red-950,.bg-rose-600,.bg-rose-700,.bg-emerald-600,.bg-emerald-700,.bg-primary) { color: var(--primary-foreground); }
+    & .ring-zinc-950 { --tw-ring-color: var(--primary-foreground); }
+    & [class*="border-white/"] { border-color: var(--border); }
+    & [class*="divide-white/"] > * { border-color: var(--border); }
+    & :is(.bg-black\/20,.bg-black\/25,.bg-black\/30,.bg-black\/35,.bg-black\/40,.bg-black\/45,.bg-slate-900,.bg-zinc-950,.bg-zinc-900,.bg-zinc-950\/95) {
+      background-color: var(--primary-foreground);
+    }
+    & :is(.bg-white\/5,.bg-white\/8,.bg-white\/10,.bg-white\/15,.bg-white\/25) { background-color: var(--muted); }
+    & :is(.hover\:bg-white\/5,.hover\:bg-white\/8,.hover\:bg-white\/10,.hover\:bg-zinc-800):hover,
+    & .focus\:bg-white\/10:focus { background-color: var(--secondary); }
+    & :is(.bg-\[\#e7c15a\]\/5,.bg-\[\#e7c15a\]\/10,.bg-\[\#e7c15a\]\/15,.bg-\[\#e7c15a\]\/20) { background-color: var(--muted); }
+    & :is(.bg-\[\#e7c15a\],[class*="bg-[#e7c15a]/85"]) { background-color: var(--primary); color: var(--primary-foreground); }
+    & :is([class^="border-[#e7c15a]"],[class*=" border-[#e7c15a]"]) { border-color: #83afad; }
+    & [class*="ring-[#e7c15a]"] { --tw-ring-color: #508d8b55; }
+    & :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),
+    & .alert-center .quick {
+      background: var(--card);
+      color: var(--foreground);
+      color-scheme: light;
+      border-color: var(--input);
+    }
+    & :is(input,textarea)::placeholder { color: #58736f; }
+    & :is(input,textarea,select,button,a):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+    & :is([data-slot="card"],[data-slot="dialog-content"],[data-slot="sheet-content"],.training .panel,.check-card,main > section.bg-white\/6) {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--foreground);
+      box-shadow: var(--mist-shadow);
+      backdrop-filter: none;
+    }
+    & :is([data-slot="card"], .training .panel, .check-card, .portal-shell section.rounded-2xl) {
+      border-radius: var(--mist-radius);
+    }
+    & :is(.portal-shell section.rounded-2xl, .training .stats > div, header.sticky) {
+      box-shadow: var(--mist-shadow);
+    }
+    & :is([data-slot="dialog-content"], [data-slot="sheet-content"], .shadow-xl, .shadow-2xl,
+          .shadow-lg, .shadow-md, [class*="bg-[rgba(8,8,10,"]) {
+      box-shadow: var(--mist-lift);
+    }
+    & [class*="bg-[rgba(8,8,10,"] { background: var(--card); }
+    & .admin-attendance-flag { filter: drop-shadow(0 3px 12px rgb(54 95 100 / 9%)); }
+
+    /* Concentric corners use the actual inset of each group. */
+    & :is(nav[aria-label="Volunteer"], nav[aria-label="Alert views"], nav[aria-label="Live floor"],
+          .training .editor-tabs, .training .course-navigation) {
+      padding: var(--mist-rail-padding);
+      border-radius: var(--mist-rail-radius);
+      box-shadow: var(--mist-shadow);
+      & > :is(a, button) {
+        border-radius: calc(var(--mist-rail-radius) - var(--mist-rail-padding));
+      }
+    }
+    & :is(.training .panel, .check-card) > :is(.panel, .check-card) {
+      border-radius: calc(var(--mist-radius) - 1rem);
+      box-shadow: none;
+    }
+    & .alert-center button.bg-rose-700 { min-height: 40px; padding-inline: 18px; }
+    @media (max-width: 480px) {
+      & .portal-shell .alert-center button.bg-rose-700 { width: 100%; }
+      & nav[aria-label="Alert views"] {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        & button { justify-content: center; padding-inline: 4px; }
+      }
+    }
+    & :is(aside,.desk-menu,header.sticky) { background: var(--card); }
+    & :is(aside,.desk-menu) nav a[aria-current="page"],
+    & nav[aria-label="Volunteer"] [aria-current="page"],
+    & nav[aria-label="Alert views"] [aria-current="page"],
+    & nav[aria-label="Live floor"] [aria-pressed="true"] {
+      background: var(--accent);
+      box-shadow: none;
+      color: var(--accent-foreground);
+      & :is(span,svg) { color: inherit; }
+      & .bg-red-600 { color: var(--primary-foreground); }
+    }
+    & .admin-mobile-dock__shell {
+      background: var(--card);
+      border-color: var(--border);
+      border-radius: var(--mist-radius);
+      box-shadow: var(--mist-lift);
+    }
+    & .admin-mobile-dock__rail { padding: var(--mist-dock-padding); }
+    & .admin-mobile-dock__item {
+      border-radius: calc(var(--mist-radius) - var(--mist-dock-padding));
+    }
+    & .admin-mobile-dock__item.is-active { background: var(--accent); }
+    & :is(.admin-mobile-dock__halo,.admin-mobile-dock__filament) { display: none; }
+    & .admin-mobile-dock__item { color: var(--muted-foreground); }
+    & .admin-mobile-dock__item.is-active :is(.admin-mobile-dock__icon,.admin-mobile-dock__label) { color: var(--primary); }
+    & .admin-mobile-dock__item.is-active .admin-mobile-dock__icon-wrap {
+      background: transparent;
+      border-color: transparent;
+      animation: none;
+      box-shadow: none;
+    }
+    & .admin-mobile-dock__marker { background: var(--primary); box-shadow: none; }
+    & :is(.admin-attendance-flag__pole,.admin-attendance-flag__cloth) {
+      background: var(--accent);
+      color: var(--accent-foreground);
+      box-shadow: none;
+    }
+    & .alert-center {
+      color-scheme: light;
+      & .quick:is(:hover,[aria-pressed="true"]) { border-color: var(--primary); background: var(--accent); }
+      & .priority { color: #344e51; }
+      & .Critical { color: #a02b40; background: #ffe1e5; }
+      & .High { color: #8b3808; background: #ffebd8; }
+      & .Medium { color: #775105; background: #fff3ce; }
+    }
+    & .training {
+      --line: var(--border);
+      --gold: var(--primary);
+      color: var(--foreground);
+      & :is(.panel .panel,.editor-tabs,.course-navigation,.stats > div) { background: var(--card); }
+      & :is(.stats > div,p:not([class]),.course-navigation button,label) { color: var(--muted-foreground); }
+      & .stats strong { color: var(--foreground); }
+      & :is(.mint,.earned) { color: #356653; }
+      & :is(.earned,.feedback) { background: var(--muted); border-color: var(--border); }
+      & .problem { color: #a02b40; background: #ffe1e5; }
+      & button:not([data-slot]):hover { background: var(--muted); color: var(--primary); }
+      & :is(button.gold,button[aria-pressed="true"]) { background: var(--primary); color: var(--primary-foreground); }
+      & :is(.editor-tabs,.course-navigation) button[aria-pressed="true"] {
+        color: var(--accent-foreground);
+        background: var(--accent);
+      }
+      & input { accent-color: var(--primary); }
+    }
+    & :is(.tracking button:not([role]):not(.team-alert),.check-card button,.live-desk .map-tools button) {
+      color: var(--foreground);
+      border-color: var(--input);
+      background: var(--card);
+      &:hover { border-color: var(--primary); background: var(--muted); }
+      &:is([aria-pressed="true"],.check-share) { background: var(--primary); color: var(--primary-foreground); }
+    }
+    & .live-desk .person-pin.is-selected { outline-color: var(--primary); }
+    & .live-desk .bg-black\/80, & .bg-black\/70:not(button) { background: var(--card); }
+  }
+}

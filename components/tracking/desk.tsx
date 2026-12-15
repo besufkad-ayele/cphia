@@ -2,6 +2,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
+import { StaffingHistory } from './history';
+import { Coverage, ShiftReports } from './coverage';
+import { coverage } from '@/app/lib/tracking/automation';
 import { Rehearsal, FollowUp } from './rehearsal';
 import { needsAttention, alertKey } from '@/app/lib/tracking/model';
 import { Bell, Maximize2, Minimize2 } from 'lucide-react';
@@ -46,6 +49,10 @@ const timing = {
   escalation: 'Escalate · min',
   accuracy: 'Maximum uncertainty · m',
   retention: 'Retention · days',
+  breakLimit: 'Review break after · min',
+  moving: 'Moving · seconds', stationary: 'Stationary · seconds',
+  stale: 'Stale after · min', grace: 'Outside reminder · min',
+  captain: 'Outside → captain · min', supervisor: 'Outside → supervisor · min',
 };
 function badge(status: string) {
   return (
@@ -372,6 +379,8 @@ function Panel({ tab }: { tab: string }) {
                 </Field>
               ))}
               <p className="text-sm text-zinc-400 sm:col-span-2">
+                Moving must be at least 10 seconds and no longer than stationary. Both must be shorter than
+                the stale limit. Set outside reminder, captain and supervisor times in increasing order.
                 Changes apply to new requests. Keep reminders, flag and escalation in ascending order below
                 the interval. Retention changes affect existing history. Attendance is never changed
                 automatically.
@@ -384,6 +393,8 @@ function Panel({ tab }: { tab: string }) {
         )
       ) : tab === 'History' ? (
         <>
+          <ShiftReports data={d} />
+          <StaffingHistory data={d} />
           {d.manage && (
             <Card>
               <details className="px-4">
@@ -676,6 +687,7 @@ function Panel({ tab }: { tab: string }) {
               )}
             </CardContent>
           </Card>
+          <Coverage data={d} send={send} busy={busy} />
           {tab === 'Map' && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
@@ -848,6 +860,7 @@ function Panel({ tab }: { tab: string }) {
                 <MapView
                   sample={d.sample}
                   onRequest={d.request && !busy ? (r) => request([r]) : undefined}
+                  groups={coverage(d.rows, d.targets ?? {}, d.now, d.settings)}
                   rows={rows}
                   zones={d.zones}
                   selected={selected}

@@ -1,3 +1,4 @@
+import { coverage, monitoring, outsideStart } from './automation';
 import { isDeepStrictEqual } from 'node:util';
 import { teamCenter, participantPoint, venueName, sampleRadius } from './venue';
 import { DatabaseSync } from 'node:sqlite';
@@ -16,7 +17,7 @@ import {
   type Member,
   type Check,
   type Row,
-  type Fix,
+  type Fix, type TrailPoint,
 } from './model';
 
 export const sample = process.env.TRACKING_MODE === 'sample' && process.env.NODE_ENV === 'development';
@@ -58,7 +59,7 @@ export abstract class TrackingStore {
     this.put('audit', randomUUID(), { actor, action, scope, at: Date.now() });
   }
   settings() {
-    return this.get<Settings>('config', 'settings') || defaults;
+    return { ...defaults, ...this.get<Settings>('config', 'settings') };
   }
   members() {
     return this.all<Member>('member');
@@ -148,6 +149,16 @@ export abstract class TrackingStore {
     }
     this.put('config', 'seeded', true);
   }
+  playback(id:string, now:number) {
+    if (this.get('consent',id) === false) return [];
+    const cutoff = now - Math.min(this.settings().retention, 7) * 86400000;
+    // Compare consent changes with server receipt times, independent of the phone clock.
+    const hiddenThrough = this.get<number>('stream', 'hidden:' + id) ?? 0;
+    return this.all<TrailPoint>('trail').filter(p =>
+      p.member === id && (p.received ?? p.captured) > hiddenThrough &&
+      p.captured > cutoff && p.captured <= now)
+      .sort((a,b)=>a.captured-b.captured);
+  }
   record(m: Member, c: Check, f: Fix, now: number) {
     if (
       now < m.start ||
@@ -163,7 +174,13 @@ export abstract class TrackingStore {
       throw Error('Expired or duplicate reading');
     const zones = this.all<Zone>('zone').filter((z) => z.team === m.team);
     const verdict = evaluate(f, zones, this.settings().accuracy);
+    const prior = this.get<string>('previous', m.id);
+    const previous = prior ? this.get<Check>('check', prior) : undefined;
+    const epoch = JSON.stringify(zones.map(z => [z.id, z.version || 0]).sort());
+    const outside = c.kind === 'Foreground' && verdict.result === 'Outside' && m.duty === 'On duty';
     const updated = {
+      epoch: outside ? epoch : undefined,
+      outsideSince: outside ? outsideStart(previous, f, this.settings(), epoch) : undefined,
       ...c,
       inPerson: undefined,
       ...verdict,
@@ -172,17 +189,59 @@ export abstract class TrackingStore {
       delayed: now - f.captured > minute,
     };
     if (c.kind === 'Foreground') {
-      const prev = this.get<string>('previous', m.id);
-      if (prev) this.remove('check', prev);
+      const segment = this.get<number>('stream','replay:'+m.id);
+      if (segment && f.captured >= segment && f.accuracy <= this.settings().accuracy && verdict.result !== 'Uncertain') {
+        this.put('trail',c.id,{...f, received:now, member:m.id, segment, result:verdict.result});
+      }
+      if (prior) this.remove('check', prior);
       this.put('previous', m.id, c.id);
+    }
+    if (c.kind !== 'Foreground' && previous?.outsideSince && verdict.result !== 'Outside')
+      this.save({ ...previous, outsideSince: undefined, epoch: undefined });
+    const current = this.get<Member>('member', m.id);
+    if (current) {
+      const stats = { insideMs: 0, readings: 0, departures: 0, breaks: 0, ...current.stats };
+      const s = this.settings();
+      const gap = f.captured - (stats.lastInside ?? 0);
+      if (c.kind === 'Foreground' && verdict.result === 'Inside' && current.duty === 'On duty') {
+        if (stats.lastInside && gap > 0 && gap < s.stale * minute) stats.insideMs += gap;
+        stats.lastInside = f.captured;
+      } else if (verdict.result !== 'Inside') stats.lastInside = undefined;
+      if (updated.outsideSince && f.captured - updated.outsideSince >= s.grace * minute &&
+          (previous?.fix?.captured ?? 0) - updated.outsideSince < s.grace * minute) stats.departures++;
+      if (stats.lastReading !== f.captured) stats.readings++;
+      stats.lastReading = f.captured;
+      this.put('member', m.id, { ...current, stats });
     }
     this.save(updated);
     return updated;
   }
+  stopSharing(id: string) {
+    this.remove('stream','replay:'+id);
+    this.remove('stream', id);
+    const key = this.get<string>('stream','mobile:'+id);
+    if (key) {
+      this.remove('pair',key);
+      this.remove('stream','mobile:'+id);
+      this.remove('stream','background:'+id);
+    }
+    const member = this.get<Member>('member', id);
+    if (member?.stats) this.put('member', id, { ...member, stats: { ...member.stats, lastInside: undefined } });
+    const prev = this.get<string>('previous', id);
+    const last = prev && this.get<Check>('check', prev);
+    if (last) this.save({ ...last, outsideSince: undefined, epoch: undefined });
+  }
   setDuty(m: Member, duty: Member['duty'], now: number) {
-    this.put('member', m.id, { ...m, duty });
+    const stats = { insideMs: 0, readings: 0, departures: 0, breaks: 0, ...m.stats, lastInside: undefined };
+    if (duty === 'Break' && m.duty !== duty) stats.breaks++;
+    if (m.duty === 'Break' && m.dutyAt) stats.breakMs = (stats.breakMs ?? 0) + now - m.dutyAt;
+    if (duty === 'Authorized movement' || duty === 'Reassigned') stats.movements = (stats.movements ?? 0) + 1;
+    this.put('member', m.id, { ...m, duty, stats, dutyAt: now });
+    const id = this.get<string>('previous', m.id);
+    const last = id && this.get<Check>('check', id);
+    if (last) this.save({ ...last, outsideSince: undefined, epoch: undefined });
     if (duty === 'Break' || duty === 'Checked out') {
-      this.remove('stream', m.id);
+      this.stopSharing(m.id);
       for (const c of this.all<Check>('check'))
         if (c.member === m.id && !complete(c) && now < c.flag)
           this.save({ ...c, result: 'Excused', received: now });
@@ -221,6 +280,8 @@ export abstract class TrackingStore {
       const pending =
         newest && !complete(newest) && m.duty !== 'Break' ? { ...newest, fix: undefined } : undefined;
       const consent = this.get<boolean>('consent', m.id);
+      const lease = this.get<number>('stream','background:'+m.id);
+      if (lease && lease <= now) this.stopSharing(m.id);
       const stream = this.get<boolean>('stream', m.id);
       const verified =
         newest?.result === 'Verified in person' && (!last || (newest.received ?? 0) >= (last.received ?? 0));
@@ -234,15 +295,27 @@ export abstract class TrackingStore {
         if (status === 'Outside') status = m.duty;
       }
       if (consent === false) status = pending && now >= pending.flag ? state(pending, now) : 'Withdrawn';
-      rows.push({
+      const row: Row = {
         ...m,
         consent,
         stream,
+        background: !!lease && lease > now,
         status,
         next: nextDue(m, now, s.interval),
         pending,
         last: consent === false || m.duty === 'Break' ? undefined : last,
-      });
+      };
+      row.monitor = monitoring(row, now, s);
+      if (row.monitor && !pending && (!verified || m.duty === 'Break')) row.status = row.monitor;
+      rows.push(row);
+    }
+    const bucket = Math.floor(now / (5 * minute));
+    if (rows.length && this.get<number>('sync','staffing') !== bucket) {
+      const targets = Object.fromEntries([...new Set(rows.map(r=>r.team))].map(team=>
+        [team,this.get<number>('config','target:'+team)]));
+      for(const g of coverage(rows,targets,now,s))
+        this.put('staffing',g.team+':'+bucket,{...g,at:now});
+      this.put('sync','staffing',bucket);
     }
     return rows;
   }
@@ -270,6 +343,8 @@ export class Store extends TrackingStore {
         .run(kind, key, JSON.stringify(value), Date.now());
   }
   protected prune(cutoff: number) {
+    this.db.prepare("delete from entries where kind='trail' and json_extract(value,'$.captured')<?")
+      .run(Date.now()-7*86400000);
     this.db.prepare("delete from entries where kind not in ('config','zone') and updated<?").run(cutoff);
     this.db.prepare("delete from entries where kind='check' and json_extract(value,'$.due')<?").run(cutoff);
   }

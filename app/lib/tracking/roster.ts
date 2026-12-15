@@ -25,10 +25,11 @@ export async function syncRoster(store: TrackingStore, now: number, force = fals
     if (!(times.start <= now && times.end > now)) continue;
     const team = Array.isArray(shift.ops_teams) ? shift.ops_teams[0] : shift.ops_teams;
     if (!team || team.status !== 'active') continue;
-    function add(person: string, role: Role, name = '', code = '') {
+    function add(person: string, role: Role, name = '', code = '', checkedIn?: number) {
       roster.push({
         id: shift.id + ':' + person,
         person,
+        checkedIn,
         role,
         name,
         code,
@@ -57,6 +58,7 @@ export async function syncRoster(store: TrackingStore, now: number, force = fals
           'Volunteer',
           [v.first_name, v.middle_name, v.last_name].filter(Boolean).join(' '),
           v.registration_id,
+          Date.parse(mark.checked_in_at) || undefined,
         );
       }
     }
@@ -73,12 +75,15 @@ export async function syncRoster(store: TrackingStore, now: number, force = fals
     const active = new Set<string>();
     for (const m of roster.filter((m) => m.name)) {
       const old = store.get<Member>('member', m.id);
-      if (old) m.duty = old.duty;
+      if (old) { m.duty = old.duty; m.stats = old.stats; m.dutyAt = old.dutyAt; }
       active.add(m.id);
       store.put('member', m.id, m);
     }
     for (const m of store.members())
-      if (!active.has(m.id) && m.end > now) store.put('member', m.id, { ...m, end: now });
+      if (!active.has(m.id) && m.end > now) {
+        store.stopSharing(m.id);
+        store.put('member', m.id, { ...m, end: now });
+      }
     store.put('sync', 'at', now);
   });
 }

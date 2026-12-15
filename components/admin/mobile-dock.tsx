@@ -120,7 +120,7 @@ export function AdminMobileDock({
   }, []);
 
   return (
-    <nav className="admin-mobile-dock md:hidden" aria-label="Primary">
+    <nav className="admin-mobile-dock print:hidden" aria-label="Primary">
       <div className="admin-mobile-dock__halo" aria-hidden />
       <div className="admin-mobile-dock__shell">
         <div className="admin-mobile-dock__filament" aria-hidden />

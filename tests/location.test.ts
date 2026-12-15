@@ -8,6 +8,7 @@ import {
   defaults,
   minute,
   shiftTime,
+  makeCheck,
   evaluate,
   visibleTo,
   type Member,
@@ -193,6 +194,16 @@ test('sample API requires signed floor access and never accepts a supplied GPS p
     const d = await board();
     assert(d.sample);
     assert.equal(d.rows.length, 8);
+    const target = {action:'target',team:'gate',required:10};
+    assert.equal((await send({...target,team:'unknown'})).status,403);
+    assert.equal((await send({...target,required:-1})).status,400);
+    assert.equal((await send(target)).status,200);
+    assert.equal((await board()).targets.gate,10);
+    const summary = await (await GET(new NextRequest(url+'&summary=1',{headers}))).json();
+    assert.deepEqual(Object.keys(summary),['issues']);
+    assert(summary.issues.some((issue:string)=>issue.includes('Short by')));
+    assert.equal((await send({...target,required:null})).status,200);
+    assert.equal((await board()).targets.gate,undefined);
     const initial = { ...d.zones[0], id: '', color: '#aabbcc', name: 'Test boundary' };
     const saveZone = (zone: unknown) => send({ action: 'zone', zone });
     assert.equal((await saveZone({ ...initial, radius: 5 })).status, 400);
@@ -352,4 +363,140 @@ test('practice role boundaries and alert transitions', async () => {
   assert(needsAttention(raised));
   assert.equal(phase(raised.pending, start), 4);
   assert.notEqual(alertKey(raised), alertKey(me));
+});
+
+test('departure stages require fresh accurate evidence and recover on return', () => {
+  const store = setup();
+  store.put('zone', 'gate', {team:member.team,id:'gate',name:'Gate',points:[fix],radius:80});
+  store.put('stream',member.id,true);
+  store.put('consent',member.id,true);
+  store.record(member,store.tick(start)[0].pending!,fix,start);
+  function read(n:number, lat=9.01, accuracy=10) {
+    store.record(member, store.create(member,'Foreground',t(n)), {...fix,lat,accuracy,captured:t(n)},t(n));
+    return store.tick(t(n))[0];
+  }
+  assert.equal(read(1).monitor,'Checking boundary');
+  assert.equal(store.tick(t(4))[0].monitor,'Checking boundary');
+  assert.equal(read(4).monitor,'Outside');
+  assert.equal(read(8).monitor,'Outside');
+  const captain = {...member, status:'Inside',role:'Zone captain' as const,person:'c'};
+  const supervisor = {...captain, role:'Supervisor' as const,person:'s'};
+  const at11 = read(11);
+  assert.equal(at11.monitor,'Captain review');
+  assert.deepEqual(notices([at11,captain,supervisor],t(11)).map(x=>x.person),['c']);
+  read(15); read(19);
+  const at21 = read(21);
+  assert.deepEqual(notices([at21,captain,supervisor],t(21)).map(x=>x.person),['s']);
+  assert.equal(at21.stats?.departures,1);
+  assert.equal(store.tick(t(26))[0].monitor,'Stale');
+  assert.equal(read(27).monitor,'Checking boundary');
+  assert.equal(read(28,9.01,200).monitor,undefined);
+  assert.equal(read(30).monitor,'Checking boundary');
+  assert.equal(read(31,9).status,'Inside');
+  assert.equal(read(33,9).stats?.insideMs,2*minute);
+  store.stopSharing(member.id);
+  assert.equal(store.tick(t(34))[0].stream,undefined);
+  store.db.close();
+});
+
+test('staffing separates unknown GPS and limits recommendations to available surplus', async ()=>{
+  const {coverage,suggestions,nextReading} = await import('../app/lib/tracking/automation');
+  const row = {...member,status:'Inside',last:{...makeCheck(member.id,'Initial',start,defaults),fix,result:'Inside' as const}};
+  const groups = coverage([row,row,{...row,person:'two'},{...row,team:'dest',space:'Desk',person:'three',last:undefined},
+    {...row,team:'dest2',space:'Hall B',person:'four',last:undefined}],{t1:1,dest:3,dest2:2},start,defaults);
+  assert.equal(groups[0].inside,2);
+  assert.equal(groups[1].unknown,1);
+  assert.equal(groups[1].gap,2);
+  assert.equal(suggestions(groups).length,1);
+  assert.equal(coverage([row],{t1:1},t(6),defaults)[0].gap,0);
+  assert.equal(nextReading(fix,{...fix,captured:t(1)},defaults),120);
+  assert.equal(nextReading(fix,{...fix,lat:9.002,captured:t(1)},defaults),30);
+});
+
+test('overdue breaks request lead confirmation without restarting GPS', () => {
+  const store = setup();
+  store.put('stream',member.id,true);
+  store.setDuty(member,'Break',start);
+  const lead = {...member,role:'Zone captain' as const,person:'c',status:'Inside'};
+  const onBreak = store.tick(t(60))[0];
+  assert.equal(onBreak.monitor,'Break overdue');
+  assert.equal(onBreak.last,undefined);
+  assert.equal(onBreak.stream,undefined);
+  assert.deepEqual(notices([onBreak,lead],t(60)).map(x=>x.person),['c']);
+  store.setDuty(store.members()[0],'On duty',t(64));
+  const returned = store.tick(t(65))[0];
+  assert.equal(returned.stats?.breakMs,64*minute);
+  assert.equal(returned.monitor,undefined);
+  assert.equal(returned.stream,undefined);
+  store.db.close();
+});
+
+test('mobile code and device session expire and a break permanently invalidates a paired phone',async()=>{
+  const {issueCode, mobileKey, mobileAction} = await import('../app/lib/tracking/mobile');
+  type Ticket = import('../app/lib/tracking/mobile').Ticket;
+  const store = setup();
+  const issued = issueCode(store,store.tick(start)[0],start);
+  const key = mobileKey(issued.code);
+  const ticket = store.get<Ticket>('pair',key)!;
+  assert.equal(mobileAction(store,ticket,key,t(5),'pair'),undefined);
+  const paired = mobileAction(store,ticket,key,t(1),'pair');
+  assert(paired?.token);
+  const deviceKey = mobileKey(paired.token);
+  const session = store.get<Ticket>('pair',deviceKey)!;
+  assert.equal(store.tick(t(1))[0].stream,undefined);
+  assert.equal(mobileAction(store,session,deviceKey,t(2),'share',{...fix,captured:t(2)})?.interval,30);
+  assert.equal(store.tick(t(2))[0].background,true);
+  const lease = store.get<Ticket>('pair',deviceKey)!;
+  assert.equal(mobileAction(store,lease,deviceKey,t(7),'share',{...fix,captured:t(7)}),undefined);
+  store.setDuty(store.members()[0],'Break',t(3));
+  store.setDuty(store.members()[0],'On duty',t(4));
+  assert.equal(mobileAction(store,lease,deviceKey,t(4),'share',{...fix,captured:t(4)}),undefined);
+  assert.equal(store.tick(t(4))[0].background,false);
+  store.db.close();
+});
+
+test('staffing time series keeps earlier targets and distinguishes unknown coverage',async()=>{
+  const {staffingSummary}=await import('../app/lib/tracking/history');
+  const store=setup();
+  store.put('config','target:t1',3);
+  store.tick(start);
+  store.put('config','target:t1',1);
+  store.tick(t(5));
+  store.tick(t(5));
+  const records=store.all<import('../app/lib/tracking/model').StaffingSample>('staffing');
+  assert.equal(records.length,2);
+  assert.equal(records[0].required,3);
+  const summary=staffingSummary(records);
+  assert.equal(summary.short,1);
+  assert.equal(summary.covered,0);
+  assert.equal(summary.unknown,1);
+  assert.equal(summary.peak?.gap,2);
+  store.db.close();
+});
+test('response times use team, shift boundaries, first response and exclude confidential and cancelled cases',async()=>{
+  const {timingRows,responseSummary}=await import('../app/lib/tracking/history');
+  const {practiceDesk,cast}=await import('../app/lib/alerts/practice');
+  const incident=practiceDesk()(cast[0]).items[0];
+  const row={...incident,status:'Closed' as const,created:start,ack:t(4),resolved:t(8),timeline:[{action:'Respond',at:t(1),by:'test',text:''}]};
+  const rows=timingRows([row,{...row,created:t(60)},{...row,area:{...row.area,id:'other'}},{...row,confidential:true},{...row,status:'Cancelled'}]);
+  assert.equal(rows.length,3);
+  const metrics=responseSummary(rows,row.area.id,start,t(60),t(90));
+  assert.equal(metrics.count,1);
+  assert.equal(metrics.mean,60);
+  assert.equal(metrics.resolution,480);
+});
+
+test('withdrawal hides a fast phone clock reading even after immediate re-consent', () => {
+  const store = setup();
+  try {
+    const point = { ...fix, member: member.id, segment: start, result: 'Inside' };
+    store.put('trail', 'before', { ...point, captured: start + 4000, received: start });
+    store.put('stream', 'hidden:' + member.id, start + 1000);
+    store.put('consent', member.id, true);
+    const after = { ...point, captured: start + 2000, received: start + 2000 };
+    store.put('trail', 'after', after);
+    assert.deepEqual(store.playback(member.id, start + 6000), [after]);
+  } finally {
+    store.db.close();
+  }
 });

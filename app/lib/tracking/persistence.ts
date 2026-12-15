@@ -4,7 +4,7 @@ import { enabled, sample, openStore, Store, TrackingStore } from './store';
 type Entry = [string, string, unknown];
 type Change = Entry | [string, string];
 type Scope = {
-  view: 'board' | 'history' | 'revision' | 'pair' | 'device' | 'subscribers';
+  view: 'replay' | 'board' | 'history' | 'revision' | 'pair' | 'device' | 'subscribers';
   key?: string;
   sent?: string[];
   prune?: boolean;

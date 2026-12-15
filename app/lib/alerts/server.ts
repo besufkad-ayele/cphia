@@ -1,3 +1,4 @@
+import { timingRows } from '../tracking/history';
 import { preferences } from './dispatch';
 
 import { NextResponse, type NextRequest } from 'next/server';
@@ -359,6 +360,7 @@ export async function alertsRequest(request: NextRequest, desk: boolean) {
       if (rows.length < 250) break;
     }
 
+    if (desk && request.nextUrl.searchParams.has('shiftTiming')) return reply({timings:timingRows(items)});
     if (request.nextUrl.searchParams.has('map'))
       return reply({
         items: items

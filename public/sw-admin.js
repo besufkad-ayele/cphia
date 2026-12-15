@@ -8,7 +8,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+      Promise.all(keys.filter((key) => key.startsWith('cphia-admin-v') && key !== CACHE).map((key) => caches.delete(key))),
     ).then(() => self.clients.claim()),
   );
 });
@@ -25,7 +25,7 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(request).then((cached) => cached || Response.error())),
+      .catch(() => caches.open(CACHE).then(cache => cache.match(request)).then(cached => cached || Response.error())),
   );
 });
 

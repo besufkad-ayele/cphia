@@ -1,3 +1,4 @@
+import { InstallProvider } from '@/components/pwa/use-pwa-install';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import AdminLayoutClient from './admin-layout-client';
@@ -25,12 +26,16 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#186059',
+  themeColor: '#edf5f4',
   width: 'device-width',
   initialScale: 1,
 };
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const sampleCourses = process.env.NODE_ENV === 'development' && process.env.TRACKING_MODE === 'sample';
-  return <AdminLayoutClient sampleCourses={sampleCourses}>{children}</AdminLayoutClient>;
+  return (
+    <InstallProvider app="admin">
+      <AdminLayoutClient sampleCourses={sampleCourses}>{children}</AdminLayoutClient>
+    </InstallProvider>
+  );
 }

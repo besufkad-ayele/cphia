@@ -1,4 +1,5 @@
 'use client';
+import { FloorNotices } from '../tracking/coverage';
 import { Countdown, Sound, QuickSOS, Notices, CoordinationPanel } from './operations';
 import Link from 'next/link';
 import { href } from '@/lib/app-href';
@@ -541,6 +542,7 @@ function Workspace({
                   </button>
                 ))}
               </nav>
+              {desk && tab === 'Active Alerts' && <FloorNotices />}
               {tab === 'Settings' ? (
                 <SettingsForm
                   config={data.settings.global ?? data.settings.AICC ?? defaultSettings}

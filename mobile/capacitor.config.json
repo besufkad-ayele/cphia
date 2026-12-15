@@ -1,0 +1,8 @@
+{
+  "appId": "org.cphia.shift",
+  "appName": "CPHIA Shift",
+  "webDir": "www",
+  "loggingBehavior": "none",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "automatic" }
+}
