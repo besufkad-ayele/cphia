@@ -65,11 +65,28 @@ The device lock is a convenience barrier and an extra server-side check. A secon
 
 ## Event-day sizing
 
-For 300+ concurrent submissions, use a Supabase plan sized to accommodate the write burst and monitor connections, CPU and transaction duration. Since each registration goes through a single RPC call and the write set is constrained, the app is designed to keep the DB round trip count low.
+For 300+ concurrent submissions, use a Supabase plan sized to accommodate the write burst and monitor connections, CPU and transaction duration. The database write is one RPC call, but a full registration journey makes about 22 requests to Supabase (open check, upload links, uploads, register, status), so keep the Vercel functions in the same region as Supabase.
 
 ## Load testing
 
-A sample k6 script is provided in `k6/register-load-test.js` for simulating 300 concurrent submissions.
+Tested on 14 December 2026 with k6, against a throwaway Supabase project on the same plan as production (Free, Nano, Frankfurt). Each virtual volunteer opens the page, uploads three photos, registers and checks their status.
+
+| App hosted on | New volunteers | Completed | Failed requests | Registration time (median / p95) |
+|---|---|---|---|---|
+| Vercel, Frankfurt | 1 per second | 119, none dropped | 0% | 0.55s / 0.99s |
+| Vercel, Frankfurt | 2 per second | 255 | 3.3% | 0.53s / 1.4s |
+| Vercel, Frankfurt | 5 per second | 292 | 3.8% | 1.75s / 8.3s |
+| Laptop in Addis | 1 per second | 101 | 0% | 18.4s / 28.6s |
+
+The database never got busy: the core registration query averaged 3.7ms.
+
+**Limits of the test**
+- Load came from one office connection in Addis, which gave out first at 2 and 5 per second (the failures were connection timeouts, not server errors), so the real ceiling is unknown.
+- Photos were 46 KB (the app sends up to 350 KB), email and Turnstile were off, and the database was nearly empty.
+- No mobile networks, retries or abandoned forms were simulated.
+- The laptop row is slow because every request crossed from Addis to Frankfurt; keep the app hosted next to Supabase.
+
+The full report and the k6 journey script (`docs/load-test-2026-12-14.md`, `k6/journey.js`) are on the `test/backend-pressure` branch. `k6/register-load-test.js` here is older and does not send valid registrations.
 
 ## Security and privacy
 
