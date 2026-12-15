@@ -6,6 +6,8 @@ export const BRAND_TRANSITION_MIN_MS = 3000;
 type BrandTransitionDetail = {
   minMs?: number;
   label?: string;
+  /* which loader to show: CPHIA's (default) or the landing's volunteers mark */
+  mark?: 'cphia' | 'volunteers';
 };
 
 /** Show the forced brand loader overlay (min ~3s). */
@@ -16,6 +18,7 @@ export function requestBrandTransition(detail: BrandTransitionDetail = {}) {
       detail: {
         minMs: detail.minMs ?? BRAND_TRANSITION_MIN_MS,
         label: detail.label ?? 'Loading',
+        mark: detail.mark ?? 'cphia',
       },
     }),
   );
