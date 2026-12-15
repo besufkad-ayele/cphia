@@ -49,6 +49,7 @@ export function CheckCard({
   busy,
   locating,
   children,
+  background = false,
   active = false,
   simulate = false,
 }: {
@@ -62,6 +63,7 @@ export function CheckCard({
   busy: boolean;
   locating?: boolean;
   children?: ReactNode;
+  background?: boolean;
   active?: boolean;
   simulate?: boolean;
 }) {
@@ -118,7 +120,7 @@ export function CheckCard({
                 : r.status}
         </h3>
         <span className={active ? 'text-emerald-300' : 'text-xs text-zinc-400'}>
-          {active
+          {background ? t('● Background sharing enabled', '● የጀርባ ማጋራት ነቅቷል') : active
             ? t('● Sharing while visible', '● ገጹ ክፍት ሲሆን ይጋራል')
             : t('Live sharing off', 'ቀጥታ ማጋራት ጠፍቷል')}
         </span>

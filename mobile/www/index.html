@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>CPHIA Shift</title>
+    <link rel="stylesheet" href="shift.css" />
+    <script defer src="capacitor.js"></script>
+    <script defer src="endpoint.js"></script>
+    <script defer src="shift.js"></script>
+  </head>
+  <body>
+    <main>
+      <header><span>✳</span> CPHIA &nbsp; / &nbsp; SHIFT</header>
+      <h1>Location sharing</h1>
+      <section>
+        <strong id="state" role="status">Sharing is off</strong>
+        <form id="pair">
+          <p>
+            Open your shift in the volunteer portal or desk. Choose <b>Pair CPHIA Shift</b> and enter your
+            private code.
+          </p>
+          <label for="code">Pairing code</label>
+          <input
+            id="code"
+            type="text"
+            required
+            maxlength="28"
+            autocapitalize="characters"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Enter or paste code"
+          />
+          <button id="link">Pair phone</button>
+        </form>
+        <div id="review" hidden>
+          <p id="team"></p>
+          <p>
+            Your assigned leads and authorized admins can see your last position. GPS updates continue when
+            you lock your phone or switch apps. Updates can answer scheduled checks. Manual checks stay
+            separate.
+          </p>
+          <p id="retention"></p>
+          <button id="start">Allow GPS and start sharing</button>
+          <button id="cancel">Cancel</button>
+        </div>
+        <button id="stop" hidden>Stop sharing now</button>
+        <p role="alert" id="error"></p>
+      </section>
+      <footer>
+        Sharing ends at shift end. Stop here before a break. If the phone loses contact, the server stops
+        accepting expired sessions. Return to your portal for manual checks.
+      </footer>
+    </main>
+  </body>
+</html>

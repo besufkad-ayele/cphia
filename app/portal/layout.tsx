@@ -1,3 +1,4 @@
+import { PortalTracking } from '@/components/tracking/prompt';
 import { InstallProvider } from '@/components/pwa/use-pwa-install';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { AlertProvider, AlertIndicator } from '@/components/alerts/indicator';
@@ -50,6 +51,7 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
           <AlertIndicator />
         </div>
         <PortalTabs />
+        <PortalTracking />
         {children}
       </div>
     </div>

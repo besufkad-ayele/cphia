@@ -111,7 +111,7 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
               : 'desk',
         status: 'active',
         session_version: 0,
-        permissions: allowed ? ['floor', 'floor.locations', 'floor.request'] : ['floor'],
+        permissions: allowed ? ['floor', 'floor.locations', 'floor.request','floor.zones'] : ['floor'],
       });
     }
     throw Error('Unexpected request');
@@ -221,9 +221,15 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
       fix: { lat: 9, lng: 38, accuracy: 12, captured: Date.now() },
     };
     assert.equal((await api('portal', volunteer, share)).status, 403);
-    assert.equal((await api('portal', volunteer, { ...share, consent: true })).status, 200);
+    assert.equal((await api('portal', volunteer, { ...share, consent: true, shiftSharing: true })).status, 200);
+    assert.equal((await (await api('portal', volunteer)).json()).rows[0].stream, true);
     assert.equal((await (await api('portal', volunteer)).json()).rows[0].last.fix.lat, 9);
     assert.equal(existsSync(join(dir, '.tracking')), false);
+    const stop = {action:'stream',id:me.id,on:false};
+    assert.equal((await api('portal',volunteer,stop)).status,200);
+    assert.equal((await api('portal',volunteer,{...share,foreground:true,consent:true})).status,403);
+    const restart = {...share,foreground:true,consent:true,shiftSharing:true,fix:{...share.fix,captured:Date.now()}};
+    assert.equal((await api('portal',volunteer,restart)).status,200);
     const { withTracking } = await import('../app/lib/tracking/persistence');
     const increment = () =>
       withTracking({ view: 'board' }, async (store) => {
@@ -241,6 +247,46 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
     assert.equal((await api('portal', volunteer, { ...share, consent: true })).status, 409);
     assert.equal((await api('portal', volunteer, { action: 'withdraw', id: me.id })).status, 200);
     assert(!(await (await api('portal', volunteer)).json()).rows[0].last);
+    assert.equal((await api('portal', volunteer, { ...share, foreground: true, consent: true })).status, 403);
+
+    const {POST: mobile} = await import('../app/api/tracking/mobile/route');
+    const call = (secret:string, body:object) => mobile(new Request('https://unit.invalid/api/tracking/mobile', {
+      method:'POST',headers:{authorization:'Bearer '+secret,'content-type':'application/json'},
+      body:JSON.stringify(body)
+    }));
+    const replay = (cookie:string)=>GET(new NextRequest('http://localhost/api/tracking?view=desk&replay='+encodeURIComponent(me.id),{headers:{cookie}}));
+    assert.equal((await replay(cap)).status,403);
+    assert.deepEqual((await (await replay(desk)).json()).points,[]);
+    const pair = {action:'mobileCode',id:me.id,replay:true};
+    assert.equal((await api('portal',volunteer,pair)).status,403);
+    process.env.TRACKING_MOBILE = 'enabled';
+    assert.equal((await api('lead',cap,pair)).status,403);
+    const {code:pairCode} = await (await api('portal',volunteer,pair)).json();
+    assert.match(pairCode,/^[A-F0-9]{20}$/);
+    const responses = await Promise.all([call(pairCode,{action:'pair'}),call(pairCode,{action:'pair'})]);
+    assert.deepEqual(responses.map(r=>r.status).sort(),[200,403]);
+    const {token} = await responses.find(r=>r.ok)!.json();
+    assert.equal((await call(token,{action:'pair'})).status,403);
+    const gps = {action:'share',fix:{...share.fix,captured:Date.now()}};
+    assert.equal((await call(token,gps)).status,400);
+    assert.equal((await call(token,{...gps,consent:true})).status,200);
+    const live = (await (await api('portal',volunteer)).json()).rows[0];
+    assert(live.background);
+    assert.equal((await (await replay(desk)).json()).points.length,1);
+    const history = await (await GET(new NextRequest('http://localhost/api/tracking?view=desk&history=1',{headers:{cookie:desk}}))).json();
+    assert(history.staffing.length>0);
+    assert(history.history.every((c:{fix?:unknown})=>!c.fix));
+
+    assert.equal(live.pending.kind,'Manual');
+    assert.equal((await api('portal',volunteer,stop)).status,200);
+    assert.equal((await call(token,{...gps,consent:true})).status,403);
+    const {code:another} = await (await api('portal',volunteer,pair)).json();
+    const nextDevice = await (await call(another,{action:'pair'})).json();
+    assert.equal((await call(nextDevice.token,{action:'stop'})).status,200);
+    assert.equal((await call(nextDevice.token,{...gps,consent:true})).status,403);
+    assert.equal((await api('portal',volunteer,{action:'withdraw',id:me.id})).status,200);
+    assert.deepEqual((await (await replay(desk)).json()).points,[]);
+    delete process.env.TRACKING_MOBILE;
   } finally {
     process.chdir(cwd);
     global.fetch = original;

@@ -1,0 +1,16 @@
+{
+  "name": "cphia-shift",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "sync": "node prepare.mjs && cap sync android && cap copy ios && pod install --project-directory=ios/App",
+    "sync:android": "node prepare.mjs && cap sync android",
+    "sync:ios": "node prepare.mjs && cap copy ios && pod install --project-directory=ios/App"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/cli": "8.7.1",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1"
+  }
+}

@@ -26,6 +26,9 @@ export type Member = {
   venue: string;
   start: number;
   end: number;
+  checkedIn?: number;
+  dutyAt?: number;
+  stats?: { insideMs: number; readings: number; departures: number; breaks: number; lastInside?: number; movements?: number; lastReading?: number; breakMs?: number };
   duty: Duty;
 };
 export type Result =
@@ -50,6 +53,8 @@ export type Check = {
   distance?: number;
   delayed?: boolean;
   inPerson?: boolean;
+  outsideSince?: number;
+  epoch?: string;
   raisedAt?: number;
   flag: number;
   escalate: number;
@@ -63,17 +68,25 @@ export const defaults = {
   escalation: 30,
   accuracy: 100,
   retention: 30,
+  breakLimit: 60,
+  moving: 30, stationary: 120, stale: 5, grace: 3, captain: 10, supervisor: 20,
 };
 export type Settings = typeof defaults;
 export type Row = Member & {
+  monitor?: string;
   last?: Check;
   pending?: Check;
   status: string;
   next?: number;
   consent?: boolean;
   stream?: boolean;
+  background?: boolean;
 };
+export type TrailPoint = Fix & {member:string; received?:number; segment:number; result:Result};
+export type StaffingSample = {at:number; team:string; space:string; required?:number; inside:number; unknown:number; gap:number; extra:number; captain:boolean; venue:string};
 export type Board = {
+  staffing?: StaffingSample[];
+  targets?: Record<string, number>;
   alerts?: number;
   assistance?: number;
   self?: string;
@@ -84,6 +97,11 @@ export type Board = {
   zones: Zone[];
   zoneChanges?: ZoneChange[];
   history: (Check & {
+    stats?: Member['stats'];
+    team: string; start:number; end:number;
+    ended?: boolean;
+    checkedIn?: number;
+    stopped?: number;
     review?: string;
     name: string;
     space: string;
@@ -92,6 +110,7 @@ export type Board = {
     shift: string;
   })[];
   settings: Settings;
+  mobileEnabled?: boolean;
   sample: boolean;
   manage: boolean;
   exportable: boolean;
@@ -175,6 +194,8 @@ export const colors: Record<string, string> = {
   'Verified in person': '#059669',
   Inside: '#16a34a',
   Outside: '#dc2626',
+  'Checking boundary': '#ca8a04', 'Captain review': '#dc2626', 'Supervisor review': '#be123c',
+  Stale: '#64748b', 'Authorized movement': '#2563eb', Reassigned: '#2563eb', Break: '#8054a4',
   Pending: '#ca8a04',
   Missed: '#ea580c',
   Escalated: '#be123c',
@@ -220,12 +241,15 @@ export const assistanceText = 'A team member requested an in-person location che
 
 export function needsAttention(r: Row) {
   return (
+    r.monitor === 'Break overdue' ||
+    ['Outside', 'Captain review', 'Supervisor review'].includes(r.monitor ?? '') ||
+    (r.monitor === 'Stale' && !!r.stream) ||
     !!r.pending?.inPerson ||
     ['Missed', 'Escalated', 'Outside', 'Uncertain', 'Denied', 'Unavailable'].includes(r.status)
   );
 }
 export function alertKey(r: Row) {
-  return [r.id, r.pending?.id || r.last?.id, r.status, r.pending?.inPerson ? 'help' : ''].join('|');
+  return [r.id, r.pending?.id || r.last?.outsideSince || r.last?.id, r.status, r.monitor, r.pending?.inPerson ? 'help' : ''].join('|');
 }
 export function rehearsalTeam(rows: Row[], me: Row) {
   return me.role === 'Volunteer'

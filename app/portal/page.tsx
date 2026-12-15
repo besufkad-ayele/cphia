@@ -1,5 +1,4 @@
 'use client';
-import {LocationPrompt} from '@/components/tracking/prompt';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -132,7 +131,6 @@ export default function PortalHomePage() {
 
   return (
     <main className="grid gap-6">
-      <LocationPrompt view="portal"/>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-zinc-500">Volunteer portal</p>

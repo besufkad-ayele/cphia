@@ -83,6 +83,7 @@ const db = {
 const dependencies = {
   './dispatch': { preferences: () => undefined },
   './model': model,
+  '../tracking/history': require('../app/lib/tracking/history.ts'),
   '@/app/lib/supabase/server': { getSupabaseAdmin: () => db },
   '@/app/lib/admin/guard': {
     requireFeature: async (req) => {
@@ -176,6 +177,10 @@ test('Alert Center API lifecycle, role gates and sample isolation', async () => 
     assert.equal((await request(safe, null, query)).headers.get('content-type'), 'image/jpeg');
     const map = await (await request(boss, null, '?map=1')).json();
     assert.equal(map.items.length, 1);
+    const timing = await (await request(boss, null, '?shiftTiming=1')).json();
+    assert.equal(timing.timings.length, 1);
+    assert.deepEqual(Object.keys(timing.timings[0]).sort(), ['created','resolution','seconds','target','team']);
+    assert.deepEqual((await (await request(safe,null,'?shiftTiming=1')).json()).timings,[]);
     assert.ok(!('name' in map.items[0]));
     assert.equal((await request(vol, { ...input, id: uuid(), expectedActor: 'v:other' })).status, 403);
     const emergency = { action: 'Broadcast', area: team, emergency: true, message: 'Team briefing' };

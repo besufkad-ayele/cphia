@@ -8,6 +8,9 @@ exports.start = async function () {
   const sql = readFileSync('supabase/migrations/035_live_tracking.sql', 'utf8');
   await db.exec(sql);
   await db.exec(sql);
+  const history = readFileSync('supabase/migrations/036_tracking_history.sql','utf8');
+  await db.exec(history);
+  await db.exec(history);
   for (const role of ['anon', 'authenticated']) {
     await db.exec('set role ' + role);
     for (const query of [
@@ -42,6 +45,8 @@ exports.start = async function () {
     p_prune: true,
     p_changes: [
       ['check', 'expired', { due: 1 }],
+      ['trail','expired',{member:'t',captured:1}],
+      ['trail','recent',{member:'t',captured:Date.now()}],
       ['zone', 'test', { team: 'other' }],
       ['pair', 'old', { expires: 1 }],
       ['push', 'other', { endpoint: 'private' }],
@@ -56,6 +61,8 @@ exports.start = async function () {
     (await db.query("select * from tracking_entries where kind in ('check','pair')")).rows.length,
     0,
   );
+  assert.equal((await rpc('tracking_snapshot',{p_view:'replay',p_key:'t',p_sent:[]})).entries.length,1);
+  assert.equal((await rpc('tracking_snapshot',{p_view:'replay',p_key:'x',p_sent:[]})).entries.length,0);
   const reservation = {
     p_revision: (await snapshot('board')).revision,
     p_prune: false,

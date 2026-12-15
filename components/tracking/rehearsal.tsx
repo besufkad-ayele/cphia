@@ -207,6 +207,7 @@ export function Rehearsal({
                 <div className="live-desk">
                   <MapView
                     sample
+                    groups={[]}
                     rows={team}
                     zones={board.zones.filter((z) => z.team === me.team)}
                     selected={selected}

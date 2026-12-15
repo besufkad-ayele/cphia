@@ -15,6 +15,7 @@ const mapButton = cn(
   'cursor-pointer border-white/15 bg-zinc-950 text-white shadow-md hover:bg-zinc-800 hover:text-white aria-pressed:border-[#e7c15a] aria-pressed:bg-[#352c14] aria-pressed:text-[#e7c15a]',
 );
 export default function MapView({
+  groups: staffing,
   rows,
   zones,
   selected,
@@ -25,6 +26,7 @@ export default function MapView({
   sample,
   onRequest,
 }: {
+  groups: ReturnType<typeof import('@/app/lib/tracking/automation').coverage>;
   rows: Row[];
   zones: Zone[];
   selected: string;
@@ -35,6 +37,7 @@ export default function MapView({
   sample: boolean;
   onRequest?: (r: Row) => void;
 }) {
+  const [heat, setHeat] = useState(false);
   const node = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<LeafMap>();
   const [full, setFull] = useState(false),
@@ -104,10 +107,13 @@ export default function MapView({
       for (const z of showZones ? zones : []) {
         if (z.id === draw?.id) continue;
         if (!z.points.length) continue;
+        const g = heat && !draw ? staffing.find(g => g.team === z.team) : undefined;
+        const tint = !g || g.required === undefined ? undefined :
+          g.gap ? '#ba4f4b' : g.inside < g.required ? '#ba8525' : '#318274';
         const options = {
-          color: zoneColor(z),
+          color: tint ?? zoneColor(z),
           weight: 2,
-          fillOpacity: 0.11,
+          fillOpacity: tint ? 0.32 : 0.11,
           dashArray: '6 5',
           interactive: false,
         };
@@ -117,7 +123,7 @@ export default function MapView({
             : L.polygon(z.points, options);
         shape.addTo(group);
         const title = document.createElement('span');
-        title.textContent = z.name + (z.locked ? ' · Locked' : '');
+        title.textContent = z.name + (g && g.required !== undefined ? ' · Team ' + g.inside + '/' + g.required : '') + (z.locked ? ' · Locked' : '');
         title.style.borderLeft = '4px solid ' + zoneColor(z);
         title.style.paddingLeft = '5px';
         if (z.name) shape.bindTooltip(title, { permanent: true, direction: 'top', className: 'area-label' });
@@ -142,7 +148,7 @@ export default function MapView({
           cluster = g.length > 1;
         const iconNode = document.createElement('span');
         iconNode.className = 'person-pin' + (selected === r.id ? ' is-selected' : '');
-        iconNode.style.background = cluster ? '#123e4c' : colors[r.status] || '#64748b';
+        iconNode.style.background = cluster ? '#123e4c' : colors[r.monitor ?? r.status] || '#64748b';
         iconNode.textContent = cluster
           ? String(g.length)
           : r.role === 'Supervisor'
@@ -153,7 +159,7 @@ export default function MapView({
         const label = document.createElement('span');
         label.textContent = cluster
           ? g.length + ' people'
-          : r.name + ' · ' + r.status + ' · ' + clock(f.captured);
+          : r.name + ' · ' + (r.monitor ?? r.status) + ' · ' + clock(f.captured);
         const icon = L.divIcon({ className: '', iconSize: [30, 30], html: iconNode });
         const marker = L.marker(f, {
           icon,
@@ -186,7 +192,7 @@ export default function MapView({
     return () => {
       active = false;
     };
-  }, [map, rows, zones, selected, onSelect, draw, zoom, showZones, showNames, sample]);
+  }, [map, staffing, heat, rows, zones, selected, onSelect, draw, zoom, showZones, showNames, sample]);
   useEffect(() => {
     if (!map || !sample || !playing || draw) return;
     const id = setInterval(() => {
@@ -231,6 +237,8 @@ export default function MapView({
         style={{ backgroundColor: '#d9e6e1', cursor: draw ? 'crosshair' : undefined }}
       />
       <div className="map-tools absolute right-2 top-2 z-[1000] flex max-w-[calc(100%-65px)] flex-wrap justify-end gap-1">
+        {!draw && staffing.length > 0 && <button className={mapButton} aria-pressed={heat}
+          onClick={() => { setHeat(!heat); setZones(true); }}>Coverage</button>}
         <button
           className={mapButton}
           title={'Center on ' + venueName}

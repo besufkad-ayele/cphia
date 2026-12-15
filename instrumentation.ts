@@ -53,5 +53,6 @@ export async function register() {
     runtime.locationTimer = setInterval(run, 30000);
     runtime.locationTimer.unref();
     run();
+    run();
   }
 }
