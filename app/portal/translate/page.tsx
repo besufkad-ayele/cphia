@@ -80,10 +80,13 @@ export default function PortalTranslatePage() {
       }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || 'Translation failed.');
-      setMessages((list) => [...list, { id: nextId.current++, side: speaker, original: text, translated: payload.translatedText }]);
+      /* the server translates the other way when the words were in the other person's
+         language, so credit them to whoever actually wrote that language */
+      const side: Side = payload.swapped ? (speaker === 'you' ? 'guest' : 'you') : speaker;
+      setMessages((list) => [...list, { id: nextId.current++, side, original: text, translated: payload.translatedText }]);
       setDraft('');
       /* a conversation alternates, so hand the turn to the other person */
-      setSpeaker((s) => (s === 'you' ? 'guest' : 'you'));
+      setSpeaker(side === 'you' ? 'guest' : 'you');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Translation failed.');
     } finally {
@@ -122,6 +125,14 @@ export default function PortalTranslatePage() {
     setError(null);
     setListening(true);
     rec.start();
+  }
+
+  function clearConversation() {
+    recognition.current?.stop();
+    setMessages([]);
+    setDraft('');
+    setError(null);
+    setSpeaker('you');
   }
 
   function swapLanguages() {
@@ -178,6 +189,14 @@ export default function PortalTranslatePage() {
           </select>
         </label>
       </section>
+
+      {messages.length ? (
+        <div className="-mb-2 flex justify-end">
+          <button type="button" onClick={clearConversation} className="text-sm text-amber-200 underline">
+            Clear conversation
+          </button>
+        </div>
+      ) : null}
 
       <section aria-live="polite" className="grid min-h-48 content-start gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
         {messages.length ? (
