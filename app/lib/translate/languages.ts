@@ -1,6 +1,6 @@
-/* Languages offered in the portal translator. `code` is Google Cloud
- * Translation's; `speech` is the BCP 47 tag for browser speech recognition,
- * left out where Chrome has no recogniser for the language. */
+/* Languages offered in the portal translator. `code` works with both Google
+ * Cloud Translation and MyMemory; `speech` is the BCP 47 tag for browser speech
+ * recognition, left out where Chrome has no recogniser for the language. */
 
 export type Language = { code: string; name: string; speech?: string };
 
@@ -27,4 +27,5 @@ export const LANGUAGES: Language[] = [
 
 export const LANGUAGE_CODES = new Set(LANGUAGES.map((l) => l.code));
 
-export const MAX_TRANSLATE_CHARS = 1000;
+/* MyMemory refuses anything longer, and a spoken turn is rarely near it */
+export const MAX_TRANSLATE_CHARS = 500;
