@@ -1,7 +1,8 @@
-/* 05 Blend. Sections keep their source variant's CSS; this file sets the
-   shared palette (Africa CDC), faces and button shape, joins the seams, and
-   styles the two pieces that are the blend's own: the hero heading and the
-   full-screen roles. Values set here win over the lab panel, by design. */
+/* The landing page. Borrowed sections keep their own stylesheet (soft.css,
+   bold.css, hero-and-map.css); this file sets the shared palette (Africa CDC)
+   and faces through the --lab-* tokens those sheets read, joins the seams,
+   and styles what is the page's own: the hero heading, the photo roles, the
+   why cards and the framed footer. */
 
 .v-05 {
   --lab-forest: #1a5e3a;
@@ -622,10 +623,7 @@
   z-index: 2;
   opacity: .6;
 }
-/* recent work has its own section right after; the map doesn't repeat it */
-.v-05 .cw-work {
-  display: none;
-}
+
 @media (max-width: 899px) {
   .v-05 .cw-svg {
     left: 50%;
