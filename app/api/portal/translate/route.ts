@@ -76,9 +76,18 @@ export async function POST(request: NextRequest) {
   }
 
   const key = process.env.GOOGLE_TRANSLATE_API_KEY?.trim();
-  const result = key ? await google(key, text, source, target) : await myMemory(text, source, target);
+  const translate = (from: string, to: string) => (key ? google(key, text, from, to) : myMemory(text, from, to));
+  const result = await translate(source, target);
   if (!result.ok) {
     return NextResponse.json({ error: result.error, message: result.message }, { status: result.status });
   }
-  return NextResponse.json({ translatedText: result.text, detectedSource: source });
+  /* Text that comes back unchanged was almost always written in the other person's
+     language (someone typed on the wrong turn), so translate it the other way. */
+  if (result.text.trim() === text) {
+    const back = await translate(target, source);
+    if (back.ok && back.text.trim() !== text) {
+      return NextResponse.json({ translatedText: back.text, detectedSource: target, swapped: true });
+    }
+  }
+  return NextResponse.json({ translatedText: result.text, detectedSource: source, swapped: false });
 }
