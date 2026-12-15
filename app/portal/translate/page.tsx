@@ -136,7 +136,7 @@ export default function PortalTranslatePage() {
       : null;
 
   return (
-    <main className="grid gap-4">
+    <main className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl text-white">Translate</h1>
         <Link href={href('/portal')} className="text-sm text-amber-200 underline">
@@ -145,12 +145,12 @@ export default function PortalTranslatePage() {
       </div>
 
       <section className="flex items-end gap-2 rounded-2xl border border-white/10 bg-black/25 p-4">
-        <label className="grid flex-1 gap-1 text-sm">
+        <label className="grid min-w-0 flex-1 gap-1 text-sm">
           <span className="text-zinc-400">You speak</span>
           <select
             value={yourLang}
             onChange={(e) => setYourLang(e.target.value)}
-            className="h-11 rounded-lg border border-white/15 bg-zinc-900 px-3 text-white"
+            className="h-11 w-full min-w-0 rounded-lg border border-white/15 bg-zinc-900 px-3 text-white"
           >
             {LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>{l.name}</option>
@@ -161,16 +161,16 @@ export default function PortalTranslatePage() {
           type="button"
           onClick={swapLanguages}
           aria-label="Swap languages"
-          className="grid h-11 w-11 place-items-center rounded-lg border border-white/15 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-white/15 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
         >
           <ArrowLeftRight className="h-4 w-4" aria-hidden />
         </button>
-        <label className="grid flex-1 gap-1 text-sm">
+        <label className="grid min-w-0 flex-1 gap-1 text-sm">
           <span className="text-zinc-400">Guest speaks</span>
           <select
             value={guestLang}
             onChange={(e) => setGuestLang(e.target.value)}
-            className="h-11 rounded-lg border border-white/15 bg-zinc-900 px-3 text-white"
+            className="h-11 w-full min-w-0 rounded-lg border border-white/15 bg-zinc-900 px-3 text-white"
           >
             {LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>{l.name}</option>
@@ -205,7 +205,7 @@ export default function PortalTranslatePage() {
         <div ref={bottom} />
       </section>
 
-      <form onSubmit={send} className="grid gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
+      <form onSubmit={send} className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
         <div role="radiogroup" aria-label="Who is talking" className="flex gap-1 rounded-xl border border-white/10 bg-black/25 p-1">
           {(['you', 'guest'] as Side[]).map((side) => (
             <button
@@ -214,7 +214,7 @@ export default function PortalTranslatePage() {
               role="radio"
               aria-checked={speaker === side}
               onClick={() => setSpeaker(side)}
-              className="flex-1 rounded-lg py-2 text-sm text-zinc-300 aria-checked:bg-amber-200 aria-checked:font-semibold aria-checked:text-black"
+              className="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-sm text-zinc-300 aria-checked:bg-amber-200 aria-checked:font-semibold aria-checked:text-black"
             >
               {side === 'you' ? `You (${byCode(yourLang).name})` : `Guest (${byCode(guestLang).name})`}
             </button>
