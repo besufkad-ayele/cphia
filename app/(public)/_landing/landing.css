@@ -1036,3 +1036,33 @@ html:has(.v-05) {
     zoom: calc(170 / 310);
   }
 }
+
+/* ---------- how it works on phones: one whole card at a time ---------- */
+
+@media (max-width: 700px) {
+  /* a fixed scroll length: about two thirds of a screen per card */
+  .v-05 .v-04 .how {
+    height: 330svh;
+  }
+  .v-05 .v-04 .how-track {
+    gap: var(--gut);
+    transition: transform .7s cubic-bezier(.22, 1, .36, 1);
+  }
+  .v-05 .v-04 .how-intro,
+  .v-05 .v-04 .how .step {
+    width: calc(100vw - 2 * var(--gut));
+  }
+  /* the cards shrink to what they hold instead of standing half empty */
+  .v-05 .v-04 .how .step {
+    min-height: 0;
+    gap: 1.25rem;
+    justify-content: flex-start;
+  }
+  .v-05 .v-04 .how .step .big {
+    font-size: 4.5rem;
+  }
+  .v-05 .v-04 .how .step-icon {
+    width: 48px;
+    height: 48px;
+  }
+}

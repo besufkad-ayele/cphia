@@ -405,7 +405,8 @@ export function Landing() {
     };
   }, []);
 
-  /* bold's how it works: vertical scroll drives the track sideways */
+  /* bold's how it works: vertical scroll drives the track sideways. Wide screens glide with
+     the scroll; phones move one whole card at a time, so a card is never half on screen. */
   useEffect(() => {
     const how = howRef.current!;
     const track = trackRef.current!;
@@ -417,6 +418,7 @@ export function Landing() {
     /* the section's height comes from CSS; only the track distance is measured, and only
        when the width changes, since height-only resizes are the mobile URL bar */
     const sticky = track.parentElement as HTMLElement;
+    const phone = window.matchMedia('(max-width: 700px)');
     let dist = 0;
     let width = -1;
     let raf = 0;
@@ -426,7 +428,13 @@ export function Landing() {
       const r = how.getBoundingClientRect();
       const span = how.offsetHeight - sticky.offsetHeight;
       const p = span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0;
-      track.style.transform = `translate3d(${(-p * dist).toFixed(1)}px,0,0)`;
+      let x = p * dist;
+      if (phone.matches) {
+        const items = Array.from(track.children) as HTMLElement[];
+        const i = Math.min(items.length - 1, Math.round(p * (items.length - 1)));
+        x = Math.min(dist, items[i].offsetLeft - items[0].offsetLeft);
+      }
+      track.style.transform = `translate3d(${(-x).toFixed(1)}px,0,0)`;
       bar.style.transform = `scaleX(${p.toFixed(4)})`;
     };
     const size = (force?: unknown) => {
