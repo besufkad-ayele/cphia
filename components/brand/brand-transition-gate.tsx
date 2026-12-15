@@ -52,7 +52,7 @@ export function BrandTransitionGate() {
 
   return (
     <div
-      className={`fixed inset-0 z-[200] grid place-items-center ${pending.mark === 'volunteers' ? 'bg-[#0b2217]' : 'bg-[#041816]'} transition-opacity duration-200 ${
+      className={`fixed inset-0 z-[200] grid place-items-center ${pending.mark === 'volunteers' ? 'bg-[#fbfaf6]' : 'bg-[#041816]'} transition-opacity duration-200 ${
         visible ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
       role="alertdialog"
@@ -67,7 +67,11 @@ export function BrandTransitionGate() {
         ) : (
           <CphiaLoader size="xl" label={pending.label} />
         )}
-        <p className="text-sm font-medium tracking-wide text-white/80">{pending.label}</p>
+        <p
+          className={`text-sm font-medium tracking-wide ${pending.mark === 'volunteers' ? 'text-[#266443]' : 'text-white/80'}`}
+        >
+          {pending.label}
+        </p>
       </div>
     </div>
   );
