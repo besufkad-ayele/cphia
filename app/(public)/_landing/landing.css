@@ -613,12 +613,30 @@
     min-height: 44svh;
   }
 }
+/* phones: a row you swipe, one card in view with the next peeking in, instead of a
+   two-and-a-half-screen stack */
 @media (max-width: 560px) {
+  .v-05 .why-stage {
+    min-height: 0;
+  }
   .v-05 .why-cards {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    gap: .6rem;
+    min-height: 0;
+    padding: 0 var(--gutter);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+  .v-05 .why-cards::-webkit-scrollbar {
+    display: none;
   }
   .v-05 .why-card {
-    min-height: 52svh;
+    flex: 0 0 84%;
+    min-height: min(60svh, 30rem);
+    scroll-snap-align: start;
   }
 }
 
