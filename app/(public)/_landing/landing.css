@@ -971,7 +971,17 @@ html:has(.v-05) {
 
 /* ---------- phone journey on phones: the step's words pinned over the phone ---------- */
 
+.v-05 .journey-stage {
+  display: contents;
+}
 @media (max-width: 960px) {
+  /* the words and the phone pin as one unit, so the phone can't slide over the words */
+  .v-05 .phone-section .journey-stage {
+    position: sticky;
+    top: 5.25rem;
+    display: grid;
+    gap: .5rem;
+  }
   /* three screens of scroll; the words and the phone stay pinned through them */
   .v-05 .phone-section .journey {
     height: 300svh;
@@ -981,9 +991,6 @@ html:has(.v-05) {
   }
   /* only the current step shows, in one fixed-height slot, so the phone never moves */
   .v-05 .phone-section .steps {
-    position: sticky;
-    top: 5.25rem;
-    z-index: 1;
     display: grid;
     height: 7.5rem;
   }
@@ -1013,9 +1020,7 @@ html:has(.v-05) {
     line-height: 1.45;
   }
   .v-05 .v-02 .phone-col {
-    position: sticky;
-    top: calc(5.25rem + 7.5rem + .5rem);
-    order: 1;
+    position: static;
   }
   .v-05 .phone-section .phone {
     zoom: calc(205 / 310);

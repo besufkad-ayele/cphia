@@ -684,109 +684,113 @@ export function Landing() {
           <div className="wrap">
             <h2 className="h2 reveal" id="v05-phone-title">What it looks like on <em>your phone</em>.</h2>
             <div className="journey">
-              <ol className="steps">
-                {STEPS.map((s, i) => (
-                  <li key={s.h} className={`step${step === i + 1 ? ' active' : ''}${i + 1 < step ? ' done' : ''}`} data-step={i + 1}>
-                    <h3>{s.h}</h3>
-                    <p>{s.p}</p>
-                  </li>
-                ))}
-              </ol>
+              {/* one pinned unit on phones, so the words and the phone leave together;
+                  invisible to the layout on wide screens, where each pins on its own */}
+              <div className="journey-stage">
+                <ol className="steps">
+                  {STEPS.map((s, i) => (
+                    <li key={s.h} className={`step${step === i + 1 ? ' active' : ''}${i + 1 < step ? ' done' : ''}`} data-step={i + 1}>
+                      <h3>{s.h}</h3>
+                      <p>{s.p}</p>
+                    </li>
+                  ))}
+                </ol>
 
-              <div className="phone-col" data-step={step}>
-                <div
-                  className="phone"
-                  data-step={step}
-                  role="img"
-                  aria-label="Phone showing the volunteer registration flow: details form, one device confirmation, registration ID under review, then approved with a cohort and shift"
-                >
-                  <div className="screen">
-                    <div className="scr scr-1">
-                      <div className="scr-top"><span>9:41</span><span>Register</span></div>
-                      <h4>Your details</h4>
-                      <div>
-                        <div className="mini-label">Full name</div>
-                        <div className="field"><b>Hanna Tesfaye</b></div>
+                <div className="phone-col" data-step={step}>
+                  <div
+                    className="phone"
+                    data-step={step}
+                    role="img"
+                    aria-label="Phone showing the volunteer registration flow: details form, one device confirmation, registration ID under review, then approved with a cohort and shift"
+                  >
+                    <div className="screen">
+                      <div className="scr scr-1">
+                        <div className="scr-top"><span>9:41</span><span>Register</span></div>
+                        <h4>Your details</h4>
+                        <div>
+                          <div className="mini-label">Full name</div>
+                          <div className="field"><b>Hanna Tesfaye</b></div>
+                        </div>
+                        <div>
+                          <div className="mini-label">Phone number</div>
+                          <div className="field"><span className="muted">+251</span><b>91 234 5678</b></div>
+                        </div>
+                        <div>
+                          <div className="mini-label">FAN (16 digits)</div>
+                          <div className="field"><b>6140 2287 5512 9034</b><span className="caret" /></div>
+                        </div>
+                        <div className="photo-row">
+                          <span className="avatar">H</span>
+                          <span><strong>Passport-style photo</strong><small>Added</small></span>
+                          <i className="tick"><Check strokeWidth={1.75} /></i>
+                        </div>
+                        <div className="p-btn">Continue</div>
                       </div>
-                      <div>
-                        <div className="mini-label">Phone number</div>
-                        <div className="field"><span className="muted">+251</span><b>91 234 5678</b></div>
-                      </div>
-                      <div>
-                        <div className="mini-label">FAN (16 digits)</div>
-                        <div className="field"><b>6140 2287 5512 9034</b><span className="caret" /></div>
-                      </div>
-                      <div className="photo-row">
-                        <span className="avatar">H</span>
-                        <span><strong>Passport-style photo</strong><small>Added</small></span>
-                        <i className="tick"><Check strokeWidth={1.75} /></i>
-                      </div>
-                      <div className="p-btn">Continue</div>
-                    </div>
 
-                    <div className="scr scr-2">
-                      <div className="scr-top"><span>9:43</span><span>Confirm</span></div>
-                      <div className="device-glyph"><Smartphone aria-hidden strokeWidth={1.75} /></div>
-                      <h4>One device, one person</h4>
-                      <p className="scr-note">This phone can hold only this registration, so check it is yours.</p>
-                      <div className="confirm">
-                        <span><i className="tick"><Check strokeWidth={1.75} /></i>I am registering myself</span>
-                        <span><i className="tick"><Check strokeWidth={1.75} /></i>This is my only registration</span>
+                      <div className="scr scr-2">
+                        <div className="scr-top"><span>9:43</span><span>Confirm</span></div>
+                        <div className="device-glyph"><Smartphone aria-hidden strokeWidth={1.75} /></div>
+                        <h4>One device, one person</h4>
+                        <p className="scr-note">This phone can hold only this registration, so check it is yours.</p>
+                        <div className="confirm">
+                          <span><i className="tick"><Check strokeWidth={1.75} /></i>I am registering myself</span>
+                          <span><i className="tick"><Check strokeWidth={1.75} /></i>This is my only registration</span>
+                        </div>
+                        <div className="p-btn">Submit registration</div>
                       </div>
-                      <div className="p-btn">Submit registration</div>
-                    </div>
 
-                    <div className="scr scr-3">
-                      <div className="scr-top"><span>9:44</span><span>Submitted</span></div>
-                      <h4>Registration received</h4>
-                      <div className="id-card">
-                        <small>Registration ID</small>
-                        <strong>048213</strong>
-                        <span>Hanna Tesfaye</span>
+                      <div className="scr scr-3">
+                        <div className="scr-top"><span>9:44</span><span>Submitted</span></div>
+                        <h4>Registration received</h4>
+                        <div className="id-card">
+                          <small>Registration ID</small>
+                          <strong>048213</strong>
+                          <span>Hanna Tesfaye</span>
+                        </div>
+                        <div className="status-row">
+                          <span>Status</span>
+                          <b className="pending"><i />Under review</b>
+                        </div>
+                        <p className="scr-note">Check again any time with this ID and your phone number.</p>
+                        <div className="p-btn p-btn-line">Save my ID</div>
                       </div>
-                      <div className="status-row">
-                        <span>Status</span>
-                        <b className="pending"><i />Under review</b>
-                      </div>
-                      <p className="scr-note">Check again any time with this ID and your phone number.</p>
-                      <div className="p-btn p-btn-line">Save my ID</div>
-                    </div>
 
-                    <div className="scr scr-4">
-                      <div className="scr-top"><span>9:46</span><span>Status</span></div>
-                      <div className="status-row">
-                        <span>ID 048213</span>
-                        <b className="state">
-                          <i><Check strokeWidth={1.75} /></i>
-                          <span className="state-label">
-                            <span className="was">Under review</span>
-                            <span className="now">Approved</span>
-                          </span>
-                        </b>
+                      <div className="scr scr-4">
+                        <div className="scr-top"><span>9:46</span><span>Status</span></div>
+                        <div className="status-row">
+                          <span>ID 048213</span>
+                          <b className="state">
+                            <i><Check strokeWidth={1.75} /></i>
+                            <span className="state-label">
+                              <span className="was">Under review</span>
+                              <span className="now">Approved</span>
+                            </span>
+                          </b>
+                        </div>
+                        <h4>You are in, Hanna.</h4>
+                        <div className="sched">
+                          <div className="sched-head">Your cohort</div>
+                          <div className="sched-row"><span className="sched-k">Shift</span><span>Day 1, 08:00</span></div>
+                          <div className="sched-row"><span className="sched-k">Team</span><span>Registration</span></div>
+                        </div>
+                        <div className="field"><span className="muted">Venue</span><b>Confirmed by SMS</b></div>
+                        <p className="scr-note">Check in on the day with your registration ID, and your hours are logged.</p>
                       </div>
-                      <h4>You are in, Hanna.</h4>
-                      <div className="sched">
-                        <div className="sched-head">Your cohort</div>
-                        <div className="sched-row"><span className="sched-k">Shift</span><span>Day 1, 08:00</span></div>
-                        <div className="sched-row"><span className="sched-k">Team</span><span>Registration</span></div>
-                      </div>
-                      <div className="field"><span className="muted">Venue</span><b>Confirmed by SMS</b></div>
-                      <p className="scr-note">Check in on the day with your registration ID, and your hours are logged.</p>
                     </div>
                   </div>
-                </div>
-                <div className="dots">
-                  {STEPS.map((s, i) => (
-                    <button
-                      key={s.h}
-                      type="button"
-                      aria-label={`Show screen ${i + 1}: ${s.h}`}
-                      aria-pressed={step === i + 1}
-                      onClick={() => pickScreen(i + 1)}
-                    >
-                      <i />
-                    </button>
-                  ))}
+                  <div className="dots">
+                    {STEPS.map((s, i) => (
+                      <button
+                        key={s.h}
+                        type="button"
+                        aria-label={`Show screen ${i + 1}: ${s.h}`}
+                        aria-pressed={step === i + 1}
+                        onClick={() => pickScreen(i + 1)}
+                      >
+                        <i />
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
