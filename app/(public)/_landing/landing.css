@@ -848,8 +848,18 @@ html:has(.v-05) {
 .v-05 .sf-brand {
   padding-right: 2rem;
 }
+.v-05 .sf-lockup {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  font-family: var(--lab-display);
+  font-size: 1.2rem;
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--forest);
+}
 .v-05 .sf-logo {
-  height: 46px;
+  height: 48px;
   width: auto;
 }
 .v-05 .sf-line {

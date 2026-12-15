@@ -514,7 +514,7 @@ export function Landing() {
       <div className={soft + (menuOpen ? ' menu-open' : '')}>
         <nav className={`nav${solid ? ' is-solid' : ''}`} aria-label="Main">
           <a className="brand" href="#top" aria-label={`${platform.name}, back to top`}>
-            <LandingLogo variant="mark" className="brand-mark" />
+            <LandingLogo className="brand-mark" />
             <span>{platform.name}</span>
           </a>
           <ul className="nav-links">
@@ -891,7 +891,10 @@ export function Landing() {
 
             <div className="sf-card">
               <div className="sf-brand">
-                <LandingLogo variant="full" className="sf-logo" />
+                <div className="sf-lockup">
+                  <LandingLogo className="sf-logo" />
+                  <span>{platform.name}</span>
+                </div>
                 <p className="sf-line">Volunteer cohorts for <em>summits, conferences</em> and community days.</p>
               </div>
               <nav className="sf-col" aria-label="Volunteers">

@@ -1,22 +1,10 @@
-/* Placeholder brand for the landing pages: the Ethiopia national brand mark
- * from ethiopia.gov.et, paired with the platform name in text. Swap the files
- * in public/landing when the real logo is decided. */
+/* The U-Report Volunteers mark: the gold figure under a green arc of leaves.
+ * public/landing/volunteers-mark.svg is the still version of the loader's
+ * animation (volunteers-loader.svg), which also feeds the favicon. */
 
 import { platform } from './copy';
 
-const SRC = {
-  mark: { src: '/landing/ethiopia-mark.png', width: 140, height: 200 },
-  full: { src: '/landing/ethiopia-landscape.png', width: 900, height: 362 },
-};
-
-export function LandingLogo({
-  variant = 'mark',
-  className,
-}: {
-  variant?: keyof typeof SRC;
-  className?: string;
-}) {
-  const { src, width, height } = SRC[variant];
+export function LandingLogo({ className }: { className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} width={width} height={height} alt={platform.name} className={className} />;
+  return <img src="/landing/volunteers-mark.svg" width={196} height={157} alt={platform.name} className={className} />;
 }
