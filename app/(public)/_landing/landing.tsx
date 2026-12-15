@@ -893,9 +893,6 @@ export function Landing() {
               <div className="sf-brand">
                 <LandingLogo variant="full" className="sf-logo" />
                 <p className="sf-line">Volunteer cohorts for <em>summits, conferences</em> and community days.</p>
-                <button type="button" className="btn btn-forest" onClick={goToStatus}>
-                  Check my status <span className="knob"><ArrowRight strokeWidth={1.75} /></span>
-                </button>
               </div>
               <nav className="sf-col" aria-label="Volunteers">
                 <h3>Volunteers</h3>

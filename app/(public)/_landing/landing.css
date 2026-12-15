@@ -865,9 +865,6 @@ html:has(.v-05) {
   font-style: italic;
   color: var(--bronze);
 }
-.v-05 .sf-brand .btn {
-  margin-top: 1.5rem;
-}
 .v-05 .sf-col {
   padding: 0 0 0 1.5rem;
   border-left: 1px solid var(--line);
@@ -1082,5 +1079,17 @@ html:has(.v-05) {
   .v-05 .v-04 .how .step-icon {
     width: 48px;
     height: 48px;
+  }
+}
+
+/* ---------- map and recent work on phones: a little shorter ---------- */
+
+@media (max-width: 700px) {
+  /* five steps in about four screens of scroll */
+  .v-05 .cur .cw {
+    height: 420svh;
+  }
+  .v-05 .v-04 .job {
+    min-height: min(58svh, 30rem);
   }
 }
