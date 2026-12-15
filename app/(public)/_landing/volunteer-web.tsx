@@ -1,14 +1,14 @@
 'use client';
 
-/* "How far one volunteer goes": the scroll-driven set piece on the current
-   landing. A real dot map in kilometres around Meskel Square (built by
-   scripts/build-landing-map.mjs): one gold dot (you), your neighbourhood
-   threaded to you, then the camera pulls out to Addis Ababa,
-   Ethiopia and Africa. Five steps, each flown with a slow ease; the zoom
+/* "How far one volunteer goes": the scroll-driven set piece on the landing,
+   shown as a dimmed full-screen backdrop (see landing.css). A real dot map in
+   kilometres around Meskel Square (built by scripts/build-landing-map.mjs):
+   one gold dot (you), your neighbourhood threaded to you, then the camera
+   pulls out to Addis Ababa, Ethiopia and Africa. Five steps, each flown with a slow ease; the zoom
    interpolates logarithmically so a 1000× pull-out still feels even. */
 
 import { useEffect, useRef, useState } from 'react';
-import { levels, recentWork } from './copy';
+import { levels } from './copy';
 import map from './map-dots.json';
 
 type Level = (typeof map.levels)[number];
@@ -146,22 +146,6 @@ export function VolunteerWeb() {
               ))}
             </ol>
 
-            <ul className={stage === last ? 'cw-work is-on' : 'cw-work'} aria-label="Where U-Reporters have volunteered recently">
-              {recentWork.map((item) => (
-                <li key={item.short}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={item.image} alt={item.imageAlt} loading="lazy" decoding="async" />
-                  <div className="cw-work-panel">
-                    <p className="cw-work-name">
-                      <strong>{item.short}</strong> <span>{item.name}</span>
-                    </p>
-                    <p className="cw-work-meta">
-                      {item.when}, {item.where}. {item.fact}.
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
           </div>
 
           <figure className="cw-figure">

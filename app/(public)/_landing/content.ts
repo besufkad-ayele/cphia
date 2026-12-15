@@ -1,8 +1,7 @@
 'use client';
 
-/* Landing actions shared by the current page and every lab variant, so a
- * design experiment can't drift from what registration actually does.
- * The words live in copy.ts. */
+/* What the landing's buttons do: whether registration is open, and where
+ * Register and Check status go. The words live in copy.ts. */
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
