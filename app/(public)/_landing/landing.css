@@ -411,11 +411,20 @@
   .v-05 .phone-section .step::after {
     top: 4.3rem;
   }
+  /* the steps stack up as you scroll: each arrives under the last, and the ones
+     already read stay on screen, quieter, instead of giving way to the next */
+  .v-05 .phone-section .step {
+    transition: opacity .8s cubic-bezier(.22, 1, .36, 1), transform .9s cubic-bezier(.22, 1, .36, 1);
+  }
+  .v-05 .phone-section .step:not(.active):not(.done) {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
   .v-05 .phone-section .step p {
     transition: opacity 1s cubic-bezier(.22, 1, .36, 1);
   }
-  .v-05 .phone-section .step:not(.active) p {
-    opacity: .4;
+  .v-05 .phone-section .step.done p {
+    opacity: .5;
   }
   .v-05 .v-02 .phone-col {
     top: max(5rem, calc(100svh - 700px));

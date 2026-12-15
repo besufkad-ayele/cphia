@@ -671,7 +671,7 @@ export function Landing() {
             <div className="journey">
               <ol className="steps">
                 {STEPS.map((s, i) => (
-                  <li key={s.h} className={`step${stacked || step === i + 1 ? ' active' : ''}`} data-step={i + 1}>
+                  <li key={s.h} className={`step${stacked || step === i + 1 ? ' active' : ''}${!stacked && i + 1 < step ? ' done' : ''}`} data-step={i + 1}>
                     <h3>{s.h}</h3>
                     <p>{s.p}</p>
                   </li>
