@@ -12,7 +12,7 @@ export function PortalTabs() {
         aria-label="Volunteer"
         className="mb-6 flex gap-1 rounded-xl border border-white/10 bg-black/25 p-1"
       >
-        {['Overview', 'Courses', 'Forms', 'Alerts'].map((name, index) => {
+        {['Overview', 'Courses', 'Forms', 'Alerts', 'Translate'].map((name, index) => {
           const url = index ? '/portal/' + name.toLowerCase() : '/portal';
           return (
             <Link
