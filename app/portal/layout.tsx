@@ -1,3 +1,4 @@
+import { InstallProvider } from '@/components/pwa/use-pwa-install';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { AlertProvider, AlertIndicator } from '@/components/alerts/indicator';
 import type { Metadata, Viewport } from 'next';
@@ -28,13 +29,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#eff8f6',
+  themeColor: '#edf5f4',
   width: 'device-width',
   initialScale: 1,
 };
 
 export default function PortalLayout({ children }: { children: ReactNode }) {
   return (
+    <InstallProvider app="portal">
     <AlertProvider portal practice={process.env.NODE_ENV==='development' && process.env.TRACKING_MODE==='sample'}>
     <div className="portal-shell min-h-screen bg-[radial-gradient(circle_at_top,_#1a2332,_#0b0f14_55%)] text-zinc-100">
       <div className="mx-auto max-w-3xl px-4 py-8">
@@ -52,5 +54,6 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
       </div>
     </div>
     </AlertProvider>
+    </InstallProvider>
   );
 }

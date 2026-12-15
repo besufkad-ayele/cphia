@@ -28,7 +28,7 @@ export function InstallAppButton({
   className?: string;
   variant?: 'outline' | 'ghost' | 'default';
 }) {
-  const { ready, installed, canPrompt, ios, secure, install } = usePwaInstall(app);
+  const { ready, installed, canPrompt, ios, secure, install } = usePwaInstall();
   const [helpOpen, setHelpOpen] = useState(false);
   const text = label || (app === 'admin' ? 'Install desk app' : 'Install portal app');
   const appName = app === 'admin' ? 'CPHIA Desk' : 'CPHIA Volunteer';
@@ -48,6 +48,7 @@ export function InstallAppButton({
           if (canPrompt) {
             void install().then((result) => {
               if (result.ok) toast.success('App install started');
+              else if (result.reason === 'unavailable') setHelpOpen(true);
             });
             return;
           }
@@ -66,9 +67,9 @@ export function InstallAppButton({
               <DialogTitle className="text-white">Install {appName}</DialogTitle>
               <DialogDescription className="text-zinc-400">
                 {!secure
-                  ? 'One-tap install needs HTTPS. On this phone network you can still add it from the browser menu.'
+                  ? 'Open the HTTPS version of this site before installing.'
                   : ios
-                    ? 'iPhone/iPad does not show an install button. Add it from Share.'
+                    ? 'Use Safari to add this app to your Home Screen.'
                     : 'Use your browser menu if the install prompt has not appeared yet.'}
               </DialogDescription>
             </DialogHeader>
@@ -84,9 +85,9 @@ export function InstallAppButton({
 
             {ios ? (
               <ol className="list-decimal space-y-2 pl-5">
-                <li>Tap the <strong className="text-white">Share</strong> button in Safari.</li>
+                <li>In Safari, tap <strong className="text-white">Share</strong>. It may be under More (…).</li>
                 <li>Choose <strong className="text-white">Add to Home Screen</strong>.</li>
-                <li>Confirm — {appName} opens like an app with its own icon.</li>
+                <li>Enable <strong className="text-white">Open as Web App</strong> if shown, then tap <strong className="text-white">Add</strong>.</li>
               </ol>
             ) : (
               <ol className="list-decimal space-y-2 pl-5">

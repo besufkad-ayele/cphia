@@ -698,7 +698,7 @@ html.admin-dark [data-slot='dialog-content'],
 
 .admin-mobile-dock {
   position: fixed;
-  inset-inline: 0;
+  inset-inline: var(--desk-sidebar, 0px) 0;
   bottom: 0;
   z-index: 30;
   padding: 0 12px max(10px, env(safe-area-inset-bottom));

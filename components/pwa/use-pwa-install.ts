@@ -1,20 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from 'react';
+
+import { registerWorkspaceWorker, type PwaApp } from './workers';
+export type { PwaApp } from './workers';
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-};
-
-export type PwaApp = 'portal' | 'admin';
-
-const CONFIG: Record<
-  PwaApp,
-  { sw: string; scope: string; storageKey: string }
-> = {
-  portal: { sw: '/sw-portal.js', scope: '/portal/', storageKey: 'cphia.pwa.portal.installed' },
-  admin: { sw: '/sw-admin.js', scope: '/admin/', storageKey: 'cphia.pwa.admin.installed' },
 };
 
 function isIos() {
@@ -38,7 +31,7 @@ function isSecureInstallContext() {
   return host === 'localhost' || host === '127.0.0.1';
 }
 
-export function usePwaInstall(app: PwaApp) {
+function useInstallState(app: PwaApp) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [ios, setIos] = useState(false);
@@ -46,23 +39,21 @@ export function usePwaInstall(app: PwaApp) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const config = CONFIG[app];
     setIos(isIos());
     setSecure(isSecureInstallContext());
-    const already = isStandalone() || window.localStorage.getItem(config.storageKey) === '1';
-    setInstalled(already);
+    setInstalled(isStandalone());
     setReady(true);
 
     if ('serviceWorker' in navigator && isSecureInstallContext()) {
-      void navigator.serviceWorker.register(config.sw, { scope: config.scope }).catch(() => undefined);
+      void registerWorkspaceWorker(app).catch((error) => console.warn('Workspace worker registration failed', error));
     }
 
     const onPrompt = (event: Event) => {
       event.preventDefault();
+      setInstalled(false);
       setDeferred(event as BeforeInstallPromptEvent);
     };
     const onInstalled = () => {
-      window.localStorage.setItem(config.storageKey, '1');
       setInstalled(true);
       setDeferred(null);
     };
@@ -77,15 +68,18 @@ export function usePwaInstall(app: PwaApp) {
 
   async function install() {
     if (!deferred) return { ok: false as const, reason: 'unavailable' as const };
-    await deferred.prompt();
-    const choice = await deferred.userChoice;
     setDeferred(null);
-    if (choice.outcome === 'accepted') {
-      window.localStorage.setItem(CONFIG[app].storageKey, '1');
-      setInstalled(true);
-      return { ok: true as const };
+    try {
+      await deferred.prompt();
+      const choice = await deferred.userChoice;
+      if (choice.outcome === 'accepted') {
+        setInstalled(true);
+        return { ok: true as const };
+      }
+      return { ok: false as const, reason: 'dismissed' as const };
+    } catch {
+      return { ok: false as const, reason: 'unavailable' as const };
     }
-    return { ok: false as const, reason: 'dismissed' as const };
   }
 
   return {
@@ -96,4 +90,18 @@ export function usePwaInstall(app: PwaApp) {
     secure,
     install,
   };
+}
+
+// Keep the one-use browser event alive when the mobile menu is closed.
+const InstallContext = createContext<ReturnType<typeof useInstallState> | null>(null);
+
+export function InstallProvider({ app, children }: { app: PwaApp; children: ReactNode }) {
+  const value = useInstallState(app);
+  return createElement(InstallContext.Provider, { value }, children);
+}
+
+export function usePwaInstall() {
+  const state = useContext(InstallContext);
+  if (!state) throw new Error('InstallAppButton requires InstallProvider');
+  return state;
 }

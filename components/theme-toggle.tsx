@@ -7,7 +7,7 @@ const key = 'cphia.theme';
 
 function apply(dark: boolean) {
   document.documentElement.dataset.workspaceTheme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101113' : '#eff8f6');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101113' : '#edf5f4');
 }
 
 export function ThemeToggle() {

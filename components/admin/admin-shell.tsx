@@ -163,6 +163,7 @@ function AdminShellInner({
                       title={item.label}
                       aria-current={active ? 'page' : undefined}
                       onClick={() => {
+                        if (mobile) setMenuOpen(false);
                         if (item.key === 'dashboard') triggerDashboardGate(pathname, homePath);
                       }}
                       className={cn(
@@ -282,7 +283,7 @@ function AdminShellInner({
         </div>
       </aside>
 
-      <div className={cn('flex min-h-screen flex-col', expanded ? 'md:pl-[280px]' : 'md:pl-[92px]')}>
+      <div className={cn('flex min-h-screen flex-col', 'md:pl-[var(--desk-sidebar)]', expanded ? 'md:[--desk-sidebar:280px]' : 'md:[--desk-sidebar:92px]')}>
         <header className="sticky top-0 z-20 border-b border-white/10 bg-black/55 backdrop-blur-xl">
           <div className="flex items-center justify-between gap-1 px-2 py-3 sm:gap-3 sm:px-4">
             <button
@@ -315,7 +316,7 @@ function AdminShellInner({
             </div>
           </div>
         </header>
-        <main className="flex-1 p-4 pb-28 md:p-6 md:pb-6">
+        <main className="flex-1 p-4 pb-28 md:px-6 md:pt-6 print:pb-0">
           {awaitingAccess || accessDenied ? (
             <CphiaLoader size="lg" label="Opening your desk" />
           ) : showPractice ? <CoursePractice /> : children}
@@ -345,7 +346,7 @@ function AdminShellInner({
       </div>
 
       {menuOpen ? (
-        <div className="fixed inset-0 z-40 md:hidden">
+        <div className="fixed inset-0 z-40 print:hidden">
           <button type="button" className="absolute inset-0 bg-black/70" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
           <div className="desk-menu absolute inset-y-0 left-0 flex w-[min(100%,320px)] flex-col border-r border-white/10 bg-black/80 p-4 backdrop-blur-2xl">
             <div className="mb-4 flex items-center justify-between gap-3">

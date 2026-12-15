@@ -7,8 +7,8 @@
   "scope": "/portal",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#eff8f6",
-  "theme_color": "#eff8f6",
+  "background_color": "#edf5f4",
+  "theme_color": "#edf5f4",
   "icons": [
     {
       "src": "/icons/portal-192.png",

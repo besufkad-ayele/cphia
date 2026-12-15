@@ -1,4 +1,5 @@
 'use client';
+import { registerWorkspaceWorker } from '@/components/pwa/workers';
 import { foregroundInterval } from '@/app/lib/tracking/venue';
 import { useEffect, useRef, useState } from 'react';
 import { useBoard } from './client';
@@ -94,9 +95,7 @@ export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
   });
   async function push() {
     try {
-      const reg = await navigator.serviceWorker.register(view === 'lead' ? '/sw-admin.js' : '/sw-portal.js', {
-        scope: view === 'lead' ? '/admin/' : '/portal/',
-      });
+      const reg = await registerWorkspaceWorker(view === 'lead' ? 'admin' : 'portal');
       if ((await Notification.requestPermission()) !== 'granted') throw Error();
       const subscription = await reg.pushManager.subscribe({
         userVisibleOnly: true,
