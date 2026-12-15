@@ -1,29 +1,30 @@
 'use client';
 
-/* 05 Blend: a page assembled from the other variants. Each borrowed section
- * sits inside its source variant's scope class (.v-02, .v-04, .cur), so it
- * keeps that variant's own CSS; ./styles.css pins one palette and one set of
- * faces across all of them.
+/* The landing page. It grew out of the landing lab's five experiments, and
+ * each section still sits inside the scope class of the variant it came from,
+ * so it keeps that stylesheet: .v-02 for soft.css, .v-04 for bold.css, .cur
+ * for hero-and-map.css. landing.css (scoped .v-05) sets the shared palette
+ * and faces, joins the seams, and styles what is the page's own.
  *
- *   nav, hero, stats, phone, closing card, footer       02 soft
- *     (the hero photos are current's sequence; its heading and letter animation the blend's own)
- *   five roles                                          01 origins' strips, each a photo
- *   why volunteer                                       new, full screen photo cards
- *   how it works, recent work                           04 bold
- *   how far one volunteer goes                          current, as a dimmed backdrop */
+ *   nav, hero, stats, phone journey            soft (hero photos and heading are the page's own)
+ *   five roles                                 photo strips
+ *   how it works, recent work                  bold
+ *   why volunteer                              full screen photo cards
+ *   how far one volunteer goes                 the dot map, as a dimmed backdrop
+ *   closing message and footer                 one framed block */
 
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { ArrowRight, ArrowUpRight, CalendarCheck, Check, IdCard, Smartphone, Users } from 'lucide-react';
-import { LandingLogo } from '../../LandingLogo';
-import { useLandingActions } from '../../content';
-import { hero, highlights, platform, reasons, recentWork, roles, stats, uReport } from '../../copy';
-import { HeroBackdrop } from '../../current-hero';
-import { VolunteerWeb } from '../../current-web';
+import { LandingLogo } from './LandingLogo';
+import { useLandingActions } from './content';
+import { highlights, platform, reasons, recentWork, roles, stats, uReport } from './copy';
+import { HeroBackdrop } from './hero-backdrop';
+import { VolunteerWeb } from './volunteer-web';
 
-import '../../current.css';
-import '../04-bold/styles.css';
-import '../02-soft/styles.css';
-import './styles.css';
+import './hero-and-map.css';
+import './bold.css';
+import './soft.css';
+import './landing.css';
 
 const WORDMARK = 'VOLUNTEER'.split('');
 const WORDS = ['Ethiopia', 'Addis Ababa', 'the next summit', 'your community', 'Africa'];
@@ -180,7 +181,7 @@ function RoleStrips({ registrationOpen, held, onApply, onStatus }: {
   );
 }
 
-export default function Variant() {
+export function Landing() {
   const { registrationOpen, registrationKnown, goToRegister, goToStatus } = useLandingActions();
   /* CTA slots hold their space, invisibly, until we know whether registration is open */
   const hold = registrationKnown ? undefined : true;
@@ -538,7 +539,7 @@ export default function Variant() {
         <main id="top" inert={menuOpen}>
           <section className="hero" ref={heroRef} aria-labelledby="v05-hero-title">
             <div className="hero-media">
-              <HeroBackdrop mode="sequence" photos={hero.photos} video={hero.video.src} />
+              <HeroBackdrop />
             </div>
             <div className="wrap hero-inner">
               <h1 className="hero-head" id="v05-hero-title">
