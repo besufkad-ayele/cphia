@@ -577,13 +577,6 @@ html.admin-dark [data-slot='dialog-content'],
   filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45));
 }
 
-/* Mobile + tablet only — never on desktop/PC */
-@media (min-width: 1024px) {
-  .admin-attendance-flag {
-    display: none !important;
-  }
-}
-
 .admin-attendance-flag:active .admin-attendance-flag__cloth {
   transform: scale(0.97);
 }
@@ -698,7 +691,7 @@ html.admin-dark [data-slot='dialog-content'],
 
 .admin-mobile-dock {
   position: fixed;
-  inset-inline: var(--desk-sidebar, 0px) 0;
+  inset-inline: 0;
   bottom: 0;
   z-index: 30;
   padding: 0 12px max(10px, env(safe-area-inset-bottom));

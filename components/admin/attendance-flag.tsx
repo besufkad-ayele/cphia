@@ -20,7 +20,7 @@ export function AttendanceFlag({
       href={href('/admin/attendance')}
       aria-label="Attendance"
       aria-current={active ? 'page' : undefined}
-      className={cn('admin-attendance-flag max-lg:flex hidden', active && 'is-active')}
+      className={cn('admin-attendance-flag flex md:hidden', active && 'is-active')}
     >
       <span className="admin-attendance-flag__cloth">
         <CalendarCheck className="admin-attendance-flag__icon" aria-hidden />

@@ -316,7 +316,7 @@ function AdminShellInner({
             </div>
           </div>
         </header>
-        <main className="flex-1 p-4 pb-28 md:px-6 md:pt-6 print:pb-0">
+        <main className="flex-1 p-4 pb-28 md:p-6 print:pb-0">
           {awaitingAccess || accessDenied ? (
             <CphiaLoader size="lg" label="Opening your desk" />
           ) : showPractice ? <CoursePractice /> : children}
@@ -346,7 +346,7 @@ function AdminShellInner({
       </div>
 
       {menuOpen ? (
-        <div className="fixed inset-0 z-40 print:hidden">
+        <div className="fixed inset-0 z-40 md:hidden print:hidden">
           <button type="button" className="absolute inset-0 bg-black/70" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
           <div className="desk-menu absolute inset-y-0 left-0 flex w-[min(100%,320px)] flex-col border-r border-white/10 bg-black/80 p-4 backdrop-blur-2xl">
             <div className="mb-4 flex items-center justify-between gap-3">

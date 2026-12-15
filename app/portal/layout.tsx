@@ -39,8 +39,9 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
   return (
     <InstallProvider app="portal">
     <AlertProvider portal practice={process.env.NODE_ENV==='development' && process.env.TRACKING_MODE==='sample'}>
-    <div className="portal-shell min-h-screen bg-[radial-gradient(circle_at_top,_#1a2332,_#0b0f14_55%)] text-zinc-100">
-      <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="portal-shell flex min-h-screen bg-[radial-gradient(circle_at_top,_#1a2332,_#0b0f14_55%)] text-zinc-100">
+      <PortalTabs />
+      <div className="mx-auto w-full min-w-0 max-w-3xl px-4 py-8 max-md:not-first:pb-[calc(9rem+env(safe-area-inset-bottom))]">
         <div className="mb-4 flex items-center justify-end gap-3">
           <InstallAppButton
             app="portal"
@@ -50,7 +51,6 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
           <ThemeToggle />
           <AlertIndicator />
         </div>
-        <PortalTabs />
         <PortalTracking />
         {children}
       </div>
