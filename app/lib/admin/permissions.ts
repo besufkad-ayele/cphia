@@ -12,6 +12,7 @@ export const ADMIN_FEATURES = [
   { key: 'staffing', label: 'Staffing', detail: 'Sector demand versus present volunteers', href: '/admin/staffing' },
   { key: 'hours', label: 'Hours', detail: 'Shift hours ledger for stipends and certificates', href: '/admin/hours' },
   { key: 'broadcasts', label: 'Broadcasts', detail: 'Message a shift or cohort', href: '/admin/broadcasts' },
+  { key: 'lost_found', label: 'Lost & Found', detail: 'Review item reports and claims', href: '/admin/lost-found' },
   { key: 'users', label: 'Team', detail: 'Create admin accounts and assign a role', href: '/admin/users' },
   { key: 'roles', label: 'Roles', detail: 'Choose which modules a role can open', href: '/admin/roles' },
 ] as const;
@@ -31,6 +32,7 @@ export const MOBILE_DOCK_PRIORITY: FeatureKey[] = [
   'teams',
   'cohorts',
   'forms',
+  'lost_found',
   'users',
   'roles',
 ];
@@ -144,6 +146,11 @@ export const MODULE_CAPABILITIES = {
     { key: 'broadcasts.view', label: 'View broadcasts', detail: 'See recent notices' },
     { key: 'broadcasts.send', label: 'Send broadcasts', detail: 'Message a shift or cohort' },
   ],
+  lost_found: [
+    { key: 'lost_found.view', label: 'View assigned reports', detail: 'See reports for assigned Lost & Found teams' },
+    { key: 'lost_found.manage', label: 'Manage reports and handovers', detail: 'Update report status and record verified item handovers' },
+    { key: 'lost_found.report', label: 'Submit reports', detail: 'Report a lost or found item on behalf of a volunteer' },
+  ],
   users: [
     { key: 'users.view', label: 'View accounts', detail: 'See admin team accounts' },
     { key: 'users.create', label: 'Create accounts', detail: 'Invite or create an admin user' },
@@ -167,6 +174,7 @@ export type ModuleCapabilityKey =
   | (typeof MODULE_CAPABILITIES.alerts)[number]['key']
   | (typeof MODULE_CAPABILITIES.courses)[number]['key']
   | (typeof MODULE_CAPABILITIES.forms)[number]['key']
+  | (typeof MODULE_CAPABILITIES.lost_found)[number]['key']
   | (typeof MODULE_CAPABILITIES.staffing)[number]['key']
   | (typeof MODULE_CAPABILITIES.hours)[number]['key']
   | (typeof MODULE_CAPABILITIES.broadcasts)[number]['key']

@@ -52,6 +52,7 @@ type Detail = {
     supervisor_admin_id: string | null;
     co_supervisor_admin_id: string | null;
     status: string;
+    is_lost_and_found: boolean;
     ops_cohorts: { id: string; name: string; code: string } | { id: string; name: string; code: string }[] | null;
   };
   members: Member[];
@@ -184,6 +185,7 @@ export default function TeamDetailPage() {
           supervisorAdminId: detail.team.supervisor_admin_id,
           coSupervisorAdminId: detail.team.co_supervisor_admin_id,
           status: detail.team.status,
+          isLostAndFound: detail.team.is_lost_and_found,
         }),
       });
       toast.success('Space saved.');
@@ -398,6 +400,16 @@ export default function TeamDetailPage() {
                   <option value="archived">archived</option>
                 </select>
               </Field>
+              <label className="flex items-center gap-2 text-sm text-zinc-200">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[#e7c15a]"
+                  checked={team.is_lost_and_found}
+                  disabled={readOnly}
+                  onChange={(event) => patchTeam({ is_lost_and_found: event.target.checked })}
+                />
+                Dedicated Lost &amp; Found team for this event
+              </label>
               <div className="md:col-span-2">
                 <Field label="Detail">
                   <textarea

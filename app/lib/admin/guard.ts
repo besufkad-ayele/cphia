@@ -37,7 +37,7 @@ export function dbError(error: { code?: string; message?: string } | null | unde
     return NextResponse.json(
       {
         error: 'MIGRATION_REQUIRED',
-        message: 'Apply the latest supabase/migrations SQL (through 012_teams_and_shift_kinds.sql), then reload this page.',
+        message: 'Apply the latest supabase/migrations SQL (through 029_lost_and_found.sql), then reload this page.',
       },
       { status: 503 },
     );

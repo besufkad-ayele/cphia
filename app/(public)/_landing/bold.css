@@ -1,0 +1,130 @@
+/* Bold: the horizontal how-it-works and the recent work blocks, scoped under
+   .v-04. Colours and faces come from the --lab-* tokens that landing.css sets. */
+.v-04 {
+  --forest: var(--lab-forest, #186059);
+  --forest-800: color-mix(in srgb, var(--forest) 82%, #ffffff);
+  --forest-950: var(--lab-forest-deep, #041816);
+  --forest-200: #c4d6d2;
+  --gold: var(--lab-gold, #f5c518);
+  --bronze: var(--lab-bronze, #b49f64);
+  --green: var(--lab-crimson, #2e8b46);
+  --cream-hi: #f6f1e2;
+  --paper: var(--lab-paper, #fbfaf5);
+  --cream: var(--lab-paper, #f8f6ee);
+  --sunken: #efece2;
+  --ink: var(--lab-ink, #0e1f1c);
+  --ink-2: var(--lab-ink-2, #3a4a47);
+  --ink-3: #66716e;
+  --line: var(--lab-line, #e2dfd3);
+  --display: var(--lab-display, Geist, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --body: var(--lab-body, Geist, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --mono: "Geist Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --ease-ui: cubic-bezier(.4, 0, .2, 1);
+  --gut: clamp(1rem, 4vw, 3rem);
+  --band: clamp(4.5rem, 10vw, 8rem);
+  --r-btn: var(--lab-radius-btn, 999px);
+  --r-panel: var(--lab-radius-card, 28px);
+  --r-tile: calc(var(--r-panel) * .6);
+  --head: 68px;
+  --r-ic: 12px;
+
+  min-height: 100dvh;
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 1rem;
+  line-height: 1.55;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+.v-04, .v-04 *, .v-04 *::before, .v-04 *::after { box-sizing: border-box }
+.v-04 img { display: block; max-width: 100% }
+.v-04 a { color: inherit }
+.v-04 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer }
+.v-04 h1, .v-04 h2, .v-04 h3, .v-04 h4, .v-04 p, .v-04 figure, .v-04 dl, .v-04 dd { margin: 0 }
+.v-04 :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
+.v-04 .ticker :focus-visible, .v-04 .impact :focus-visible, .v-04 .roles :focus-visible, .v-04 .checklist :focus-visible { outline-color: var(--forest) }
+
+.v-04 :is(#work, #roles, #how, #apply, #join) { scroll-margin-top: calc(var(--head) + 16px) }
+
+.v-04 .wrap { width: 100%; max-width: 1400px; margin: 0 auto; padding: 0 var(--gut) }
+.v-04 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums }
+
+.v-04 .btn-ghost:is(:focus-visible, :active) .lbl { transform: none }
+.v-04 .btn-ghost:is(:focus-visible, :active) svg { opacity: 1; transform: none }
+
+@media (hover: hover) {
+  
+  .v-04 .wordmark .l:hover + .l, .v-04 .wordmark .l:has(+ .l:hover) { transform: translateY(-2px) scale(1.04) }
+}
+
+/* Reveal */
+.v-04.js .rv { opacity: 0; transform: translateY(28px); transition: opacity .9s var(--ease), transform .9s var(--ease) }
+.v-04.js .rv.in { opacity: 1; transform: none }
+
+.v-04 .h2 { font-family: var(--display); font-weight: 800; font-size: clamp(2.1rem, 5.4vw, 4.4rem); line-height: .98; letter-spacing: -.04em; overflow-wrap: break-word }
+
+/* Recent work: one full-bleed photo block per event, short name set huge */
+.v-04 .work { padding: 0 0 var(--band) }
+.v-04 .work-head { padding-bottom: clamp(2rem, 5vw, 3.5rem) }
+.v-04 .work-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px }
+.v-04 .job { position: relative; isolation: isolate; overflow: hidden; min-height: clamp(24rem, 72svh, 42rem); display: flex; align-items: flex-end; background: var(--forest-950); color: var(--cream-hi) }
+.v-04 .job img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover }
+.v-04 .job::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, color-mix(in srgb, var(--forest-950) 30%, transparent) 0%, color-mix(in srgb, var(--forest-950) 50%, transparent) 45%, color-mix(in srgb, var(--forest-950) 92%, transparent) 100%) }
+.v-04 .job-in { padding-top: clamp(2rem, 5vw, 4rem); padding-bottom: clamp(2rem, 5vw, 4rem); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem 2rem; align-items: end }
+.v-04 .job h3 { grid-column: 1 / -1; margin: 0 }
+.v-04 .job-short { display: block; font-family: var(--display); font-weight: 900; font-size: clamp(3.5rem, 14vw, 12rem); line-height: .84; letter-spacing: -.05em; margin-left: -.04em; overflow-wrap: break-word }
+.v-04 .job-name { display: block; margin-top: .9rem; font-family: var(--display); font-weight: 300; font-size: clamp(1.2rem, 2.4vw, 1.9rem); line-height: 1.15; letter-spacing: -.02em; max-width: 34ch }
+.v-04 .job-meta { font-size: .9rem; color: var(--gold) }
+
+@media (max-width: 640px) { .v-04 .job-in { grid-template-columns: minmax(0, 1fr) }  }
+
+/* Role explorer */
+.v-04 .roles { padding: 0 0 var(--band) }
+
+/* How it works: horizontal scroll */
+/* Scroll length = one small viewport plus the track's overflow, worked out in CSS from the track's own sizes,
+   so it is right before JS runs and doesn't jump when the mobile URL bar resizes the viewport. */
+.v-04 .how {
+  --dist: max(0px, calc(min(86vw, 520px) + 4 * min(80vw, 420px) + 4 * clamp(1rem, 3vw, 2.5rem) + 2 * var(--gut) - 100vw));
+  position: relative; height: calc(100svh + var(--dist)); background: var(--forest-950); color: var(--cream-hi);
+}
+.v-04 .how-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: flex; flex-direction: column; justify-content: center }
+.v-04 .how-track { display: flex; gap: clamp(1rem, 3vw, 2.5rem); padding: 0 var(--gut); width: max-content; will-change: transform }
+.v-04 .how-intro { width: min(86vw, 520px); flex: none; align-self: center; padding-right: 1rem }
+
+.v-04 .how-intro p { margin-top: 1.25rem; color: color-mix(in srgb, var(--cream-hi) 80%, transparent); font-size: 1.1rem; max-width: 36ch }
+.v-04 .step { flex: none; width: min(80vw, 420px); min-height: min(62vh, 480px); border-radius: var(--r-panel); background: var(--forest); padding: clamp(1.4rem, 3vw, 2.2rem); display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem; position: relative; overflow: hidden }
+.v-04 .step:nth-child(odd) { background: color-mix(in srgb, var(--forest) 55%, var(--forest-950)) }
+.v-04 .step .big { font-family: var(--display); font-weight: 900; font-size: clamp(5rem, 12vw, 9rem); line-height: .8; letter-spacing: -.06em; color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--gold) 60%, transparent) }
+.v-04 .step-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--r-ic); background: color-mix(in srgb, var(--paper) 8%, transparent); border: 1px solid color-mix(in srgb, var(--paper) 12%, transparent); color: var(--gold) }
+.v-04 .step h3 { font-family: var(--display); font-weight: 700; font-size: clamp(1.35rem, 2.4vw, 1.8rem); line-height: 1.1; letter-spacing: -.025em; margin-bottom: .5rem }
+.v-04 .step p { color: color-mix(in srgb, var(--cream-hi) 84%, transparent) }
+.v-04 .how-progress { margin: clamp(1.5rem, 4vh, 3rem) var(--gut) 0; height: 2px; background: color-mix(in srgb, var(--cream-hi) 14%, transparent); max-width: 1400px; overflow: hidden }
+.v-04 .how-progress i { display: block; height: 100%; background: var(--gold); transform-origin: 0 50%; transform: scaleX(0) }
+.v-04 .how.static { height: auto }
+.v-04 .how.static .how-sticky { position: static; height: auto; padding: var(--band) 0 }
+.v-04 .how.static .how-track { flex-direction: column; width: auto; transform: none !important }
+.v-04 .how.static .step, .v-04 .how.static .how-intro { width: auto; min-height: 0 }
+.v-04 .how.static .how-progress { display: none }
+
+/* Eligibility ticks draw in one by one when the checklist is revealed */
+.v-04.js .tick path { stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .35s ease-out; transition-delay: calc(var(--k) * 140ms + 300ms) }
+
+.v-04 .tick { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green) }
+
+@media (prefers-reduced-motion: reduce) {
+  .v-04 *, .v-04 *::before, .v-04 *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important }
+  
+  
+  .v-04.js .rv { opacity: 1; transform: none }
+  
+  .v-04.js .tick path { stroke-dashoffset: 0 }
+}
+
+html[data-motion="off"] .v-04.js .tick path { stroke-dashoffset: 0; transition: none }
+html[data-motion="off"] .v-04 :is(.preview-icon, .preview figcaption strong, .btn-ghost svg, .btn-ghost .lbl) { transition: none }
+
+html[data-motion="off"] .v-04.js .rv { opacity: 1; transform: none }

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { ClipboardList, GraduationCap, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Siren } from 'lucide-react';
+import { ClipboardList, GraduationCap, Languages, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Siren } from 'lucide-react';
 import { href } from '@/lib/app-href';
 import { cn } from '@/lib/utils';
 
@@ -12,6 +12,7 @@ const tabs = [
   { name: 'Courses', url: '/portal/courses', icon: GraduationCap },
   { name: 'Forms', url: '/portal/forms', icon: ClipboardList },
   { name: 'Alerts', url: '/portal/alerts', icon: Siren },
+  { name: 'Translate', url: '/portal/translate', icon: Languages },
 ];
 
 export function PortalTabs() {

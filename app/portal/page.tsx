@@ -164,6 +164,16 @@ export default function PortalHomePage() {
         }}
       />
 
+      <section className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 p-5">
+        <div>
+          <h2 className="text-lg font-semibold text-white">Talk with a guest</h2>
+          <p className="mt-1 text-sm text-zinc-400">Type or speak, and they read it in their language.</p>
+        </div>
+        <Link href={href('/portal/translate')} className="text-sm text-amber-200 underline">
+          Open translator
+        </Link>
+      </section>
+
       <section className="rounded-2xl border border-white/10 bg-black/25 p-5">
         <h2 className="text-lg font-semibold text-white">Your details</h2>
         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
@@ -201,6 +211,18 @@ export default function PortalHomePage() {
             <li className="text-sm text-zinc-500">No portal forms required for this cohort yet.</li>
           ) : null}
         </ul>
+      </section>
+
+      <section className="rounded-2xl border border-white/10 bg-black/25 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-white">Lost &amp; Found</h2>
+            <p className="mt-1 text-sm text-zinc-400">Record found items and search reports while helping participants.</p>
+          </div>
+          <Link href={href('/portal/lost-found')} className="text-sm text-amber-200 underline">
+            Open Lost &amp; Found
+          </Link>
+        </div>
       </section>
 
       <section className="rounded-2xl border border-white/10 bg-black/25 p-5">
