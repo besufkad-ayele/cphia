@@ -716,19 +716,22 @@ export function Landing() {
       <div className={soft}>
         <section className={`band phone-section${journeyPassed ? ' passed' : ''}`} aria-labelledby="v05-phone-title">
           <div className="wrap">
-            <h2 className="h2 reveal" id="v05-phone-title">What it looks like on <em>your phone</em>.</h2>
             <div className="journey">
               {/* one pinned unit on phones, so the words and the phone leave together;
                   invisible to the layout on wide screens, where each pins on its own */}
               <div className="journey-stage">
-                <ol className="steps">
-                  {STEPS.map((s, i) => (
-                    <li key={s.h} className={`step${step === i + 1 ? ' active' : ''}${i + 1 < step ? ' done' : ''}`} data-step={i + 1}>
-                      <h3>{s.h}</h3>
-                      <p>{s.p}</p>
-                    </li>
-                  ))}
-                </ol>
+                {/* the heading pins with the steps, so it stays on screen through the scene */}
+                <div className="journey-text">
+                  <h2 className="h2 reveal" id="v05-phone-title">What it looks like on <em>your phone</em>.</h2>
+                  <ol className="steps">
+                    {STEPS.map((s, i) => (
+                      <li key={s.h} className={`step${step === i + 1 ? ' active' : ''}${i + 1 < step ? ' done' : ''}`} data-step={i + 1}>
+                        <h3>{s.h}</h3>
+                        <p>{s.p}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
 
                 <div className="phone-col" data-step={step}>
                   <div
