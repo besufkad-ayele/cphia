@@ -14,11 +14,13 @@
  *   closing message and footer                 one framed block */
 
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { ArrowRight, ArrowUpRight, CalendarCheck, Check, IdCard, Smartphone, Users } from 'lucide-react';
 import { LandingLogo } from './LandingLogo';
 import { useLandingActions } from './content';
 import { highlights, platform, reasons, recentWork, roles, stats, uReport } from './copy';
 import { HeroBackdrop } from './hero-backdrop';
+import { settleAfterPass } from './settle';
 import { VolunteerWeb } from './volunteer-web';
 
 import './hero-and-map.css';
@@ -248,6 +250,9 @@ export function Landing() {
   const [solid, setSolid] = useState(false);
   const [word, setWord] = useState({ cur: 0, prev: -1 });
   const [step, setStep] = useState(1);
+  /* the phone journey has been scrolled through once (see settle.ts) */
+  const [journeyPassed, setJourneyPassed] = useState(false);
+  const journeyPassedRef = useRef(false);
 
   /* menu: Escape closes it and gives focus back to the burger; the page behind stops scrolling */
   useEffect(() => {
@@ -425,6 +430,7 @@ export function Landing() {
     let alive = true;
     const update = () => {
       raf = 0;
+      if (how.classList.contains('passed')) return;
       const r = how.getBoundingClientRect();
       const span = how.offsetHeight - sticky.offsetHeight;
       const p = span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0;
@@ -450,8 +456,14 @@ export function Landing() {
     window.addEventListener('resize', size);
     document.fonts?.ready.then(() => size(true));
     size(true);
+    const stopSettle = settleAfterPass(how, () => {
+      how.classList.add('passed');
+      track.style.transform = '';
+    });
     return () => {
       alive = false;
+      stopSettle();
+      how.classList.remove('passed');
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', size);
       if (raf) cancelAnimationFrame(raf);
@@ -471,6 +483,7 @@ export function Landing() {
     let raf = 0;
     const follow = () => {
       raf = 0;
+      if (journeyPassedRef.current) return;
       const { journey, span } = journeyProgress();
       const top = journey.getBoundingClientRect().top;
       const p = span > 0 ? Math.min(0.999, Math.max(0, (window.innerHeight * 0.2 - top) / span)) : 0;
@@ -481,14 +494,27 @@ export function Landing() {
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     follow();
+    const stopSettle = settleAfterPass(root.current!.querySelector<HTMLElement>('.phone-section')!, () => {
+      journeyPassedRef.current = true;
+      flushSync(() => {
+        setJourneyPassed(true);
+        setStep(STEPS.length);
+      });
+    });
     return () => {
+      stopSettle();
       window.removeEventListener('scroll', onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);
 
-  /* a dot scrolls to its step, so the words and the screen stay in step */
+  /* a dot scrolls to its step, so the words and the screen stay in step; once the
+     journey has settled there is no scroll to drive, so it just shows that screen */
   const pickScreen = (n: number) => {
+    if (journeyPassedRef.current) {
+      setStep(n);
+      return;
+    }
     const { journey, span } = journeyProgress();
     const top = journey.getBoundingClientRect().top + window.scrollY;
     const p = (n - 0.5) / STEPS.length;
@@ -688,7 +714,7 @@ export function Landing() {
       </div>
 
       <div className={soft}>
-        <section className="band phone-section" aria-labelledby="v05-phone-title">
+        <section className={`band phone-section${journeyPassed ? ' passed' : ''}`} aria-labelledby="v05-phone-title">
           <div className="wrap">
             <h2 className="h2 reveal" id="v05-phone-title">What it looks like on <em>your phone</em>.</h2>
             <div className="journey">

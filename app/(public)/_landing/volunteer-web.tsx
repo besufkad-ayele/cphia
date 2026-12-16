@@ -8,8 +8,10 @@
    interpolates logarithmically so a 1000× pull-out still feels even. */
 
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { levels } from './copy';
 import map from './map-dots.json';
+import { settleAfterPass } from './settle';
 
 type Level = (typeof map.levels)[number];
 type Camera = { cx: number; cy: number; half: number };
@@ -82,7 +84,17 @@ export function VolunteerWeb() {
     update();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
+    /* one pass per page load: once scrolled past, the map rests, finished and unpinned */
+    const stopSettle = settleAfterPass(section.current!, () => {
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(raf);
+      flushSync(() => {
+        setCalm(true);
+        setStage(last);
+      });
+    });
     return () => {
+      stopSettle();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
       cancelAnimationFrame(raf);

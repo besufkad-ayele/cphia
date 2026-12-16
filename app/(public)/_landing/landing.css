@@ -1103,3 +1103,76 @@ html:has(.v-05) {
     min-height: min(58svh, 30rem);
   }
 }
+
+/* ---------- after the first pass (settle.ts): short, still versions ---------- */
+
+/* how it works: the cards become a row you swipe or scroll sideways */
+.v-05 .v-04 .how.passed {
+  height: auto;
+}
+.v-05 .v-04 .how.passed .how-sticky {
+  position: static;
+  height: auto;
+  padding: var(--band) 0;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  /* snap to the row's own padding, not the screen edge */
+  scroll-padding-inline: var(--gut);
+  scrollbar-width: thin;
+}
+.v-05 .v-04 .how.passed .how-track {
+  transform: none !important;
+  transition: none;
+}
+.v-05 .v-04 .how.passed .how-track > * {
+  scroll-snap-align: start;
+}
+.v-05 .v-04 .how.passed .how-progress {
+  display: none;
+}
+
+/* the phone: every step on show, the phone on the last screen, the dots to change it */
+.v-05 .phone-section.passed .journey {
+  height: auto;
+}
+.v-05 .phone-section.passed .steps {
+  position: static;
+}
+/* every step stays on show; the dots only change which screen the phone shows */
+.v-05 .phone-section.passed .step:not(.active):not(.done) {
+  opacity: 1;
+  transform: none;
+}
+@media (max-width: 960px) {
+  .v-05 .phone-section.passed .journey-stage {
+    position: static;
+  }
+  .v-05 .phone-section.passed .steps {
+    display: block;
+    height: auto;
+  }
+  .v-05 .phone-section.passed .step {
+    padding-bottom: 1.25rem;
+  }
+  .v-05 .phone-section.passed .step:not(.active) {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  .v-05 .phone-section.passed .dots {
+    display: flex;
+  }
+}
+
+/* the map: one screen, finished, with the backdrop still filling it (the selector
+   matches the phone rule that sets its scroll length, so it wins there too) */
+.v-05 .cur .cw.is-calm {
+  height: auto;
+}
+.v-05 .cw.is-calm .cw-stick {
+  /* still positioned and clipped, so the map and its passing light stay inside it */
+  position: relative;
+  overflow: hidden;
+  min-height: 100svh;
+  padding-block: 0;
+}
