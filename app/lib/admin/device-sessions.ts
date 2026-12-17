@@ -109,12 +109,10 @@ export async function isDeviceSessionActive(adminId: string, sessionId: string) 
       .eq('id', sessionId)
       .eq('admin_id', adminId)
       .maybeSingle();
-    // Transient DB / schema issues must not force a desk logout.
-    if (error || isMissingDeviceSessionsTable(error)) return true;
-    if (!data) return false;
-    return !data.revoked_at;
+    // A tracked session needs a current, affirmative device check.
+    return !error && data?.id === sessionId && data.revoked_at === null;
   } catch {
-    return true;
+    return false;
   }
 }
 

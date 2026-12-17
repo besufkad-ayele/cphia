@@ -7,25 +7,25 @@ import { CphiaLogo } from '@/components/brand/cphia-logo';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-const STORAGE_KEY = 'cphia.admin.login';
+const STORAGE_KEY = 'cphia.admin.remembered-email';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     try {
-      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || 'null') as { email?: string; password?: string; remember?: boolean } | null;
-      if (!saved) return;
-      if (saved.email) setEmail(saved.email);
-      if (saved.password) setPassword(saved.password);
-      if (typeof saved.remember === 'boolean') setRemember(saved.remember);
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        setEmail(saved);
+        setRemember(true);
+      }
     } catch {
-      window.localStorage.removeItem(STORAGE_KEY);
+      // Sign-in still works when browser storage is blocked.
     }
   }, []);
 
@@ -35,20 +35,37 @@ export default function AdminLoginPage() {
     setLoading(true);
     const formData = new FormData(event.currentTarget);
     const nextEmail = String(formData.get('email') ?? '');
-    const nextPassword = String(formData.get('password') ?? '');
-    if (remember) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ email: nextEmail, password: nextPassword, remember: true }));
-    } else {
-      window.localStorage.removeItem(STORAGE_KEY);
-    }
-    const response = await fetch('/api/admin/login', { method: 'POST', body: formData });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setError(payload?.error === 'MISCONFIGURED' ? 'Admin login is not configured.' : 'Invalid email or password.');
+    let response: Response;
+    let payload;
+    try {
+      response = await fetch('/api/admin/login', { method: 'POST', body: formData });
+      payload = await response.json();
+    } catch {
+      setError('Could not reach the sign-in service. Check your connection and try again.');
       setLoading(false);
       return;
     }
-    const redirectTo = typeof payload?.redirectTo === 'string' && payload.redirectTo.startsWith('/admin')
+    if (!response.ok || payload?.ok !== true) {
+      if (payload?.error === 'MISCONFIGURED') {
+        setError('Admin login is not configured.');
+      } else if (response.status === 429) {
+        setError(payload.message);
+      } else if (response.status === 401) {
+        setError('Invalid email or password.');
+      } else {
+        setError('Sign-in is temporarily unavailable. Please try again.');
+      }
+      setLoading(false);
+      return;
+    }
+    if (remember) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, nextEmail);
+      } catch {
+        // Remembering an email is optional.
+      }
+    }
+    const redirectTo = payload?.redirectTo === '/leadership' ? '/leadership' : typeof payload?.redirectTo === 'string' && payload.redirectTo.startsWith('/admin')
       ? payload.redirectTo
       : '/admin';
     window.location.assign(redirectTo);
@@ -63,10 +80,10 @@ export default function AdminLoginPage() {
       <section className="relative w-full max-w-[440px] rounded-[28px] border border-white/15 bg-white/6 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_30px_80px_rgba(0,0,0,0.45)] backdrop-blur-2xl sm:p-8">
         <div className="absolute right-5 top-5"><ThemeToggle /></div>
         <CphiaLogo href="/admin/login" className="h-12 w-auto max-w-[65%] object-contain object-left" alt="CPHIA desk" />
-        <p className="mt-6 text-[11px] font-semibold tracking-[0.22em] text-[#e7c15a]">VOLUNTEER DESK</p>
+        <p className="mt-6 text-[11px] font-semibold tracking-[0.22em] text-[#e7c15a]">ADMIN & LEADERSHIP DESK</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">Sign in</h1>
         <p className="mt-2 text-sm leading-6 text-zinc-400">
-          Open the CPHIA-26 cohort: attendance, shifts, forms, and the people running them. Desk sessions last 12 hours on this device.
+          Sign in with your desk account. Zone captains and supervisors go directly to their assigned teams. Sessions last 12 hours on this device.
         </p>
 
         <form method="post" action="/admin/login" onSubmit={handleSubmit} autoComplete="on" className="mt-7 grid gap-4">
@@ -110,17 +127,26 @@ export default function AdminLoginPage() {
             <input
               type="checkbox"
               checked={remember}
-              onChange={(event) => setRemember(event.target.checked)}
+              onChange={(event) => {
+                setRemember(event.target.checked);
+                if (!event.target.checked) {
+                  try {
+                    window.localStorage.removeItem(STORAGE_KEY);
+                  } catch {
+                    // Browser storage is disabled.
+                  }
+                }
+              }}
               className="mt-0.5 size-4 accent-[#e7c15a]"
             />
             <span>
-              Save local password on this device
+              Remember my email on this device
               <span className="mt-0.5 block text-xs text-zinc-500">
-                Keeps email and password in this browser so you can sign back in quickly. The desk session itself lasts 12 hours.
+                Use your browser’s password manager for passwords. Desk sessions last 12 hours.
               </span>
             </span>
           </label>
-          {error ? <p className="text-sm font-medium text-red-300">{error}</p> : null}
+          {error ? <p role="alert" className="text-sm font-medium text-red-300">{error}</p> : null}
           <button type="submit" className={cn(buttonVariants(), 'h-12 rounded-2xl text-base')} disabled={loading}>
             {loading ? 'Signing in...' : 'Enter the desk'}
           </button>

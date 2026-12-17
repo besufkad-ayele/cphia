@@ -110,9 +110,9 @@ async function exportData(data: Board) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
-export function TrackingDesk({ children }: { children: ReactNode }) {
+export function TrackingDesk({ children, leadership = false }: { children: ReactNode; leadership?: boolean }) {
   const params = useSearchParams();
-  const tab =
+  const tab = leadership ? (params.get('tab') === 'checks' ? 'Location checks' : 'Map') :
     tabs[['', 'map', 'checks', 'history', 'settings'].indexOf(params.get('tab') || '')] || 'Overview';
   function setTab(t: string) {
     const u = new URL(window.location.href);
@@ -127,7 +127,7 @@ export function TrackingDesk({ children }: { children: ReactNode }) {
         className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-black/35 p-1 sm:grid sm:grid-cols-5"
         aria-label="Live floor"
       >
-        {tabs.map((t) => (
+        {tabs.filter(t => !leadership || t === 'Map' || t === 'Location checks').map((t) => (
           <button
             className={cn(
               'flex-1 cursor-pointer rounded-xl px-3 py-2.5 text-sm font-medium whitespace-nowrap transition sm:px-1 sm:whitespace-normal',
@@ -1090,7 +1090,7 @@ function Panel({ tab }: { tab: string }) {
                     ))}
                   </select>
                 )}
-                {!d.sample && chosen.role === 'Volunteer' && (
+                {!d.sample && !d.scoped && chosen.role === 'Volunteer' && (
                   <a className="p-2 underline" href={'/admin/volunteers/' + chosen.person.slice(2)}>
                     Volunteer profile
                   </a>

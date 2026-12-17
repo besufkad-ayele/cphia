@@ -13,7 +13,7 @@ import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 import {
   extensionForMime,
   uploadVolunteerPhoto,
-  volunteerPhotoExists,
+  validRegistrationUpload,
 } from '@/app/lib/storage/volunteer-photos';
 
 export const runtime = 'nodejs';
@@ -203,7 +203,7 @@ export async function POST(request: NextRequest) {
     ): Promise<{ path: string } | { error: string } | { path: null }> {
       const directPath = String(formData.get(pathField) || '').trim();
       if (directPath) {
-        if (!(await volunteerPhotoExists(directPath))) {
+        if (!(await validRegistrationUpload(directPath, 'public', registration.idempotencyKey, fileField, false))) {
           return { error: 'UPLOAD_FAILED' };
         }
         return { path: directPath };

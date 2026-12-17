@@ -64,6 +64,7 @@ function reset() {
     training_courses: [
       { id: courseId, content, status: 'draft', author: lead, cohort_id: event, revision: 1 },
     ],
+    leadership_scope: [lead,captain].map(admin_id => ({ team_id: team, registration_id: volunteer, admin_id, captain_id: captain })),
     training_directory: people,
     training_enrollments: [],
     ops_teams: [
@@ -86,6 +87,10 @@ const db = {
         return q;
       },
       or() {
+        return q;
+      },
+      match(filter) {
+        matches = matches.filter(row => Object.entries(filter).every(([k,v]) => row[k] === v));
         return q;
       },
       order() {
@@ -177,6 +182,7 @@ function load(file) {
   return exports;
 }
 mocks['@/app/lib/admin/permissions'] = load('app/lib/admin/permissions.ts');
+mocks['../admin/leadership'] = load('app/lib/admin/leadership.ts');
 mocks['@/app/lib/admin/team-scope'] = load('app/lib/admin/team-scope.ts');
 mocks['./model'] = load('app/lib/courses/model.ts');
 const { coursesRequest } = load('app/lib/courses/server.ts');
@@ -225,6 +231,7 @@ test('Volunteer sees only own results, with no answer key or roster', async () =
 });
 test('Team leads see assigned learners only, with separate personal courses', async () => {
   const [own, other, capt] = await enroll();
+  tables.training_directory = [...people, person('v:' + id(), 'Volunteer', team)];
   const zoneView = await call(zone),
     supView = await call(supervisor);
   assert.equal(zoneView.people.length, 1);

@@ -1,3 +1,4 @@
+import { acceptsJson, limitedBody } from '@/app/lib/request-body';
 import { withTracking } from '@/app/lib/tracking/persistence';
 import { syncRoster } from '@/app/lib/tracking/roster';
 import { shiftTime, minute } from '@/app/lib/tracking/model';
@@ -20,7 +21,11 @@ export async function POST(request: NextRequest) {
   const session = await verifyPortalSession(request);
   if (!session) return portalUnauthorized();
 
-  const body = await request.json().catch(() => ({}));
+  if (!acceptsJson(request)) return NextResponse.json({error:'FORBIDDEN'},{status:403});
+  const payload = await limitedBody(request, 8192).catch(() => undefined);
+  const body = await payload?.json().catch(() => null);
+  if (!body || body.registrationId !== session.registrationId || body.consent !== true)
+    return NextResponse.json({message:'Refresh the portal and confirm location sharing before check-in.'},{status:403});
   const shiftId = String(body.shiftId ?? '').trim();
   const lat = Number(body.lat);
   const lng = Number(body.lng);
@@ -29,8 +34,7 @@ export async function POST(request: NextRequest) {
   const live = process.env.TRACKING_MODE === 'live';
   if (
     live &&
-    (body.consent !== true ||
-      !Number.isSafeInteger(body.captured) ||
+    (!Number.isSafeInteger(body.captured) ||
       body.captured > Date.now() + 5000 ||
       body.captured < Date.now() - minute ||
       !Number.isFinite(accuracy) ||

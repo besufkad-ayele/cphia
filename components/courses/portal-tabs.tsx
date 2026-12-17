@@ -47,13 +47,13 @@ export function PortalTabs() {
               title={name}
               aria-current={path === url || (url !== '/portal' && path.startsWith(url + '/')) ? 'page' : undefined}
               className={cn(
-                'flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-lg py-2 text-xs text-zinc-300 hover:bg-white/5 md:flex-none md:flex-row md:gap-3 md:text-sm',
-                'aria-[current=page]:bg-amber-200 aria-[current=page]:font-semibold aria-[current=page]:text-black',
-                expanded && 'md:justify-start md:px-3',
+                'flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-lg py-2 text-xs text-zinc-300 hover:bg-white/5 md:flex-none md:gap-1 md:text-[11px]',
+                'min-w-0 max-[365px]:text-[10px] aria-[current=page]:font-semibold',
+                expanded && 'md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm',
               )}
             >
               <Icon size={19} aria-hidden />
-              <span className={expanded ? undefined : 'md:sr-only'}>{name}</span>
+              <span>{name}</span>
             </Link>
           ))}
         </nav>

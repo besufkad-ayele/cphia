@@ -1,3 +1,4 @@
+import { canVolunteerManage } from '@/app/lib/admin/permissions';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { dbError, requireFeature } from '@/app/lib/admin/guard';
@@ -10,6 +11,7 @@ export const runtime = 'nodejs';
 export async function GET(request: NextRequest) {
   const gate = await requireFeature(request, 'volunteers');
   if (!gate.ok) return gate.error;
+  if (!canVolunteerManage(gate.session)) return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
 
   try {
     const supabase = getSupabaseAdmin();

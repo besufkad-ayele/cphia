@@ -7,22 +7,21 @@ import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 export const runtime = 'nodejs';
 
-/** Max-TTL Supabase signed URL for clipboard / sharing from the volunteers list. */
+/** Short-lived Supabase signed URL for clipboard / sharing from the volunteers list. */
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
   const volunteersGate = await requireFeature(request, 'volunteers');
-  const attendanceGate = volunteersGate.ok ? null : await requireFeature(request, 'attendance');
-  if (!volunteersGate.ok && !attendanceGate?.ok) {
-    return volunteersGate.error;
-  }
+  if (!volunteersGate.ok) return volunteersGate.error;
 
   const { id } = await context.params;
   const slot = request.nextUrl.searchParams.get('slot') || 'photo';
   if (!isMediaSlot(slot)) {
     return NextResponse.json({ error: 'INVALID_SLOT' }, { status: 400 });
   }
+  if (slot !== 'photo' && volunteersGate.session.role !== 'super_admin')
+    return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
   const item = ASSET_SLOTS.find((entry) => entry.key === slot);
   if (!item) return NextResponse.json({ error: 'INVALID_SLOT' }, { status: 400 });
 
@@ -57,5 +56,5 @@ export async function GET(
     url: signed.signedUrl,
     expiresInSeconds: EXPORT_SIGNED_URL_TTL_SECONDS,
     slot,
-  });
+  }, {headers:{'Cache-Control':'private, no-store'}});
 }

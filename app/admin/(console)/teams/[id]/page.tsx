@@ -1,5 +1,6 @@
 'use client';
 
+import { CaptainAssignments } from '@/components/admin/captain-assignments';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -59,6 +60,7 @@ type Detail = {
   leads: Lead[];
   admins: Admin[];
   shifts: Shift[];
+  canAssign: boolean;
   readOnly?: boolean;
 };
 
@@ -600,6 +602,14 @@ export default function TeamDetailPage() {
                 <p className="text-sm text-zinc-400">Volunteers assigned to this operational space for attendance.</p>
               </CardHeader>
               <CardContent className="grid gap-2">
+                {detail?.canAssign && <CaptainAssignments
+                  key={detail.team.id + detail.members.map(m => m.id).join() + detail.leads.map(l => l.id).join()}
+                  team={detail.team.id}
+                  members={detail.members.map(m => ({ id: m.id, name: m.person ? formatVolunteerName(m.person) + ' · ' + m.person.registration_id : m.registrationId }))}
+                  leads={detail.leads.filter(l => ['zone_captain','co_zone_captain'].includes(l.admin?.role_key || '') &&
+                    detail.admins.some(a => a.id === l.adminId)).map(l => ({ id: l.id, name: l.admin?.full_name || l.admin?.email || l.id }))}
+                  admins={detail.admins.map(a => ({ id: a.id, name: a.full_name || a.email }))}
+                />}
                 {(detail?.members ?? []).map((member) => (
                   <div key={member.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/25 px-3 py-3">
                     <div>

@@ -6,9 +6,9 @@ import { href } from '@/lib/app-href';
 import { AlertButton, AlertContext } from './indicator';
 import { useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { ChevronRight, RefreshCw, Siren, ShieldCheck } from 'lucide-react';
-import { PageHeader } from '@/components/admin/console';
+import { nextStep } from './next-step';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import {
   duplicates,
   overdue,
@@ -48,12 +48,12 @@ export function AlertCenter({
   const role = shared?.role ?? localRole,
     setRole = shared?.setRole ?? setLocalRole;
   return (
-    <section className="alert-center mx-auto grid w-full max-w-6xl gap-5 text-sm text-zinc-100">
+    <section className="alert-center mx-auto grid w-full max-w-6xl gap-4 text-sm text-zinc-100">
       {demo && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-amber-100 print:hidden">
           <div className="mr-auto">
             <strong>Practice · AICC</strong>
-            <p>Fictional reports only. No one is contacted. Reload to reset.</p>
+            <p>No one is contacted. Reload to reset.</p>
           </div>
           <select
             aria-label="Practice role"
@@ -121,12 +121,13 @@ function Workspace({
               ? {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(input),
+                  body: JSON.stringify({ ...input, expectedActor: input.expectedActor ?? previous.current?.actor.id }),
                 }
               : {}),
           });
           if (sequence.current !== n) throw Error();
           if ([401, 403].includes(res.status)) {
+            queue(undefined);
             show(undefined);
             previous.current = undefined;
             throw Error('Access unavailable. Check your sign-in and permissions.');
@@ -328,36 +329,29 @@ function Workspace({
           .toLowerCase()
           .includes(search.trim().toLowerCase()),
     )
-    .sort((a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority) || b.created - a.created);
+    .sort(
+      (a, b) =>
+        priorities.indexOf(a.priority) - priorities.indexOf(b.priority) ||
+        Number(!!nextStep(b).action) - Number(!!nextStep(a).action) ||
+        b.created - a.created,
+    );
+  const confirmations = items.filter((i) => i.allowed.includes('Issue resolved'));
   return (
     <>
-      <PageHeader
-        kicker={staff ? 'EVENT OPERATIONS' : 'VOLUNTEER PORTAL'}
-        title="Alert Center"
-        description={
-          data
-            ? data.actor.name + ' · ' + data.actor.role + ' · Updates every 10 seconds while open'
-            : 'Incident reporting and response'
-        }
-      >
-        <div className="flex flex-wrap gap-2 print:hidden">
-          {demo && (
-            <Button variant="outline" disabled={busy} onClick={() => send({ action: 'Advance' })}>
-              +1 min
-            </Button>
-          )}
-          {demo && (
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => send({ action: 'Advance', minutes: 15 })}
-            >
-              +15 min
-            </Button>
-          )}
+      <header className="alert-heading">
+        <div className="mr-auto">
+          <h1 className="text-2xl font-semibold tracking-tight">Alert Center</h1>
+          <p className="mt-1 text-xs text-zinc-400">
+            {data
+              ? data.actor.name + ' · ' + data.actor.role + ' · Updates every 10s'
+              : 'Incident reporting and response'}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 print:hidden">
           <Button
             aria-label="Refresh alerts"
             variant="outline"
+            className="size-11"
             disabled={busy}
             onClick={() => {
               warn('');
@@ -367,19 +361,33 @@ function Workspace({
             <RefreshCw />
           </Button>
           {!queued && !!data?.actor.areas.length && id !== 'new' && (
-            <Button className="bg-rose-700 text-white hover:bg-rose-600" onClick={() => go('new')}>
-              <Siren />
-              Report alert
+            <Button className="h-11 bg-rose-700 text-white hover:bg-rose-600" onClick={() => go('new')}>
+              <Siren /> Report alert
             </Button>
           )}
           {!shared && <AlertButton summary={summary} onClick={openPending} />}
         </div>
-      </PageHeader>
+      </header>
       {demo && (
-        <label className="tick text-xs text-amber-200 print:hidden">
-          <input type="checkbox" checked={simulateOffline} onChange={(e) => simulate(e.target.checked)} />
-          Simulate offline delivery
-        </label>
+        <details className="alert-utilities print:hidden">
+          <summary>Practice controls{simulateOffline ? ' · Offline simulation on' : ''}</summary>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button variant="outline" disabled={busy} onClick={() => send({ action: 'Advance' })}>
+              +1 min
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => send({ action: 'Advance', minutes: 15 })}
+            >
+              +15 min
+            </Button>
+            <label className="tick">
+              <input type="checkbox" checked={simulateOffline} onChange={(e) => simulate(e.target.checked)} />
+              Simulate offline delivery
+            </label>
+          </div>
+        </details>
       )}
       {queued && (
         <div
@@ -411,30 +419,36 @@ function Workspace({
       {!data ? (
         !error && <p>Loading alerts…</p>
       ) : (
-        <fieldset className="grid min-w-0 gap-5" disabled={busy || !!queued}>
+        <fieldset className="grid min-w-0 grid-cols-1 gap-4" disabled={busy || !!queued}>
           <Notices data={data} send={send} />
-          {staff && !reporting && (
-            <div className="flex flex-wrap items-center gap-3">
-              <Sound count={summary?.pending ?? 0} />
-              {late > 0 && (
-                <button
-                  className="text-rose-300"
-                  onClick={() => {
-                    go('');
-                    switchTab('Pending Closure');
-                    find('');
-                    filter('');
-                  }}
-                >
-                  {late} overdue · Review pending closures
-                </button>
-              )}
-            </div>
-          )}
           {!id && !reporting && data.actor.areas.length > 0 && (
             <QuickSOS data={data} practice={!!demo} send={send} />
           )}
-          {!id && !reporting && staff && <CoordinationPanel data={data} practice={!!demo} send={send} />}
+          {!reporting && (staff || data.delivery) && (
+            <details className="alert-utilities print:hidden">
+              <summary>
+                {staff && !id
+                  ? 'Response tools · Sound, availability & coordination'
+                  : 'Notification settings'}
+              </summary>
+              <div className="mt-3 grid gap-3">
+                {staff && <Sound count={summary?.pending ?? 0} />}
+                {!id && staff && <CoordinationPanel data={data} practice={!!demo} send={send} />}
+                {!reporting && data.delivery && (
+                  <label className="tick print:hidden">
+                    <input
+                      type="checkbox"
+                      disabled={!data.delivery.connected && !data.delivery.enabled}
+                      checked={data.delivery.enabled}
+                      onChange={(e) => void send({ action: 'Delivery', enabled: e.target.checked })}
+                    />
+                    Send discreet notices to my linked push and Telegram channels{' '}
+                    {!data.delivery.connected && '· Connect a channel in Live floor first'}
+                  </label>
+                )}
+              </div>
+            </details>
+          )}
           {related.length > 0 && (
             <div>
               Possibly related alerts in this space within 15 minutes{' '}
@@ -444,18 +458,6 @@ function Workspace({
                 </Button>
               ))}
             </div>
-          )}
-          {!reporting && data.delivery && (
-            <label className="tick print:hidden">
-              <input
-                type="checkbox"
-                disabled={!data.delivery.connected && !data.delivery.enabled}
-                checked={data.delivery.enabled}
-                onChange={(e) => void send({ action: 'Delivery', enabled: e.target.checked })}
-              />
-              Send discreet notices to my linked push and Telegram channels{' '}
-              {!data.delivery.connected && '· Connect a channel in Live floor first'}
-            </label>
           )}
           {id === 'new' ? (
             <Compose data={data} send={send} practice={!!demo} close={() => go('')} />
@@ -482,32 +484,58 @@ function Workspace({
             />
           ) : (
             <>
+              {tab === 'Active Alerts' && confirmations.length > 0 && (
+                <button
+                  className="alert-followup"
+                  onClick={() => {
+                    if (confirmations.length === 1) go(confirmations[0].id);
+                    else {
+                      switchTab('Pending Closure');
+                      find('');
+                      filter('');
+                    }
+                  }}
+                >
+                  <span>
+                    <strong>Confirm resolution</strong>
+                    <br />
+                    {confirmations.length === 1
+                      ? confirmations[0].category
+                      : confirmations.length + ' alerts need your confirmation'}
+                  </span>
+                  <ChevronRight size={18} />
+                </button>
+              )}
+              {tab === 'Active Alerts' && staff && late > 0 && (
+                <button
+                  className="alert-followup"
+                  onClick={() => {
+                    switchTab('Pending Closure');
+                    find('');
+                    filter('');
+                  }}
+                >
+                  {late} overdue · Review pending closures <ChevronRight size={18} />
+                </button>
+              )}
               {!reporting && tab !== 'Confidential' && (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <dl className="alert-stats">
                   {[
                     ['Open', active.length],
                     ['Critical', active.filter((i) => i.priority === 'Critical').length],
                     ['Awaiting response', active.filter((i) => !i.ack).length],
                     ['With management', active.filter((i) => stage(i, data.now) > 0).length],
                   ].map(([label, count]) => (
-                    <Card key={label}>
-                      <CardContent>
-                        <p className="text-xs text-zinc-400">{label}</p>
-                        <strong
-                          className={
-                            'mt-1 block text-2xl ' + (label === 'Critical' && count ? 'text-rose-300' : '')
-                          }
-                        >
-                          {count}
-                        </strong>
-                      </CardContent>
-                    </Card>
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd className={label === 'Critical' && count ? 'text-rose-300' : ''}>{count}</dd>
+                    </div>
                   ))}
-                </div>
+                </dl>
               )}
               <nav
                 aria-label="Alert views"
-                className="flex flex-wrap gap-1 rounded-xl border border-white/10 bg-black/25 p-1 print:hidden"
+                className="alert-tabs flex flex-wrap gap-1 rounded-xl border border-white/10 bg-black/25 p-1 print:hidden"
               >
                 {[
                   'Active Alerts',
@@ -530,7 +558,7 @@ function Workspace({
                       tell('');
                       warn('');
                     }}
-                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-zinc-300 aria-[current=page]:bg-amber-200 aria-[current=page]:font-semibold aria-[current=page]:text-black"
+                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-zinc-300 aria-[current=page]:font-semibold"
                   >
                     {t === 'Confidential' && <ShieldCheck size={16} />}
                     {t}
@@ -574,7 +602,7 @@ function Workspace({
                       maps, totals and exports.
                     </p>
                   )}
-                  <div className="flex gap-2">
+                  <div className="alert-filter flex gap-2">
                     <input
                       type="search"
                       className="min-w-0 flex-1"
@@ -595,37 +623,70 @@ function Workspace({
                     </select>
                   </div>
                   <Card className="gap-0 py-0">
-                    {rows.map((i) => (
-                      <button
-                        key={i.id}
-                        className="flex w-full flex-wrap items-center gap-3 border-b border-white/10 p-4 text-left last:border-0 hover:bg-white/5"
-                        onClick={() => go(i.id)}
-                      >
-                        <span className={'priority ' + i.priority}>{i.priority}</span>
-                        <div className="min-w-36 flex-1">
-                          <strong>{i.category}</strong>
-                          {staff && duplicates(i, active).length > 0 && (
-                            <small className="ml-2 text-amber-200">Possible duplicate</small>
-                          )}
-                          <Countdown item={i} now={data.now} />
-                          <div className="text-xs text-zinc-400">
-                            {i.area.name} · {i.place || ref(i)}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          {i.status === 'Resolved'
-                            ? i.confirmedAt
-                              ? 'Ready to close'
-                              : i.allowed.includes('Issue resolved')
-                                ? 'Confirm resolution'
-                                : 'Awaiting reporter'
-                            : i.status}
-                          <p className="text-xs text-zinc-400">{clock(i.created)} EAT</p>
-                        </div>
-                        <ChevronRight size={16} />
-                      </button>
-                    ))}
-                    {!rows.length && <p className="p-8 text-center text-zinc-400">No alerts in this view.</p>}
+                    {rows.map((i) => {
+                      const step = nextStep(i);
+                      return (
+                        <button key={i.id} className="alert-row" onClick={() => go(i.id)}>
+                          <span className="grid min-w-0 gap-1.5">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className={'priority ' + i.priority}>{i.priority}</span>
+                              <strong className="text-base">{i.category}</strong>
+                              {staff && duplicates(i, active).length > 0 && (
+                                <small className="text-amber-200">Possible duplicate</small>
+                              )}
+                            </span>
+                            <span className="text-zinc-300">
+                              {i.area.name} · {i.place || ref(i)}
+                            </span>
+                            <span className="text-xs text-zinc-400">
+                              {i.status} · {clock(i.created)} EAT
+                            </span>
+                            <Countdown item={i} now={data.now} />
+                          </span>
+                          <span className={step.action ? 'alert-review' : 'alert-view'}>
+                            {step.action === 'Issue resolved'
+                              ? 'Confirm resolution'
+                              : step.action
+                                ? 'Next · ' + step.label
+                                : 'View details'}
+                            <ChevronRight size={16} aria-hidden />
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {!rows.length && (
+                      <div className="grid justify-items-center gap-2 p-7 text-center">
+                        <strong>
+                          {search || priority
+                            ? 'No matching alerts'
+                            : tab === 'Active Alerts'
+                              ? 'No active alerts'
+                              : 'No alerts in this view'}
+                        </strong>
+                        {search || priority ? (
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              find('');
+                              filter('');
+                            }}
+                          >
+                            Clear filters
+                          </Button>
+                        ) : (
+                          tab === 'Active Alerts' &&
+                          (staff ? (
+                            <p className="text-zinc-400">New alerts will appear here automatically.</p>
+                          ) : (
+                            <p className="text-zinc-400">
+                              {data.actor.areas.length
+                                ? 'Choose Report alert to ask for help.'
+                                : 'Contact the event desk for help.'}
+                            </p>
+                          ))
+                        )}
+                      </div>
+                    )}
                   </Card>
                 </>
               )}

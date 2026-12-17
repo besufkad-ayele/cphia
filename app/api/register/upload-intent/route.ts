@@ -1,3 +1,4 @@
+import { registrationPath } from '@/app/lib/storage/registration-path';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { messageForRegisterCode } from '@/app/lib/registration-errors';
@@ -8,15 +9,6 @@ import {
 } from '@/app/lib/storage/volunteer-photos';
 
 export const runtime = 'nodejs';
-
-const SLOT_SUFFIX: Record<string, string> = {
-  photo: '',
-  fanPhoto: '-fan',
-  fanPhotoBack: '-fan-back',
-  secondIdPhoto: '-second-id',
-  bankOwnerIdPhoto: '-bank-owner',
-  ureportScreenshot: '-ureport',
-};
 
 /** Public: signed upload URL so registration photos never transit Vercel. */
 export async function POST(request: NextRequest) {
@@ -46,9 +38,7 @@ export async function POST(request: NextRequest) {
 
   const mime = String(body?.mime || 'image/jpeg');
   const size = Number(body?.size || 0);
-  const suffix = SLOT_SUFFIX[slot] ?? `-${slot}`;
-  const objectPath = `${prefix}${suffix}.bin`;
-
+  const objectPath = registrationPath('public', prefix, slot);
   const intent = await createVolunteerPhotoUploadIntent({
     objectPath,
     mime,

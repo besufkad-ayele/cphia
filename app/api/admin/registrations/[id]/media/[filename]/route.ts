@@ -24,6 +24,7 @@ export async function GET(
     return NextResponse.json({ error: 'INVALID_SLOT' }, { status: 400 });
   }
 
+  if (!volunteersGate.ok && slot !== 'photo' && slot !== 'fanPhoto') return volunteersGate.error;
   const item = ASSET_SLOTS.find((entry) => entry.key === slot);
   if (!item) return NextResponse.json({ error: 'INVALID_SLOT' }, { status: 400 });
 
@@ -55,7 +56,9 @@ export async function GET(
     headers: {
       'Content-Type': contentType,
       'Content-Disposition': `inline; filename="${path.split('/').pop() || item.label}"`,
-      'Cache-Control': 'private, max-age=86400',
+      'Cache-Control': 'private, no-store',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'X-Content-Type-Options': 'nosniff',
     },
   });
 }

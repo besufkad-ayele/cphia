@@ -26,6 +26,7 @@ export type Actor = {
   name: string;
   role: Role;
   areas: Area[];
+  assigned?: Set<string>;
   phone?: string;
   code?: string;
   criticalCloser?: boolean;
@@ -297,6 +298,7 @@ export function stage(i: Incident, now: number) {
 export function canWork(i: Incident, a: Actor, now: number) {
   if (i.reporter === a.id) return false;
   if (i.confidential) return a.role === 'Safeguarding' && i.officer === a.id;
+  if (a.assigned && i.source === 'Volunteer' && !a.assigned.has(i.area.id + ':' + i.reporter)) return false;
   if (isLead(a.role))
     return (
       i.source === 'Volunteer' &&

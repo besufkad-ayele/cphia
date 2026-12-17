@@ -25,6 +25,9 @@ test('Migration 033 enforces private access and append-only incident history', a
       await db.exec('set role ' + role);
       await assert.rejects(db.exec('select * from alert_coordination'), /permission denied/);
       await assert.rejects(db.exec('select * from alert_incidents'), /permission denied/);
+      for(const table of ['alert_settings','alert_responders']) {
+        await assert.rejects(db.exec('select * from '+table), /permission denied/);
+      }
       await db.exec('reset role');
     }
     await db.exec('set role service_role');

@@ -25,7 +25,7 @@ async function finishLogout(request: NextRequest, session: Awaited<ReturnType<ty
 }
 
 export async function GET(request: NextRequest) {
-  const session = await verifyAdminSession(request);
+  const session = await verifyAdminSession(request, true);
   await finishLogout(request, session);
   const response = NextResponse.redirect(new URL('/admin/login', request.url));
   clearAdminCookie(response);
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const session = await verifyAdminSession(request);
+  const session = await verifyAdminSession(request, true);
   await finishLogout(request, session);
   const response = NextResponse.json({ ok: true });
   clearAdminCookie(response);

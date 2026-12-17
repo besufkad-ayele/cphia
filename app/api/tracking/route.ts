@@ -107,7 +107,9 @@ async function handle(req: NextRequest) {
       return store.transaction(() => {
         const now = Date.now(),
           desk = view === 'desk';
-        const visible = (m: Member) => visibleTo(m, who.person, who.teams, who.captain);
+        const assigned = (m: Member) => !('assigned' in who) || !who.assigned ||
+          m.person === who.person || who.assigned.has(m.team + ':' + m.person);
+        const visible = (m: Member) => assigned(m) && visibleTo(m, who.person, who.teams, who.captain);
         const active = store.tick(now);
         const rows = active.filter(visible);
         const targets = desk ? Object.fromEntries([...new Set(rows.map(r => r.team))].map(team =>
@@ -118,7 +120,7 @@ async function handle(req: NextRequest) {
           view === 'lead' && 'alerts' in who
             ? active.filter(
                 (m) =>
-                  m.person !== who.person &&
+                  m.person !== who.person && assigned(m) &&
                   visibleTo(m, who.person, who.alerts === null ? null : who.alerts || [], who.captain),
               )
             : [];
@@ -173,7 +175,7 @@ async function handle(req: NextRequest) {
           if (desk && action === 'presets') {
             const value = z
               .array(
-                z.record(
+                z.partialRecord(
                   z.enum(['name', 'space', 'sector', 'role', 'venue', 'shift', 'status']),
                   z.string().max(200),
                 ),
@@ -465,7 +467,7 @@ async function handle(req: NextRequest) {
           rows,
           zones,
           history: events,
-          staffing: history ? store.all<StaffingSample>('staffing').filter(g=>
+          staffing: history && who.teams === null ? store.all<StaffingSample>('staffing').filter(g=>
             (!who.teams || who.teams.includes(g.team)) && g.at >= now-store.settings().retention*86400000)
             .sort((a,b)=>a.at-b.at) : undefined,
           zoneChanges:

@@ -1,3 +1,4 @@
+import { canVolunteerManage } from '@/app/lib/admin/permissions';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import ExcelJS from 'exceljs';
@@ -126,6 +127,7 @@ function statusSlug(status: string | null) {
 export async function GET(request: NextRequest) {
   const gate = await requireFeature(request, 'volunteers');
   if (!gate.ok) return gate.error;
+  if (!canVolunteerManage(gate.session)) return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
 
   const isSuper = gate.session.role === 'super_admin';
   const columns = (request.nextUrl.searchParams.get('columns') ?? '')

@@ -1,3 +1,5 @@
+import { CphiaLogo } from '@/components/brand/cphia-logo';
+import './portal.css';
 import { PortalTracking } from '@/components/tracking/prompt';
 import { InstallProvider } from '@/components/pwa/use-pwa-install';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -41,8 +43,12 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
     <AlertProvider portal practice={process.env.NODE_ENV==='development' && process.env.TRACKING_MODE==='sample'}>
     <div className="portal-shell flex min-h-screen bg-[radial-gradient(circle_at_top,_#1a2332,_#0b0f14_55%)] text-zinc-100">
       <PortalTabs />
-      <div className="mx-auto w-full min-w-0 max-w-3xl px-4 py-8 max-md:not-first:pb-[calc(9rem+env(safe-area-inset-bottom))]">
-        <div className="mb-4 flex items-center justify-end gap-3">
+      <div className="mx-auto w-full min-w-0 max-w-3xl has-[.volunteer-home]:max-w-5xl px-4 py-5 lg:px-7 max-md:not-first:pb-[calc(9rem+env(safe-area-inset-bottom))]">
+        <div className="mb-5 flex items-center justify-end gap-2">
+          <div className="mr-auto flex min-w-0 items-center gap-2">
+            <CphiaLogo variant="mark" alt="CPHIA" className="size-10 shrink-0 object-contain" />
+            <span className="hidden text-sm font-semibold min-[450px]:inline">Volunteer portal</span>
+          </div>
           <InstallAppButton
             app="portal"
             label="Install as app"

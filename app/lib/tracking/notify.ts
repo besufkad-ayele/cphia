@@ -1,3 +1,5 @@
+import { assignments } from '../admin/leadership';
+import { getSupabaseAdmin } from '../supabase/server';
 import { coverage } from './automation';
 import { phase, alertText, assistanceText, type Row } from './model';
 import { sample } from './store';
@@ -5,11 +7,13 @@ import { withTracking } from './persistence';
 import { syncRoster } from './roster';
 import webpush from 'web-push';
 
-export function notices(rows: Row[], now: number) {
+export function notices(rows: Row[], now: number, allowed?: Set<string>) {
+  const assigned = (lead: Row, row: Row) => !allowed ||
+    allowed.has(lead.person + ':' + row.team + ':' + row.person);
   const tasks: { person: string; text: string; id: string }[] = [];
   for (const r of rows) {
     if (r.monitor === 'Break overdue') {
-      for (const lead of rows.filter(l => l.team === r.team && l.person !== r.person &&
+      for (const lead of rows.filter(l => l.team === r.team && assigned(l, r) && l.person !== r.person &&
           l.duty === 'On duty' && (l.role === 'Supervisor' || (l.role === 'Zone captain' && r.role === 'Volunteer'))))
         tasks.push({person:lead.person, id:r.id + ':break:' + r.dutyAt + ':' + lead.person,
           text:'A break return needs confirmation. Review Live Floor.'});
@@ -20,7 +24,7 @@ export function notices(rows: Row[], now: number) {
         tasks.push({ person: r.person, id: id + r.monitor, text: r.monitor === 'Stale'
           ? 'Location updates paused. Open your shift to resume or stop sharing.'
           : 'You appear outside your assigned area. Please check with your lead.' });
-      const leads = rows.filter(l => l.team === r.team && l.person !== r.person && l.duty === 'On duty');
+      const leads = rows.filter(l => l.team === r.team && assigned(l, r) && l.person !== r.person && l.duty === 'On duty');
       if (r.monitor === 'Captain review' || r.monitor === 'Supervisor review') {
         const role = r.monitor === 'Captain review' && r.role === 'Volunteer' && leads.some(l => l.role === 'Zone captain')
           ? 'Zone captain' : 'Supervisor';
@@ -34,7 +38,7 @@ export function notices(rows: Row[], now: number) {
     if (stage === 4 || c.inPerson) {
       for (const lead of rows)
         if (
-          lead.team === r.team &&
+          lead.team === r.team && assigned(lead, r) &&
           lead.duty !== 'Break' &&
           lead.duty !== 'Checked out' &&
           lead.end > now &&
@@ -128,16 +132,22 @@ export async function runChecks() {
   running = true;
   try {
     const now = Date.now();
+    const allowed = new Set<string>();
+    for (const a of await assignments(getSupabaseAdmin(), null)) {
+      const key = 'a:' + a.admin_id + ':' + a.team_id + ':';
+      allowed.add(key + 'v:' + a.registration_id);
+      if (a.captain_id) allowed.add(key + 'a:' + a.captain_id);
+    }
     const tasks = await withTracking({ view: 'board', prune: true }, async (store) => {
       await syncRoster(store, now, true);
       return store.transaction(() => {
         const rows = store.tick(now);
-        const result = notices(rows, now);
+        const result = notices(rows, now, allowed);
         const targets = Object.fromEntries([...new Set(rows.map(r => r.team))].map(team =>
           [team, store.get<number>('config', 'target:' + team)]));
         for (const group of coverage(rows, targets, now, store.settings())) {
           if (!group.gap && group.captain) continue;
-          for (const lead of rows.filter(r => r.team === group.team && r.role !== 'Volunteer' && r.duty === 'On duty')) {
+          for (const lead of rows.filter(r => r.team === group.team && r.role === 'Supervisor' && rows.some(v => allowed.has(r.person + ':' + r.team + ':' + v.person)) && r.duty === 'On duty')) {
             result.push({ person: lead.person, id: lead.id + ':staff:' + (group.gap ? 'gap' : 'captain'),
               text: group.gap ? 'Staffing below target. Review Live Floor.' : 'No zone captain on duty. Review Live Floor.' });
           }

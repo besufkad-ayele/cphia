@@ -1,7 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { verifyPortalSession } from '../portal/session';
 import { verifyAdminJwt, ADMIN_SESSION_COOKIE } from '../admin/session';
-import { supervisedTeamIds } from '../admin/team-scope';
+import { assignmentIndex, assignments } from '../admin/leadership';
+import { isTeamScopedLead } from '../admin/team-scope';
 import { getSupabaseAdmin } from '../supabase/server';
 import { sample } from './store';
 
@@ -23,7 +24,7 @@ export async function access(req: NextRequest, view: string) {
   // The local simulator uses signed desk sessions and synthetic identities only.
   // Never look up or persist a real person in the sample database.
   if (sample) {
-    if (view !== 'desk' || !session.permissions.includes('floor')) return null;
+    if (isTeamScopedLead(session) || view !== 'desk' || !session.permissions.includes('floor')) return null;
     return {
       person: 'demo-operator',
       teams: null,
@@ -58,7 +59,9 @@ export async function access(req: NextRequest, view: string) {
   if (legacy ? session.sessionVersion !== 0 : user.data?.session_version !== session.sessionVersion)
     return null;
   const a = resolved.data;
-  const teams = await supervisedTeamIds(db, { ...session, role: a.role, roleKey: a.role_key || a.role });
+  if (a.role !== session.role || (a.role_key || a.role) !== session.roleKey) return null;
+  const roster = isTeamScopedLead(session) ? await assignments(db, { admin_id: session.id }) : null;
+  const teams = roster ? [...new Set(roster.map(r => r.team_id))] : null;
   const permit = (key: string) =>
     a.role === 'super_admin' || (a.permissions?.includes('floor') && a.permissions.includes('floor.' + key));
   const desk = view === 'desk';
@@ -66,6 +69,7 @@ export async function access(req: NextRequest, view: string) {
   if (desk && !permit('locations') && !(teams && a.permissions?.includes('floor'))) return null;
   return {
     person: 'a:' + session.id,
+    assigned: roster ? assignmentIndex(roster) : null,
     alerts: teams || (permit('locations') ? null : []),
     teams: !desk ? [] : teams,
     captain: !!teams && a.role_key.includes('captain'),

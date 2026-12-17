@@ -1,3 +1,4 @@
+import { hasCapability } from '@/app/lib/admin/permissions';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
@@ -120,6 +121,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         ? (admins.data ?? []).filter((admin) => admin.id === gate.session.id)
         : admins.data ?? [],
       shifts: shifts.data ?? [],
+      canAssign: hasCapability(gate.session, 'teams.edit'),
       readOnly: isScoped,
     });
   } catch (error) {

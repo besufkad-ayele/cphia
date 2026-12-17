@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 import { requireFeature, isMissingTable } from '@/app/lib/admin/guard';
 import { hasCapability } from '@/app/lib/admin/permissions';
-import { supervisedTeamIds, isTeamScopedLead } from '@/app/lib/admin/team-scope';
+import { assignmentIndex, assignments } from '../admin/leadership';
+import { isTeamScopedLead } from '@/app/lib/admin/team-scope';
 import { verifyPortalSession, portalUnauthorized } from '@/app/lib/portal/session';
 import {
   point,
@@ -86,6 +87,7 @@ const command = z.object({
 type Input = z.infer<typeof command>;
 type Access = Pick<Workspace, 'manage' | 'author' | 'monitor' | 'mark' | 'me' | 'name'> & {
   scope: string[] | null;
+  assigned?: Set<string>;
   captain: boolean;
 };
 function fail(message = 'This action is not available to your account.', status = 403) {
@@ -119,9 +121,9 @@ async function directory(a: Access, event?: string) {
     .filter(
       (p) =>
         (p.role === 'Volunteer' || (!a.captain && p.role === 'Zone captain')) &&
-        p.teams.some((id) => a.scope?.includes(id)),
+        p.teams.some((id) => a.assigned?.has(id + ':' + p.learner)),
     )
-    .map((p) => ({ ...p, teams: p.teams.filter((id) => a.scope?.includes(id)) }));
+    .map((p) => ({ ...p, teams: p.teams.filter((id) => a.assigned?.has(id + ':' + p.learner)) }));
 }
 async function workspace(a: Access) {
   const db = getSupabaseAdmin();
@@ -229,7 +231,7 @@ async function workspace(a: Access) {
             .order('id')
             .range(offset, offset + 499),
         );
-    boards[item.id] = standings(item, pool, a.me);
+    boards[item.id] = standings(item, a.assigned ? rows : pool, a.me);
   }
   const result: Workspace = {
     boards,
@@ -622,6 +624,7 @@ export async function coursesRequest(request: NextRequest, desk: boolean) {
       if (!gate.ok) return gate.error;
       const s = gate.session;
       const scoped = isTeamScopedLead(s);
+      const roster = scoped ? await assignments(getSupabaseAdmin(), { admin_id: s.id }) : null;
       const captain = scoped && s.roleKey.includes('captain');
       const manage = !scoped && (s.role === 'super_admin' || s.permissions.includes('courses.manage'));
       access = {
@@ -632,7 +635,8 @@ export async function coursesRequest(request: NextRequest, desk: boolean) {
         author: manage || (scoped && !captain && s.permissions.includes('courses.author')),
         monitor: manage || (scoped && hasCapability(s, 'courses.monitor')),
         mark: manage || (scoped && hasCapability(s, 'courses.attendance')),
-        scope: await supervisedTeamIds(getSupabaseAdmin(), s),
+        scope: roster ? [...new Set(roster.map(r => r.team_id))] : null,
+        assigned: roster ? assignmentIndex(roster) : undefined,
       };
     } else {
       const s = await verifyPortalSession(request);

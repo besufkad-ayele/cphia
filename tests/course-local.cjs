@@ -17,6 +17,13 @@ async function main() {
       await pg.exec(readFileSync(file, 'utf8'));
       console.log('Passed', file);
     }
+    for (const role of ['anon','authenticated']) {
+      await pg.exec('set role ' + role);
+      for (const table of ['training_courses','training_enrollments','training_directory','training_delivery','training_dispatch']) {
+        await assert.rejects(pg.exec('select * from '+table), /permission denied/);
+      }
+      await pg.exec('reset role');
+    }
     const event = (await pg.query('select id from ops_cohorts')).rows[0].id;
     const create = async (content, status = 'draft') =>
       (
