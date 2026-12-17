@@ -1,3 +1,5 @@
+import { canVolunteerUpdate } from '@/app/lib/admin/permissions';
+import { registrationPath } from '@/app/lib/storage/registration-path';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { requireFeature } from '@/app/lib/admin/guard';
@@ -9,19 +11,11 @@ import {
 
 export const runtime = 'nodejs';
 
-const SLOT_SUFFIX: Record<string, string> = {
-  photo: '',
-  fanPhoto: '-fan',
-  fanPhotoBack: '-fan-back',
-  secondIdPhoto: '-second-id',
-  bankOwnerIdPhoto: '-bank-owner',
-  ureportScreenshot: '-ureport',
-};
-
 /** Admin: signed upload URL for volunteer create/edit photo slots. */
 export async function POST(request: NextRequest) {
   const gate = await requireFeature(request, 'volunteers');
   if (!gate.ok) return gate.error;
+  if (!canVolunteerUpdate(gate.session)) return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
 
   const body = await request.json().catch(() => null) as {
     slot?: string;
@@ -44,9 +38,7 @@ export async function POST(request: NextRequest) {
   const mime = String(body?.mime || 'image/jpeg');
   const size = Number(body?.size || 0);
   const allowPdf = Boolean(body?.allowPdf) && mime === 'application/pdf';
-  const suffix = SLOT_SUFFIX[slot] ?? `-${slot}`;
-  const objectPath = `${prefix}${suffix}.bin`;
-
+  const objectPath = registrationPath(gate.session.id, prefix.replace(/-\d{13}$/, ''), slot);
   const intent = await createVolunteerPhotoUploadIntent({
     objectPath,
     mime,

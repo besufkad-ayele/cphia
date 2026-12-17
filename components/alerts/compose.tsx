@@ -156,6 +156,9 @@ export function Compose({
             )}
           </p>
           {config.procedure && <p className="whitespace-pre-wrap">{config.procedure}</p>}
+          <h3 className="alert-section-title">
+            <span>1</span> What happened?
+          </h3>
           <label>
             Event and space
             <select
@@ -230,6 +233,9 @@ export function Compose({
               </select>
             </label>
           </div>
+          <h3 className="alert-section-title">
+            <span>2</span> Who should receive it?
+          </h3>
           <label className="tick">
             <input
               type="checkbox"
@@ -310,6 +316,9 @@ export function Compose({
               </p>
             </fieldset>
           )}
+          <h3 className="alert-section-title">
+            <span>3</span> Location and details
+          </h3>
           <label>
             Location or landmark {privateReport || point ? '(optional)' : '(required unless using GPS)'}
             <input
@@ -356,13 +365,14 @@ export function Compose({
             Details (optional)
             <textarea name="details" maxLength={3000} rows={3} />
           </label>
-          <p className="text-zinc-400">
+          <p className="text-zinc-300">
             {privateReport
               ? 'Private route · selected officer only'
               : 'Send to · ' +
                 recipientLabels[recipient] +
                 (direct && priority === 'Critical' ? ' + management' : '')}
           </p>
+          {!type && <p className="text-amber-200">Choose an alert category in step 1 to continue.</p>}
           <Button
             type="submit"
             disabled={photo === null || !type || (privateReport && !officers.length)}

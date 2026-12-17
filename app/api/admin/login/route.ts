@@ -1,3 +1,6 @@
+import { loginLimit } from '@/app/lib/login-limit';
+import { limitedBody } from '@/app/lib/request-body';
+import { isTeamScopedLead } from '@/app/lib/admin/team-scope';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
@@ -9,11 +12,16 @@ import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
+  if (request.headers.get('sec-fetch-site') === 'cross-site')
+    return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
   if (!getSessionSecret()) {
     return NextResponse.json({ error: 'MISCONFIGURED' }, { status: 500 });
   }
 
-  const formData = await request.formData();
+  const payload = await limitedBody(request, 32 * 1024).catch(() => undefined);
+  if (payload === null) return NextResponse.json({ error: 'INVALID_REQUEST' }, { status: 413 });
+  const formData = await payload?.formData().catch(() => null);
+  if (!formData) return NextResponse.json({ error: 'INVALID_REQUEST' }, { status: 400 });
   const email = String(formData.get('email') ?? '').trim().toLowerCase();
   const password = String(formData.get('password') ?? '');
 
@@ -22,6 +30,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const limit = await loginLimit('admin', email);
+    if (limit) return limit;
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase.rpc('verify_admin_login', {
       p_email: email,
@@ -30,7 +40,7 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('admin_login_rpc_error', error);
-      return NextResponse.json({ error: 'INVALID_CREDENTIALS' }, { status: 401 });
+      return NextResponse.json({ error: 'LOGIN_UNAVAILABLE' }, { status: 503 });
     }
 
     const admin = Array.isArray(data) ? data[0] : data;
@@ -45,13 +55,14 @@ export async function POST(request: NextRequest) {
         ? Math.max(0, Math.floor(admin.session_version))
         : 0;
     const deviceSessionId = await createDeviceSession({ adminId: admin.id, request });
+    if (!deviceSessionId) return NextResponse.json({ error: 'LOGIN_UNAVAILABLE' }, { status: 503 });
     const session = {
       id: admin.id,
       email: admin.email,
       role,
       fullName: admin.full_name || 'Admin',
       roleKey: typeof admin.role_key === 'string' && admin.role_key ? admin.role_key : role,
-      permissions: role === 'super_admin' ? defaultPermissions('super_admin') : stored.length ? stored : defaultPermissions('admin'),
+      permissions: role === 'super_admin' ? defaultPermissions('super_admin') : stored,
       sessionVersion,
       sessionId: deviceSessionId,
     } as const;
@@ -62,18 +73,18 @@ export async function POST(request: NextRequest) {
       summary: `${session.fullName} signed in`,
       entityType: 'admin',
       entityId: session.id,
-      metadata: { deviceSessionId, deviceLabel: deviceSessionId ? undefined : 'untracked' },
+      metadata: { deviceSessionId },
       request,
     });
     const response = NextResponse.json({
       ok: true,
-      redirectTo: firstAllowedAdminHref(session) || '/admin',
+      redirectTo: isTeamScopedLead(session) ? '/leadership' : firstAllowedAdminHref(session) || '/admin',
       admin: { email: admin.email, role: admin.role, fullName: admin.full_name },
     });
     setAdminCookie(response, token);
     return response;
   } catch (error) {
     console.error('admin_login_error', error);
-    return NextResponse.json({ error: 'INVALID_CREDENTIALS' }, { status: 401 });
+    return NextResponse.json({ error: 'LOGIN_UNAVAILABLE' }, { status: 503 });
   }
 }

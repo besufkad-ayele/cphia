@@ -5,6 +5,8 @@ const STATIC_CACHE = "public, max-age=31536000, immutable";
 
 const nextConfig: NextConfig = {
   typedRoutes: true,
+  poweredByHeader: false,
+  serverExternalPackages: ['exceljs'],
   transpilePackages: ['heic2any'],
   // LAN / phone testing: without this, Next blocks HMR + RSC on non-localhost hosts
   // and the browser falls back to full page reloads (looks like an endless refresh loop).
@@ -19,6 +21,23 @@ const nextConfig: NextConfig = {
   ],
   async headers() {
     return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'geolocation=(self), camera=(self), microphone=(self)' },
+          { key: 'Content-Security-Policy', value: "base-uri 'self'; frame-ancestors 'self'; object-src 'none'" },
+          ...(process.env.NODE_ENV === 'production'
+            ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }]
+            : []),
+        ],
+      },
+      {
+        source: '/api/:path*',
+        headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
+      },
       {
         source: '/:file(cphia-2026-logo|cphia-africa-logo|cphia-logo|hero).:ext(png|jpg|jpeg|webp|svg|gif)',
         headers: [{ key: 'Cache-Control', value: STATIC_CACHE }],

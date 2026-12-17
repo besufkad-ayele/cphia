@@ -40,7 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         {/* Restore the saved palette before the first frame, even on static routes. */}
         <script dangerouslySetInnerHTML={{ __html:
-          "try{if(localStorage.getItem('cphia.theme')==='dark')document.documentElement.dataset.workspaceTheme='dark'}catch{}"
+          "try{localStorage.removeItem('cphia.admin.login');if(localStorage.getItem('cphia.theme')==='dark')document.documentElement.dataset.workspaceTheme='dark'}catch{}"
         }} />
       </head>
       <body>

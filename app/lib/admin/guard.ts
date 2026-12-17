@@ -9,7 +9,7 @@ import {
 import { unauthorized, verifyAdminSession, type AdminSession } from '@/app/lib/admin/session';
 
 export async function requireFeature(request: NextRequest, feature: FeatureKey) {
-  const session = await verifyAdminSession(request);
+  const session = await verifyAdminSession(request, feature === 'courses' || feature === 'alerts');
   if (!session) return { ok: false as const, error: unauthorized() };
   if (!hasFeature(session, feature)) {
     return { ok: false as const, error: NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 }) };

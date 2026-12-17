@@ -122,7 +122,7 @@ function RegisterScreen() {
 
   const form = useForm<RegisterFormValues>({
     mode: 'onChange',
-    resolver: zodResolver(registerFormSchema as z.ZodType<RegisterFormValues>),
+    resolver: zodResolver(registerFormSchema as z.ZodType<RegisterFormValues, RegisterFormValues>),
     defaultValues,
   });
 

@@ -1,3 +1,4 @@
+import { canVolunteerManage, canVolunteerUpdate } from '@/app/lib/admin/permissions';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
@@ -8,7 +9,7 @@ import {
   extensionForMime,
   signVolunteerPhotoUrls,
   uploadVolunteerPhoto,
-  volunteerPhotoExists,
+  validRegistrationUpload,
 } from '@/app/lib/storage/volunteer-photos';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
@@ -142,6 +143,7 @@ export async function GET(
     return volunteersGate.error;
   }
 
+  if (!volunteersGate.ok && request.nextUrl.searchParams.get('view') !== 'identity') return volunteersGate.error;
   const { id } = await params;
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
@@ -245,6 +247,7 @@ export async function PATCH(
 ) {
   const gate = await requireFeature(request, 'volunteers');
   if (!gate.ok) return gate.error;
+  if (!canVolunteerUpdate(gate.session)) return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
 
   const { id } = await params;
   const { body, form } = await parseBody(request);
@@ -331,7 +334,7 @@ export async function PATCH(
       const pathKey = `${photo.formKey}Path`;
       const directPath = String(form.get(pathKey) || body[pathKey] || '').trim();
       if (directPath) {
-        if (!(await volunteerPhotoExists(directPath))) {
+        if (!(await validRegistrationUpload(directPath, gate.session.id, 'admin-' + id, photo.formKey, !photo.imagesOnly))) {
           return NextResponse.json({ error: 'UPLOAD_FAILED' }, { status: 502 });
         }
         updates[photo.column] = directPath;
@@ -487,6 +490,7 @@ export async function DELETE(
 ) {
   const gate = await requireFeature(request, 'volunteers');
   if (!gate.ok) return gate.error;
+  if (!canVolunteerManage(gate.session)) return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
 
   const { id } = await params;
   const supabase = getSupabaseAdmin();

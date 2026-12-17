@@ -20,11 +20,8 @@ export function adminRegistrationMediaUrl(
   return `/api/admin/registrations/${registrationId}/media/${encodeURIComponent(safe)}?slot=${encodeURIComponent(slot)}`;
 }
 
-/**
- * Max practical Supabase Storage signed-URL lifetime for Excel/CSV exports.
- * Matches ~10y tokens (iat→exp) used by this project; revisit later for true permanence.
- */
-export const EXPORT_SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 365 * 10;
+/** Shared links issued after this change expire after one day. */
+export const EXPORT_SIGNED_URL_TTL_SECONDS = 60 * 60 * 24;
 
 /** Short-lived signed URLs for in-app viewing (identity dialog, volunteer detail). */
 export const VIEW_SIGNED_URL_TTL_SECONDS = 60 * 60;

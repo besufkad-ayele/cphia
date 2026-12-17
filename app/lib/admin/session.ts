@@ -1,3 +1,4 @@
+import { isTeamScopedLead } from './team-scope';
 import { SignJWT, jwtVerify } from 'jose';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
@@ -70,7 +71,7 @@ export async function verifyAdminJwt(token: string | undefined): Promise<AdminSe
     if (!id || !email || !role) return null;
     const roleKey = typeof payload.roleKey === 'string' && payload.roleKey ? payload.roleKey : role;
     const stored = cleanPermissions(payload.permissions);
-    const permissions = role === 'super_admin' ? defaultPermissions('super_admin') : stored.length ? stored : defaultPermissions('admin');
+    const permissions = role === 'super_admin' ? defaultPermissions('super_admin') : stored;
     const sessionId = typeof payload.sid === 'string' && payload.sid ? payload.sid : null;
     return {
       id,
@@ -87,45 +88,31 @@ export async function verifyAdminJwt(token: string | undefined): Promise<AdminSe
   }
 }
 
-function isMissingSessionVersionColumn(error: { code?: string; message?: string } | null | undefined) {
-  if (!error) return false;
-  const message = error.message || '';
-  return (
-    error.code === '42703' ||
-    error.code === 'PGRST204' ||
-    /session_version|schema cache|does not exist/i.test(message)
-  );
-}
-
 /** JWT + live session_version check so revoked devices cannot keep calling APIs. */
-export async function verifyAdminSession(request: NextRequest): Promise<AdminSession | null> {
+export async function verifyAdminSession(request: NextRequest, allowLeadership = false): Promise<AdminSession | null> {
   const session = await verifyAdminJwt(request.cookies.get(ADMIN_SESSION_COOKIE)?.value);
-  if (!session) return null;
+  if (!session?.sessionId || (!allowLeadership && isTeamScopedLead(session))) return null;
 
   try {
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
       .from('admins')
-      .select('session_version, status')
+      .select('session_version, status, role, role_key, permissions')
       .eq('id', session.id)
       .maybeSingle();
 
-    // Temporary DB/schema issues should not wipe an otherwise valid desk cookie.
-    if (error || isMissingSessionVersionColumn(error)) return session;
-    if (!data || data.status !== 'active') return null;
+    if (error || !data || data.status !== 'active' || data.role !== session.role ||
+        (data.role_key || data.role) !== session.roleKey) return null;
+    if (session.role !== 'super_admin') session.permissions = cleanPermissions(data.permissions);
 
     const liveVersion = normalizeSessionVersion(data.session_version);
     if (session.sessionVersion !== liveVersion) return null;
 
-    if (session.sessionId) {
-      const active = await isDeviceSessionActive(session.id, session.sessionId);
-      if (!active) return null;
-    }
+    if (!(await isDeviceSessionActive(session.id, session.sessionId))) return null;
 
     return { ...session, sessionVersion: liveVersion };
   } catch {
-    // Env / DB unavailable — keep signature-only auth so local misconfig does not soft-lock the desk.
-    return session;
+    return null;
   }
 }
 

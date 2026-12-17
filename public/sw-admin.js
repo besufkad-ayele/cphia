@@ -1,5 +1,5 @@
 /* CPHIA volunteer desk — installability + light offline shell */
-const CACHE = 'cphia-admin-v2';
+const CACHE = 'cphia-admin-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
@@ -15,18 +15,29 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).pathname.startsWith('/api/')) return;
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        const copy = response.clone();
-        if (response.ok && new URL(request.url).origin === self.location.origin) {
-          caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
-        }
-        return response;
-      })
-      .catch(() => caches.open(CACHE).then(cache => cache.match(request)).then(cached => cached || Response.error())),
-  );
+  // Only public build assets belong in a device-wide cache. Pages and
+  // server component responses can include the previous user's data.
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin ||
+      !url.pathname.startsWith('/_next/static/') ||
+      !['script', 'style', 'font', 'image'].includes(request.destination)) return;
+  event.respondWith((async () => {
+    let response;
+    try {
+      response = await fetch(request);
+    } catch {
+      return (await (await caches.open(CACHE)).match(request)) || Response.error();
+    }
+    if (response.status === 200 && !response.redirected &&
+        !/private|no-store/i.test(response.headers.get('cache-control') || '')) {
+      try {
+        await (await caches.open(CACHE)).put(request, response.clone());
+      } catch {
+        // A full cache must not prevent the asset from loading.
+      }
+    }
+    return response;
+  })());
 });
 
 self.addEventListener('push', event => {

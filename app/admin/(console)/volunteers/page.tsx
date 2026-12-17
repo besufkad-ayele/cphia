@@ -173,9 +173,8 @@ async function copyPhotoLink(volunteerId: string) {
       toast.error('No photo link to copy.');
       return;
     }
-    // Actual Supabase signed URL (max TTL) — same style as Excel export.
     await navigator.clipboard.writeText(url);
-    toast.success('Photo URL copied.');
+    toast.success('Photo link copied. It expires in 24 hours.');
   } catch {
     toast.error('Could not copy photo URL.');
   }

@@ -1,3 +1,4 @@
+import { acceptsJson, limitedBody } from '../request-body';
 import { timingRows } from '../tracking/history';
 import { preferences } from './dispatch';
 
@@ -5,7 +6,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 import { requireFeature } from '@/app/lib/admin/guard';
-import { supervisedTeamIds, isTeamScopedLead } from '@/app/lib/admin/team-scope';
+import { assignments, assignmentIndex } from '../admin/leadership';
+import { isTeamScopedLead } from '@/app/lib/admin/team-scope';
 import { verifyPortalSession, portalUnauthorized } from '@/app/lib/portal/session';
 import { shiftTime } from '@/app/lib/tracking/model';
 import {
@@ -82,7 +84,11 @@ async function context(request: NextRequest, desk: boolean, now: number) {
       areas: [],
       criticalCloser: designated.some((r) => r.admin_id === s.id && r.critical_closer),
     };
-    scope = duty ? [] : await supervisedTeamIds(db, s);
+    if (isTeamScopedLead(s)) {
+      const rows = await assignments(db, { admin_id: s.id });
+      actor.assigned = assignmentIndex(rows);
+      scope = duty ? [] : [...new Set(rows.map(r => r.team_id))];
+    } else if (duty) scope = [];
   } else {
     const s = await verifyPortalSession(request);
     if (!s) return portalUnauthorized();
@@ -133,12 +139,15 @@ async function context(request: NextRequest, desk: boolean, now: number) {
             .neq('sheet_status', 'verified'),
         ) ?? [])
       : [];
+    const eligible = actor.role === 'Volunteer'
+      ? new Set((await assignments(db, { registration_id: actor.id.slice(2) })).map(r => r.team_id + ':' + r.admin_id))
+      : null;
     function assigned(t: (typeof teams)[number]): string[] {
       return [
         t.supervisor_admin_id,
         t.co_supervisor_admin_id,
         ...(t.ops_team_leads ?? []).map((l: { admin_id: string }) => l.admin_id),
-      ].filter(Boolean);
+      ].filter(id => !!id && (!eligible || eligible.has(t.id + ':' + id)));
     }
     const ids = [...new Set(teams.flatMap(assigned))];
     const leads = new Map<string, string>();
@@ -215,11 +224,15 @@ export async function alertsRequest(request: NextRequest, desk: boolean) {
     if (ctx instanceof NextResponse) return ctx;
     const { actor, settings } = ctx;
     const db = getSupabaseAdmin();
-    if (request.method === 'POST' && !request.headers.get('content-type')?.includes('application/json'))
-      return denied();
-    if (request.method === 'POST' && request.headers.get('sec-fetch-site') === 'cross-site') return denied();
-    const b = request.method === 'POST' ? await request.json() : null;
-    if (request.method === 'POST' && (!b || typeof b.action !== 'string')) return denied();
+    let b;
+    if (request.method === 'POST') {
+      if (!acceptsJson(request) || request.nextUrl.searchParams.has('photo')) return denied();
+      // Allow the full 400,000-character JPEG plus form fields.
+      const payload = await limitedBody(request, 512 * 1024).catch(() => undefined);
+      if (payload === null) return reply({ message: 'Alert too large. Reduce the photo size.' }, 413);
+      b = await payload?.json().catch(() => null);
+      if (!b || typeof b.action !== 'string') return reply({ message: 'Invalid alert request.' }, 400);
+    }
     if (b?.expectedActor !== undefined && b.expectedActor !== actor.id) return denied();
     if (b && ['Position', 'Availability', 'Broadcast'].includes(b.action)) {
       const i =
@@ -281,7 +294,7 @@ export async function alertsRequest(request: NextRequest, desk: boolean) {
       record.hasPhoto = !!photo;
       const inserted = await db.from('alert_incidents').insert({ id: record.id, record, photo });
       if (inserted.error?.code === '23505') {
-        const old = read(await db.from('alert_incidents').select('record').eq('id', record.id).maybeSingle());
+        const old = read(await db.from('alert_incidents').select('record,photo').eq('id', record.id).maybeSingle());
         if (!old || old.record.reporter !== actor.id) return denied();
         if (
           old.record.recipient !== record.recipient ||
@@ -291,7 +304,15 @@ export async function alertsRequest(request: NextRequest, desk: boolean) {
           old.record.category !== record.category ||
           old.record.area.id !== area.id ||
           old.record.details !== record.details ||
-          old.record.place !== record.place
+          old.record.place !== record.place ||
+          old.record.priority !== record.priority ||
+          old.record.point?.lat !== record.point?.lat ||
+          old.record.point?.lng !== record.point?.lng ||
+          old.record.count !== record.count ||
+          old.record.skills !== record.skills ||
+          old.record.duration !== record.duration ||
+          old.record.callback !== record.callback ||
+          (old.photo ?? undefined) !== photo
         )
           return reply(
             {
@@ -378,7 +399,7 @@ export async function alertsRequest(request: NextRequest, desk: boolean) {
       });
     if (request.nextUrl.searchParams.has('summary')) return reply({ ...alertSummary(items, !desk), notices });
     return reply({
-      actor,
+      actor: { ...actor, assigned: undefined },
       availability,
       notices,
       delivery: desk ? await preferences(actor.id) : undefined,

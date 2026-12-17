@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ArrowRight, CalendarDays, ClipboardList, ContactRound, Languages, LogOut, PackageSearch } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -59,7 +60,7 @@ export default function PortalHomePage() {
   const [data, setData] = useState<PortalMe | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyCheckIn, setBusyCheckIn] = useState<string | null>(null);
-  const location = usePortalLocationConsent();
+  const location = usePortalLocationConsent(data?.profile.registrationId);
 
   async function load() {
     const response = await fetch('/api/portal/me');
@@ -81,6 +82,7 @@ export default function PortalHomePage() {
   }, []);
 
   async function logout() {
+    location.setConsent(false);
     await fetch('/api/portal/logout', { method: 'POST' });
     router.replace(href('/portal/login'));
   }
@@ -101,6 +103,7 @@ export default function PortalHomePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           shiftId,
+          registrationId: data?.profile.registrationId,
           lat: position.coords.latitude,
           lng: position.coords.longitude,
           accuracy: position.coords.accuracy,
@@ -129,25 +132,25 @@ export default function PortalHomePage() {
     .filter(Boolean)
     .join(' ');
 
+  const target = Math.min(2, data.forms.requiredCount);
+
   return (
-    <main className="grid gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-zinc-500">Volunteer portal</p>
-          <h1 className="font-display text-3xl text-white">{name}</h1>
-          <p className="mt-1 font-mono text-sm text-amber-200">{data.profile.registrationId}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <VolunteerQr value={data.profile.registrationId} size={96} />
-          <Button type="button" variant="outline" className="h-10" onClick={() => void logout()}>
-            Sign out
+    <main className="volunteer-home grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <header className="volunteer-pass flex items-center justify-between gap-3 lg:col-span-2">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[.18em]">Volunteer ID</p>
+          <h1 className="mt-2 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{name}</h1>
+          <p className="mt-1 font-mono text-sm">{data.profile.registrationId}</p>
+          <Button type="button" variant="ghost" className="mt-2 -ml-2 h-10" onClick={() => void logout()}>
+            <LogOut aria-hidden /> Sign out
           </Button>
         </div>
+        <VolunteerQr value={data.profile.registrationId} size={112} className="w-24 shrink-0 sm:w-28" />
       </header>
 
-      {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-rose-300 lg:col-span-2">{error}</p> : null}
       {data.profile.locationRequested ? (
-        <p className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+        <p className="lg:col-span-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
           Your supervisor requested a location update. Agree below, turn location on, then check in.
         </p>
       ) : null}
@@ -164,69 +167,8 @@ export default function PortalHomePage() {
         }}
       />
 
-      <section className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 p-5">
-        <div>
-          <h2 className="text-lg font-semibold text-white">Talk with a guest</h2>
-          <p className="mt-1 text-sm text-zinc-400">Type or speak, and they read it in their language.</p>
-        </div>
-        <Link href={href('/portal/translate')} className="text-sm text-amber-200 underline">
-          Open translator
-        </Link>
-      </section>
-
       <section className="rounded-2xl border border-white/10 bg-black/25 p-5">
-        <h2 className="text-lg font-semibold text-white">Your details</h2>
-        <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-          <div><dt className="text-zinc-500">Email</dt><dd>{data.profile.email}</dd></div>
-          <div><dt className="text-zinc-500">Phone</dt><dd>{data.profile.phone}</dd></div>
-          <div><dt className="text-zinc-500">Sector</dt><dd>{data.profile.sector || '—'}</dd></div>
-          <div><dt className="text-zinc-500">Profession</dt><dd>{data.profile.profession || '—'}</dd></div>
-          <div className="sm:col-span-2"><dt className="text-zinc-500">Residence</dt><dd>{data.profile.residence || '—'}</dd></div>
-          <div><dt className="text-zinc-500">Status</dt><dd className="capitalize">{data.profile.reviewStatus}</dd></div>
-          <div><dt className="text-zinc-500">Cohort</dt><dd>{data.profile.cohort}</dd></div>
-        </dl>
-      </section>
-
-      <section className="rounded-2xl border border-white/10 bg-black/25 p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-white">Required forms</h2>
-          <Link href={href('/portal/forms')} className="text-sm text-amber-200 underline">
-            Open forms
-          </Link>
-        </div>
-        <p className="mt-1 text-sm text-zinc-400">
-          Complete at least two linked forms to unlock deployment and check-in
-          ({data.forms.completedCount}/{Math.max(data.forms.requiredCount, 2)}).
-        </p>
-        <ul className="mt-3 grid gap-2">
-          {data.forms.forms.map((form) => (
-            <li key={form.id} className="flex items-center justify-between rounded-lg border border-white/10 px-3 py-2 text-sm">
-              <span>{form.title}</span>
-              <span className={form.completed ? 'text-emerald-300' : 'text-amber-200'}>
-                {form.completed ? 'Done' : 'Needed'}
-              </span>
-            </li>
-          ))}
-          {!data.forms.forms.length ? (
-            <li className="text-sm text-zinc-500">No portal forms required for this cohort yet.</li>
-          ) : null}
-        </ul>
-      </section>
-
-      <section className="rounded-2xl border border-white/10 bg-black/25 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-white">Lost &amp; Found</h2>
-            <p className="mt-1 text-sm text-zinc-400">Record found items and search reports while helping participants.</p>
-          </div>
-          <Link href={href('/portal/lost-found')} className="text-sm text-amber-200 underline">
-            Open Lost &amp; Found
-          </Link>
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-white/10 bg-black/25 p-5">
-        <h2 className="text-lg font-semibold text-white">Deployment</h2>
+        <h2 className="text-lg font-semibold text-white"><CalendarDays aria-hidden /> Deployment</h2>
         {!data.forms.unlocked ? (
           <p className="mt-2 text-sm text-zinc-400">Finish the required forms to see your placement and shifts.</p>
         ) : (
@@ -241,7 +183,7 @@ export default function PortalHomePage() {
                 </li>
               ))}
               {!data.deployment.teams.length ? (
-                <li className="text-sm text-zinc-500">Not assigned to an operational space yet.</li>
+                <li className="text-sm text-zinc-500">No team assigned yet.</li>
               ) : null}
             </ul>
             <h3 className="mt-5 text-sm font-semibold uppercase tracking-wide text-zinc-500">Upcoming shifts</h3>
@@ -270,12 +212,76 @@ export default function PortalHomePage() {
                 </li>
               ))}
               {!data.deployment.shifts.length ? (
-                <li className="text-sm text-zinc-500">No upcoming shifts on your spaces.</li>
+                <li className="text-sm text-zinc-500">No upcoming shifts scheduled.</li>
               ) : null}
             </ul>
           </>
         )}
       </section>
+      <section className="rounded-2xl border border-white/10 bg-black/25 p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-white"><ClipboardList aria-hidden /> Required forms</h2>
+          <Link href={href('/portal/forms')} className="portal-action">
+            Open forms <ArrowRight size={15} aria-hidden />
+          </Link>
+        </div>
+        {data.forms.requiredCount > 0 && (
+          <div className="mt-4 text-sm text-zinc-400">
+            <div className="flex justify-between gap-2">
+              <span>{data.forms.unlocked ? 'Forms requirement met' : 'Needed for deployment'}</span>
+              <span>{Math.min(data.forms.completedCount, target)} of {target}</span>
+            </div>
+            <progress className="mt-2 block h-1.5 w-full" aria-label="Forms needed for deployment"
+              value={Math.min(data.forms.completedCount, target)} max={target} />
+          </div>
+        )}
+        <ul className="mt-3 grid gap-2">
+          {data.forms.forms.map((form) => (
+            <li key={form.id} className="flex items-center justify-between rounded-lg border border-white/10 px-3 py-2 text-sm">
+              <span>{form.title}</span>
+              <span className={form.completed ? 'text-emerald-300' : 'text-amber-200'}>
+                {form.completed ? 'Done' : 'Needed'}
+              </span>
+            </li>
+          ))}
+          {!data.forms.forms.length ? (
+            <li className="text-sm text-zinc-500">No portal forms required for this cohort yet.</li>
+          ) : null}
+        </ul>
+      </section>
+
+      <div className="grid gap-4">
+        <Link href={href('/portal/translate')} className="portal-tool">
+          <Languages aria-hidden />
+          <div>
+            <h2>Talk with a guest</h2>
+            <p>Translate speech or text into their language.</p>
+          </div>
+          <ArrowRight size={18} aria-hidden />
+        </Link>
+        <Link href={href('/portal/lost-found')} className="portal-tool">
+          <PackageSearch aria-hidden />
+          <div>
+            <h2>Lost &amp; Found</h2>
+            <p>Record a found item or search reports.</p>
+          </div>
+          <ArrowRight size={18} aria-hidden />
+        </Link>
+      </div>
+
+      <section className="lg:col-span-2 rounded-2xl border border-white/10 bg-black/25 p-5">
+        <h2 className="text-lg font-semibold text-white"><ContactRound aria-hidden /> Your details</h2>
+        <dl className="mt-3 grid gap-4 text-sm min-[440px]:grid-cols-2">
+          <div><dt className="text-zinc-500">Email</dt><dd>{data.profile.email}</dd></div>
+          <div><dt className="text-zinc-500">Phone</dt><dd>{data.profile.phone}</dd></div>
+          <div><dt className="text-zinc-500">Sector</dt><dd>{data.profile.sector || '—'}</dd></div>
+          <div><dt className="text-zinc-500">Profession</dt><dd>{data.profile.profession || '—'}</dd></div>
+          <div className="sm:col-span-2"><dt className="text-zinc-500">Residence</dt><dd>{data.profile.residence || '—'}</dd></div>
+          <div><dt className="text-zinc-500">Status</dt><dd className="capitalize">{data.profile.reviewStatus}</dd></div>
+          <div><dt className="text-zinc-500">Cohort</dt><dd>{data.profile.cohort}</dd></div>
+        </dl>
+      </section>
+
     </main>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MapPin, MapPinOff, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -29,7 +29,8 @@ function geolocationErrorMessage(error: GeolocationPositionError | Error) {
   return error.message || 'Could not read your location.';
 }
 
-export function usePortalLocationConsent() {
+export function usePortalLocationConsent(identity?: string) {
+  const generation = useRef(0);
   const [agreed, setAgreed] = useState(false);
   const [permission, setPermission] = useState<LocationReady['permission']>('unknown');
   const [position, setPosition] = useState<GeolocationPosition | null>(null);
@@ -37,8 +38,16 @@ export function usePortalLocationConsent() {
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
-    setAgreed(window.localStorage.getItem(CONSENT_KEY) === '1');
-  }, []);
+    setAgreed(false);
+    setPosition(null);
+    setChecking(false);
+    try {
+      window.localStorage.removeItem(CONSENT_KEY);
+    } catch {
+      // Consent is in memory only.
+    }
+    return () => { generation.current++; };
+  }, [identity]);
 
   const refreshPermission = useCallback(async () => {
     if (!navigator.geolocation) {
@@ -62,10 +71,18 @@ export function usePortalLocationConsent() {
   }, []);
 
   useEffect(() => {
-    void refreshPermission();
+    let disposed = false;
+    let unsubscribe: (() => void) | undefined;
+    void refreshPermission().then(cleanup => {
+      if (disposed) cleanup?.();
+      else unsubscribe = cleanup;
+    });
+    return () => { disposed = true; unsubscribe?.(); };
   }, [refreshPermission]);
 
   const requestLocation = useCallback(async () => {
+    if (!agreed || !identity) return null;
+    const current = generation.current;
     if (!navigator.geolocation) {
       setPermission('unsupported');
       setError('Location is not available on this device.');
@@ -81,11 +98,13 @@ export function usePortalLocationConsent() {
           maximumAge: 0,
         });
       });
+      if (current !== generation.current) return null;
       setPosition(next);
       setPermission('granted');
       setError(null);
       return next;
     } catch (reason) {
+      if (current !== generation.current) return null;
       const message = geolocationErrorMessage(reason as GeolocationPositionError);
       setError(message);
       setPosition(null);
@@ -95,13 +114,14 @@ export function usePortalLocationConsent() {
       }
       return null;
     } finally {
-      setChecking(false);
+      if (current === generation.current) setChecking(false);
     }
-  }, []);
+  }, [agreed, identity]);
 
   function setConsent(next: boolean) {
     setAgreed(next);
-    window.localStorage.setItem(CONSENT_KEY, next ? '1' : '0');
+    generation.current++;
+    setChecking(false);
     if (!next) {
       setPosition(null);
     }
@@ -154,8 +174,7 @@ export function PortalLocationConsentCard({
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold text-white">Location for check-in</h2>
           <p className="mt-1 text-sm text-zinc-400">
-            Check-in sends your live location to the volunteer desk so supervisors can confirm you are on site.
-            Keep location services on while you check in.
+            Keep location on during check-in so supervisors can confirm you’re on site.
           </p>
         </div>
       </div>
@@ -163,19 +182,19 @@ export function PortalLocationConsentCard({
       <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm">
         <input
           type="checkbox"
-          className="mt-1 size-4 accent-[#e7c15a]"
+          className="mt-0.5 size-4 shrink-0 accent-[var(--portal-accent)]"
           checked={agreed}
           onChange={(event) => onConsentChange(event.target.checked)}
         />
         <span className="text-zinc-200">
-          I agree to share my device location when I check in to a shift.
+          I agree to share my live location with the volunteer desk at check-in.
         </span>
       </label>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button
           type="button"
-          className="h-10"
+          className="h-11"
           disabled={!agreed || checking}
           onClick={onEnableLocation}
         >
@@ -183,7 +202,7 @@ export function PortalLocationConsentCard({
           {checking ? 'Checking…' : ready ? 'Refresh location' : 'Turn on location'}
         </Button>
         <p className="text-xs text-zinc-500">
-          Status:{' '}
+
           <span className={ready ? 'text-emerald-300' : 'text-amber-200'}>
             {!agreed
               ? 'Agreement required'
@@ -204,8 +223,8 @@ export function PortalLocationConsentCard({
           Location is on. You can check in to your shifts below.
         </p>
       ) : (
-        <p className="mt-3 text-sm text-amber-100/90">
-          Check-in stays locked until you agree and location is enabled.
+        <p className="mt-3 text-sm text-amber-100">
+          Check-in requires consent and location access.
         </p>
       )}
     </section>

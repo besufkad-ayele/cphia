@@ -90,3 +90,33 @@ for (const app of ['admin', 'portal']) {
     assert.deepEqual(deleted, ['cphia-' + app + '-v1']);
   });
 }
+
+for (const app of ['admin', 'portal']) {
+  test(app + ' caches only public build assets, never pages or session responses', async () => {
+    const listeners = {}, saved = [];
+    let headers = {};
+    const origin = 'https://practice.invalid';
+    vm.runInNewContext(fs.readFileSync('public/sw-' + app + '.js', 'utf8'), {
+      self: { location: { origin }, addEventListener: (name, fn) => listeners[name] = fn },
+      URL, Response,
+      fetch: async () => new Response('sample', { headers }),
+      caches: { open: async () => ({ put: req => saved.push(req.url) }) }
+    });
+    const load = (url, destination) => {
+      let task;
+      listeners.fetch({request: {url: origin + url, method: 'GET', destination}, respondWith: p => task=p});
+      return task;
+    };
+    assert.equal(load('/'+app+'/alerts','document'),undefined);
+    assert.equal(load('/'+app+'?_rsc=demo',''),undefined);
+    assert.equal(load('/api/'+app+'/alerts?photo=demo','image'),undefined);
+    for(const policy of ['private','no-store']) {
+      headers={'cache-control':policy};
+      await load('/_next/static/demo.js','script');
+    }
+    assert.deepEqual(saved,[]);
+    headers={'cache-control':'public'};
+    await load('/_next/static/demo.js','script');
+    assert.deepEqual(saved,[origin+'/_next/static/demo.js']);
+  });
+}

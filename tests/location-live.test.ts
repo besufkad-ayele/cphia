@@ -15,6 +15,7 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
   let revision = randomUUID();
   let offline = false;
   const day = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+  let captainAssigned = true;
   let revoked = false,
     allowed = true,
     deliveries = 0;
@@ -86,6 +87,10 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
     }
     assert.equal(init?.method || 'GET', 'GET');
     if (table === 'ops_shifts') return Response.json([shift]);
+    if (table === 'leadership_scope') return Response.json([captain,supervisor]
+      .filter(id => id !== captain || captainAssigned)
+      .filter(id => !url.searchParams.has('admin_id') || url.searchParams.get('admin_id') === 'eq.' + id)
+      .map(admin_id => ({ admin_id, team_id: 'team', registration_id: person, captain_id: captainAssigned ? captain : null })));
     if (table === 'admin_device_sessions') return Response.json(revoked ? null : { id: 'device' });
     if (table === 'ops_teams')
       return Response.json(
@@ -131,7 +136,7 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
         id,
         email: 'test@example.invalid',
         role: 'admin',
-        roleKey: 'desk',
+        roleKey: id === captain ? 'zone_captain' : id === supervisor ? 'supervisor' : 'desk',
         fullName: 'Desk',
         sessionVersion: 0,
         sessionId: 'device',
@@ -183,6 +188,14 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
       'Zone captain',
     ]);
     assert.equal(captainBoard.manage, false);
+    // Keep the same signed session, shift and team. Only the individual grant changes.
+    captainAssigned = false;
+    const transferred = await (await api('desk', cap)).json();
+    assert.deepEqual(transferred.rows.map((r: { person: string }) => r.person), ['a:' + captain]);
+    assert.equal((await api('desk', cap, { action: 'request', ids: [me.id] })).status, 403);
+    assert.equal((await api('desk', cap, { action: 'verifyPhysical', id: me.id, check: me.pending.id })).status, 403);
+    assert.equal((await (await api('desk', sup)).json()).rows.length, 2);
+    captainAssigned = true;
     assert.equal((await api('desk', cap, { action: 'request', ids: ['shift:a:' + supervisor] })).status, 403);
     assert.equal((await (await api('desk', sup)).json()).rows.length, 3);
     assert.equal(

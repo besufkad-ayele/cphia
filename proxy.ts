@@ -1,3 +1,4 @@
+import { isTeamScopedLead } from '@/app/lib/admin/team-scope';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { ADMIN_SESSION_COOKIE, verifyAdminJwt } from '@/app/lib/admin/session';
@@ -18,9 +19,22 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/admin/login', request.url));
   }
 
+  if (isTeamScopedLead(session) && pathname !== '/leadership') {
+    const destination = new URL('/leadership', request.url);
+    if (pathname === '/admin/alerts') {
+      destination.searchParams.set('view', 'alerts');
+      if (request.nextUrl.searchParams.get('private') === '1') destination.searchParams.set('private', '1');
+    }
+    if (pathname === '/admin/courses') destination.searchParams.set('view', 'courses');
+    if (pathname === '/admin/floor') destination.searchParams.set('tab', request.nextUrl.searchParams.get('tab') === 'checks' ? 'checks' : 'map');
+    return NextResponse.redirect(destination);
+  }
+  if (pathname === '/leadership' && !isTeamScopedLead(session)) {
+    return NextResponse.redirect(new URL('/admin', request.url));
+  }
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/admin', '/admin/:path*'],
+  matcher: ['/leadership', '/admin', '/admin/:path*'],
 };

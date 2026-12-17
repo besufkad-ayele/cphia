@@ -15,6 +15,7 @@ const team = uuid(),
   admin = uuid(),
   vol = uuid();
 const tables = {
+  leadership_scope: [{ team_id: team, registration_id: vol, admin_id: captain, captain_id: captain }],
   registrations: [{ id: vol, review_status: 'approved', phone: 'practice' }],
   admins: [{ id: captain, role: 'admin', role_key: 'zone_captain', permissions: ['alerts.view'] }],
   ops_team_members: [{ team_id: team }],
@@ -36,6 +37,10 @@ const db = {
     assert.ok(rows);
     return {
       select() {
+        return this;
+      },
+      match(filter) {
+        rows = rows.filter(row => Object.entries(filter).every(([k,v]) => row[k] === v));
         return this;
       },
       order() {
@@ -81,6 +86,8 @@ const db = {
   },
 };
 const dependencies = {
+  '../request-body': require('../app/lib/request-body.ts'),
+  '../admin/leadership': require('../app/lib/admin/leadership.ts'),
   './dispatch': { preferences: () => undefined },
   './model': model,
   '../tracking/history': require('../app/lib/tracking/history.ts'),
@@ -103,7 +110,6 @@ const dependencies = {
     },
   },
   '@/app/lib/admin/team-scope': {
-    supervisedTeamIds: async (_, s) => (s.id === captain ? [team] : null),
     isTeamScopedLead: (s) => s.roleKey === 'zone_captain',
   },
   '@/app/lib/portal/session': {
@@ -149,10 +155,23 @@ test('Alert Center API lifecycle, role gates and sample isolation', async () => 
     };
     assert.equal((await request(vol, input)).status, 200);
     assert.equal((await request(vol, input)).status, 200);
+    for (const changes of [{point:{lat:9, lng:38}}, {callback:true}, {photo:'data:image/jpeg;base64,/9j/2Q=='}]) {
+      assert.equal((await request(vol, {...input,...changes})).status,409);
+    }
+    assert.equal((await request(vol,{...input,id:uuid()},'?photo=1')).status,403);
+    const bad = new NextRequest('http://localhost/api/portal/alerts', {
+      method:'POST', headers:{actor:vol,'content-type':'application/json'},body:'{'
+    });
+    assert.equal((await api.alertsRequest(bad,false)).status,400);
+    assert.equal((await request(vol, {...input, details:'a'.repeat(525000)})).status,413);
     assert.equal(tables.alert_incidents.length, 1);
     assert.equal(tables.alert_incidents[0].record.reporter, 'v:' + vol);
     assert.equal((await inbox(medical)).length, 1);
     assert.equal((await inbox(captain)).length, 1);
+    tables.leadership_scope[0].registration_id = uuid();
+    assert.equal((await inbox(captain)).length, 0);
+    assert.notEqual((await request(captain, { id: input.id, action: 'Escalate', revision: 1 })).status, 200);
+    tables.leadership_scope[0].registration_id = vol;
     assert.equal((await inbox(boss)).length, 0);
     const escalate = { id: input.id, action: 'Escalate', revision: 1 };
     assert.equal((await request(vol, escalate)).status, 400);
@@ -165,7 +184,7 @@ test('Alert Center API lifecycle, role gates and sample isolation', async () => 
       priority: 'High',
       category: 'Sexual harassment',
       officer: 'a:' + safe,
-      photo: 'data:image/jpeg;base64,/9j/2Q==',
+      photo: 'data:image/jpeg;base64,/9j/' + 'A'.repeat(399968),
     };
     assert.equal((await request(vol, secret)).status, 200);
     assert.equal((await inbox(safe))[0].name, 'Abebe');

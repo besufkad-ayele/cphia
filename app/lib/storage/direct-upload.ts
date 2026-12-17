@@ -50,7 +50,7 @@ export async function uploadFileDirect(options: {
     method: 'PUT',
     headers: {
       'Content-Type': intent.mime || file.type || 'application/octet-stream',
-      'x-upsert': 'true',
+      'x-upsert': 'false',
     },
     body: file,
   });

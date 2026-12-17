@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 import { hasFeature } from '@/app/lib/admin/permissions';
-import { supervisedTeamIds, isTeamScopedLead } from '@/app/lib/admin/team-scope';
+import { assignments, assignmentIndex } from '../admin/leadership';
+import { isTeamScopedLead } from '@/app/lib/admin/team-scope';
 import { withTracking } from '@/app/lib/tracking/persistence';
 import { deliver } from '@/app/lib/tracking/notify';
 import { overdue, canWork, type Incident, type Actor, type Role } from './model';
@@ -70,12 +71,14 @@ export async function dispatchAlerts() {
               ? 'Admin'
               : null);
       if (!role) continue;
-      const teams = duty ? [] : await supervisedTeamIds(db, session);
+      const rows = isTeamScopedLead(session) ? await assignments(db, { admin_id: id }) : [];
+      const teams = new Set(rows.map(r => r.team_id));
       const actor: Actor = {
         id: person,
         name: '',
         role,
-        areas: pending.filter((i) => teams?.includes(i.area.id)).map((i) => i.area),
+        assigned: isTeamScopedLead(session) ? assignmentIndex(rows) : undefined,
+        areas: pending.filter((i) => teams.has(i.area.id)).map((i) => i.area),
       };
       for (const i of pending) {
         if (

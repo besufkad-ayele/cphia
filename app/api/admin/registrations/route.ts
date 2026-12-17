@@ -1,3 +1,4 @@
+import { canVolunteerManage } from '@/app/lib/admin/permissions';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { registrationSchema } from '@cphia/shared/schemas';
@@ -22,7 +23,7 @@ import {
 import {
   extensionForMime,
   uploadVolunteerPhoto,
-  volunteerPhotoExists,
+  validRegistrationUpload,
 } from '@/app/lib/storage/volunteer-photos';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
@@ -176,6 +177,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const gate = await requireFeature(request, 'volunteers');
   if (!gate.ok) return gate.error;
+  if (!canVolunteerManage(gate.session)) return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
 
   try {
     const formData = await request.formData();
@@ -232,6 +234,7 @@ export async function POST(request: NextRequest) {
       ? String(formData.get('reviewStatus'))
       : 'approved';
 
+    const uploader = gate.session.id;
     async function resolveUpload(
       pathField: string,
       fileField: string,
@@ -242,7 +245,7 @@ export async function POST(request: NextRequest) {
     ): Promise<{ path: string } | { error: string } | { path: null }> {
       const directPath = String(formData.get(pathField) || '').trim();
       if (directPath) {
-        if (!(await volunteerPhotoExists(directPath))) return { error: 'UPLOAD_FAILED' };
+        if (!(await validRegistrationUpload(directPath, uploader, 'admin-new-' + registration.idempotencyKey, fileField, !options?.imagesOnly))) return { error: 'UPLOAD_FAILED' };
         return { path: directPath };
       }
       const file = formData.get(fileField);
