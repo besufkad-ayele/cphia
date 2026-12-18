@@ -320,7 +320,7 @@ function AdminShellInner({
         </header>
         <main className="flex-1 p-4 pb-28 md:p-6 print:pb-0">
           {awaitingAccess || accessDenied ? (
-            <BrandLoader size="lg" label="Opening your desk" />
+            <BrandLoader size="lg" label="Opening your desk" fullscreen />
           ) : showPractice ? <CoursePractice /> : children}
         </main>
 
