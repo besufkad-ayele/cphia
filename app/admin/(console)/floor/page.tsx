@@ -7,7 +7,7 @@ import { useSearchParams } from 'next/navigation';
 import { SECTORS } from '@cphia/shared/constants';
 import { adminFetch } from '@/app/lib/admin/messages';
 import { Banner, controlClass, Field, PageHeader } from '@/components/admin/console';
-import { CphiaLoader } from '@/components/brand/cphia-loader';
+import { BrandLoader } from '@/components/brand/brand-loader';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { href } from '@/lib/app-href';
@@ -378,7 +378,7 @@ function FloorPageInner() {
 
 export default function FloorPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[40vh] items-center justify-center"><CphiaLoader label="Loading floor…" /></div>}>
+    <Suspense fallback={<div className="flex min-h-[40vh] items-center justify-center"><BrandLoader label="Loading floor…" /></div>}>
       <TrackingDesk><FloorPageInner /></TrackingDesk>
     </Suspense>
   );

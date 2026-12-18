@@ -5,13 +5,11 @@ import {
   BRAND_TRANSITION_EVENT,
   BRAND_TRANSITION_MIN_MS,
 } from '@/app/lib/brand-transition';
-import { CphiaLoader, prefetchCphiaAnimation } from '@/components/brand/cphia-loader';
-import { VolunteersLoader } from '@/components/brand/volunteers-loader';
+import { BrandLoader } from '@/components/brand/brand-loader';
 
 type Pending = {
   minMs: number;
   label: string;
-  mark: 'cphia' | 'volunteers';
 };
 
 /**
@@ -24,13 +22,11 @@ export function BrandTransitionGate() {
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    prefetchCphiaAnimation();
-
     function onRequest(event: Event) {
-      const custom = event as CustomEvent<{ minMs?: number; label?: string; mark?: Pending['mark'] }>;
+      const custom = event as CustomEvent<{ minMs?: number; label?: string }>;
       const minMs = Math.max(BRAND_TRANSITION_MIN_MS, Number(custom.detail?.minMs) || BRAND_TRANSITION_MIN_MS);
       const label = custom.detail?.label || 'Loading';
-      setPending({ minMs, label, mark: custom.detail?.mark === 'volunteers' ? 'volunteers' : 'cphia' });
+      setPending({ minMs, label });
       setVisible(true);
       if (timerRef.current) window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(() => {
@@ -52,7 +48,7 @@ export function BrandTransitionGate() {
 
   return (
     <div
-      className={`fixed inset-0 z-[200] grid place-items-center ${pending.mark === 'volunteers' ? 'bg-[#fbfaf6]' : 'bg-[#041816]'} transition-opacity duration-200 ${
+      className={`fixed inset-0 z-[200] grid place-items-center bg-[#0b2217] transition-opacity duration-200 ${
         visible ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
       role="alertdialog"
@@ -62,16 +58,8 @@ export function BrandTransitionGate() {
       aria-label={pending.label}
     >
       <div className="grid place-items-center gap-4 px-6">
-        {pending.mark === 'volunteers' ? (
-          <VolunteersLoader size="xl" label={pending.label} />
-        ) : (
-          <CphiaLoader size="xl" label={pending.label} />
-        )}
-        <p
-          className={`text-sm font-medium tracking-wide ${pending.mark === 'volunteers' ? 'text-[#266443]' : 'text-white/80'}`}
-        >
-          {pending.label}
-        </p>
+        <BrandLoader size="xl" label={pending.label} />
+        <p className="text-sm font-medium tracking-wide text-white/80">{pending.label}</p>
       </div>
     </div>
   );

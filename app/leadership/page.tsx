@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { GraduationCap, LogOut, MapPinned, Siren, Users } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { CphiaLogo } from '@/components/brand/cphia-logo';
+import { BrandLogo } from '@/components/brand/brand-logo';
 import { Button } from '@/components/ui/button';
 import { AlertIndicator, AlertProvider } from '@/components/alerts/indicator';
 import { LocationPrompt } from '@/components/tracking/prompt';
@@ -101,7 +101,7 @@ function Workspace() {
     </nav>
     <main className="mx-auto w-full min-w-0 max-w-6xl px-4 pt-5 pb-32 sm:px-7">
       <header className="mb-6 flex items-center gap-3">
-        <CphiaLogo variant="mark" alt="CPHIA" />
+        <BrandLogo variant="mark" tone="auto" alt="Ethiopia Volunteers" />
         <div className="mr-auto">
           <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">{desk?.role.replaceAll('_',' ') || 'Leadership'}</p>
           <h1 className="text-xl font-semibold">{desk?.name}</h1>

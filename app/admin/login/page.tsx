@@ -3,7 +3,7 @@
 import { ThemeToggle } from '@/components/theme-toggle';
 import { FormEvent, useEffect, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { CphiaLogo } from '@/components/brand/cphia-logo';
+import { BrandLogo } from '@/components/brand/brand-logo';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -74,12 +74,12 @@ export default function AdminLoginPage() {
   return (
     <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#050506] px-4 py-10">
       <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[42rem] -translate-x-1/2 rounded-full bg-[#e7c15a]/20 blur-3xl" />
-      <div className="pointer-events-none absolute right-[-6rem] bottom-[-4rem] h-80 w-80 rounded-full bg-[#2dae95]/20 blur-3xl" />
+      <div className="pointer-events-none absolute right-[-6rem] bottom-[-4rem] h-80 w-80 rounded-full bg-[#2dae5d]/20 blur-3xl" />
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:72px_72px] [mask-image:radial-gradient(circle_at_center,black,transparent_75%)]" />
 
       <section className="relative w-full max-w-[440px] rounded-[28px] border border-white/15 bg-white/6 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_30px_80px_rgba(0,0,0,0.45)] backdrop-blur-2xl sm:p-8">
         <div className="absolute right-5 top-5"><ThemeToggle /></div>
-        <CphiaLogo href="/admin/login" className="h-12 w-auto max-w-[65%] object-contain object-left" alt="CPHIA desk" />
+        <BrandLogo href="/admin/login" tone="auto" className="h-12 w-auto max-w-[65%] object-contain object-left" alt="Ethiopia Volunteers desk" />
         <p className="mt-6 text-[11px] font-semibold tracking-[0.22em] text-[#e7c15a]">ADMIN & LEADERSHIP DESK</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">Sign in</h1>
         <p className="mt-2 text-sm leading-6 text-zinc-400">

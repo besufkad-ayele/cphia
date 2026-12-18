@@ -52,7 +52,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { CphiaLoader } from '@/components/brand/cphia-loader';
+import { BrandLoader } from '@/components/brand/brand-loader';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -1358,7 +1358,7 @@ function VolunteersTable() {
 
 export default function VolunteersPage() {
   return (
-    <Suspense fallback={<CphiaLoader fullscreen size="lg" label="Loading volunteers" />}>
+    <Suspense fallback={<BrandLoader fullscreen size="lg" label="Loading volunteers" />}>
       <VolunteersTable />
     </Suspense>
   );

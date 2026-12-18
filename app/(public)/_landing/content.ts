@@ -35,14 +35,14 @@ export function useLandingActions() {
 
   const goToRegister = useCallback(() => {
     if (consumePublicFirstTransition()) {
-      requestBrandTransition({ label: 'Opening registration', mark: 'volunteers' });
+      requestBrandTransition({ label: 'Opening registration' });
     }
     router.push('/register');
   }, [router]);
 
   const goToStatus = useCallback(() => {
     if (consumePublicFirstTransition()) {
-      requestBrandTransition({ label: 'Checking application status', mark: 'volunteers' });
+      requestBrandTransition({ label: 'Checking application status' });
     }
     router.push(href('/status'));
   }, [router]);

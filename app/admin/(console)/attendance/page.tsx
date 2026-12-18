@@ -30,7 +30,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { CphiaLoader } from '@/components/brand/cphia-loader';
+import { BrandLoader } from '@/components/brand/brand-loader';
 import { href } from '@/lib/app-href';
 import { cn } from '@/lib/utils';
 
@@ -1351,7 +1351,7 @@ function AttendanceDesk() {
 
 export default function AttendancePage() {
   return (
-    <Suspense fallback={<CphiaLoader fullscreen size="lg" label="Loading attendance" />}>
+    <Suspense fallback={<BrandLoader fullscreen size="lg" label="Loading attendance" />}>
       <AttendanceDesk />
     </Suspense>
   );
