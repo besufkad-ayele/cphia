@@ -281,7 +281,7 @@ function CopyDetailsButton({
 function ListReviewNote({ status, note }: { status: AdminStatus; note: string }) {
   if ((status !== 'flagged' && status !== 'review') || !note.trim()) return null;
   return (
-    <p className="mt-1 max-w-[16rem] text-xs leading-snug text-amber-200/90" title={note}>
+    <p className="mt-1 max-w-[9rem] text-xs leading-snug sm:max-w-[16rem] text-amber-200/90" title={note}>
       {note}
     </p>
   );
@@ -823,11 +823,11 @@ function VolunteersTable() {
                         openVolunteer(row.id);
                       }
                     }}
-                    className="grid gap-3 rounded-2xl border border-white/10 bg-black/25 p-3 text-left transition hover:bg-white/5"
+                    className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-white/10 bg-black/25 p-3 text-left transition hover:bg-white/5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1">
+                        <div className="flex min-w-0 items-center gap-1">
                           <p className="truncate font-medium text-white">{row.name}</p>
                           <CopyFieldButton label="Name" value={row.name} className="text-zinc-400 hover:text-white" />
                           <CopyDetailsButton row={row} className="text-zinc-400 hover:text-white" />
