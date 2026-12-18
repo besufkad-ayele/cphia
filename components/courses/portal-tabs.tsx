@@ -56,13 +56,23 @@ export function PortalTabs() {
               <span>{name}</span>
             </Link>
           ))}
+          {/* on phones SOS docks into the bar, so it never covers a page's own buttons */}
+          {path !== '/portal/alerts' && (
+            <Link
+              href={href('/portal/alerts?new=1')}
+              aria-label="SOS · Report an incident"
+              className="flex min-h-11 shrink-0 items-center justify-center self-center rounded-full bg-rose-700 px-3.5 text-sm font-bold text-white md:hidden"
+            >
+              SOS
+            </Link>
+          )}
         </nav>
       </aside>
       {path !== '/portal/alerts' && (
         <Link
           href={href('/portal/alerts?new=1')}
           aria-label="SOS · Report an incident"
-          className="fixed z-40 right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] rounded-full border border-rose-300 bg-rose-700 px-5 py-3 text-sm font-bold text-white shadow-lg md:bottom-[calc(1rem+env(safe-area-inset-bottom))]"
+          className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-40 hidden rounded-full border border-rose-300 bg-rose-700 px-5 py-3 text-sm font-bold text-white shadow-lg md:block"
         >
           SOS
         </Link>
