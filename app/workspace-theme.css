@@ -132,7 +132,6 @@
       box-shadow: var(--mist-lift);
     }
     & [class*="bg-[rgba(8,8,10,"] { background: var(--card); }
-    & .admin-attendance-flag { filter: drop-shadow(0 3px 12px rgb(54, 100, 85/ 9%)); }
 
     /* Concentric corners use the actual inset of each group. */
     & :is(nav[aria-label="Volunteer"], nav[aria-label="Alert views"], nav[aria-label="Live floor"],
@@ -189,11 +188,6 @@
       box-shadow: none;
     }
     & .admin-mobile-dock__marker { background: var(--primary); box-shadow: none; }
-    & :is(.admin-attendance-flag__pole,.admin-attendance-flag__cloth) {
-      background: var(--accent);
-      color: var(--accent-foreground);
-      box-shadow: none;
-    }
     & .alert-center {
       color-scheme: light;
       & .quick:is(:hover,[aria-pressed="true"]) { border-color: var(--primary); background: var(--accent); }

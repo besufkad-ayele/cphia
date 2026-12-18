@@ -38,7 +38,6 @@ import {
   hasFeature,
   type PermissionKey,
 } from '@/app/lib/admin/permissions';
-import { AttendanceFlag } from '@/components/admin/attendance-flag';
 import { ConnectionStatusProvider, useConnectionStatus } from '@/components/admin/connection-status';
 import { AlertProvider, AlertIndicator, AlertMenuBadge } from '@/components/alerts/indicator';
 import { DeviceSessionsButton } from '@/components/admin/device-sessions-sheet';
@@ -325,16 +324,10 @@ function AdminShellInner({
           ) : showPractice ? <CoursePractice /> : children}
         </main>
 
-        <AttendanceFlag
-          hidden={!permissions || !hasFeature({ role, permissions }, 'attendance')}
-          active={pathname.startsWith('/admin/attendance')}
-        />
-
         <AdminMobileDock
           pathname={pathname}
           loading={permissions === null}
           priority={MOBILE_DOCK_PRIORITY}
-          excludeKeys={['attendance']}
           items={items.map((item) => ({
             key: item.key,
             label: item.label,

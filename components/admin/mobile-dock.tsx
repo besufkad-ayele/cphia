@@ -56,8 +56,7 @@ export function AdminMobileDock({
   loading,
   onMore,
   onItemNavigate,
-  priority = ['dashboard', 'volunteers', 'floor', 'shifts', 'courses'],
-  excludeKeys = ['attendance'],
+  priority = ['dashboard', 'volunteers', 'floor', 'attendance', 'shifts', 'courses'],
 }: {
   items: DockItem[];
   pathname: string;
@@ -65,14 +64,11 @@ export function AdminMobileDock({
   onMore?: () => void;
   onItemNavigate?: (item: DockItem) => void;
   priority?: string[];
-  /** Modules shown elsewhere on mobile (e.g. attendance flag). */
-  excludeKeys?: string[];
 }) {
-  const dockItems = items.filter((item) => !excludeKeys.includes(item.key));
-  const ordered = orderForDock(dockItems.filter((item) => item.key !== 'alerts'), priority);
+  const ordered = orderForDock(items.filter((item) => item.key !== 'alerts'), priority);
   // Preserve the four existing shortcuts when Courses is available.
   const slots = ordered.some((item) => item.key === 'courses') ? 5 : 4;
-  const showMore = Boolean(onMore) && (dockItems.length > ordered.length || ordered.length > slots);
+  const showMore = Boolean(onMore) && (items.length > ordered.length || ordered.length > slots);
   const visible = ordered.slice(0, showMore ? slots : ordered.length);
   const railRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<Array<HTMLElement | null>>([]);
@@ -83,12 +79,7 @@ export function AdminMobileDock({
   const activeIndex = visible.findIndex((item) =>
     item.href === '/admin' ? pathname === '/admin' : pathname.startsWith(item.href),
   );
-  // Attendance uses the floating flag — don't light "More" for that route.
-  const onFlagRoute = excludeKeys.some((key) => {
-    if (key === 'attendance') return pathname.startsWith('/admin/attendance');
-    return false;
-  });
-  const moreActive = showMore && activeIndex < 0 && pathname.startsWith('/admin') && !onFlagRoute;
+  const moreActive = showMore && activeIndex < 0 && pathname.startsWith('/admin');
 
   useLayoutEffect(() => {
     function measure() {
