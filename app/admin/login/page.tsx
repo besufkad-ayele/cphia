@@ -80,7 +80,7 @@ export default function AdminLoginPage() {
       <section className="relative w-full max-w-[440px] rounded-[28px] border border-white/15 bg-white/6 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_30px_80px_rgba(0,0,0,0.45)] backdrop-blur-2xl sm:p-8">
         <div className="absolute right-5 top-5"><ThemeToggle /></div>
         <BrandLogo href="/admin/login" tone="auto" className="h-12 w-auto max-w-[65%] object-contain object-left" alt="Ethiopia Volunteers desk" />
-        <p className="mt-6 text-[11px] font-semibold tracking-[0.22em] text-[#e7c15a]">ADMIN & LEADERSHIP DESK</p>
+        <p className="mt-6 text-sm font-medium text-[#e7c15a]">Admin and leadership desk</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">Sign in</h1>
         <p className="mt-2 text-sm leading-6 text-zinc-400">
           Sign in with your desk account. Zone captains and supervisors go directly to their assigned teams. Sessions last 12 hours on this device.

@@ -121,15 +121,13 @@ export default function StatusCheckPage() {
         </header>
 
         <section className="mt-8 flex flex-1 flex-col">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#c8a24a]">
-            New · Application status
-          </p>
+          <p className="text-sm font-medium text-[#c8a24a]">Application status</p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
             Check your volunteer status
           </h1>
           <p className="mt-3 text-base leading-7 text-white/80">
             Enter the registration ID from your confirmation and the phone number you registered with.
-            You will see if you are approved, still under review, or not selected — plus any reason we recorded.
+            You will see if you are approved, still under review, or not selected, plus any reason we recorded.
           </p>
 
           <form onSubmit={onSubmit} className="mt-8 grid gap-4 rounded-3xl border border-white/15 bg-white/8 p-5 backdrop-blur-md">
