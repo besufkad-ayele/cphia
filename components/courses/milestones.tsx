@@ -127,6 +127,7 @@ export function Score({
         <div className="actions">
           {stats.badges.map((b) => (
             <span className="earned" key={b}>
+              <Award size={16} />
               {b}
             </span>
           ))}

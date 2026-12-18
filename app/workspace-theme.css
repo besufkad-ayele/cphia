@@ -203,8 +203,9 @@
       & :is(.panel .panel,.editor-tabs,.course-navigation,.stats > div) { background: var(--card); }
       & :is(.stats > div,p:not([class]),.course-navigation button,label) { color: var(--muted-foreground); }
       & .stats strong { color: var(--foreground); }
-      & :is(.mint,.earned) { color: #356653; }
-      & :is(.earned,.feedback) { background: var(--muted); border-color: var(--border); }
+      & .mint { color: #356653; }
+      & .earned { color: #8a6a1f; }
+      & .feedback { background: var(--muted); border-color: var(--border); }
       & .problem { color: #a02b40; background: #ffe1e5; }
       & button:not([data-slot]):hover { background: var(--muted); color: var(--primary); }
       & :is(button.gold,button[aria-pressed="true"]) { background: var(--primary); color: var(--primary-foreground); }

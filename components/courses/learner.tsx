@@ -2,7 +2,7 @@ import { Exam } from './exam';
 import { booked, sessions, needsBooking, mergePlayback } from '@/app/lib/courses/model';
 import { useState, useRef } from 'react';
 import { Code, Certificate } from './certificate';
-import { CheckCircle2, Circle, MapPin } from 'lucide-react';
+import { CheckCircle2, Circle, MapPin, Printer } from 'lucide-react';
 import {
   watchedPercent,
   type Interval,
@@ -340,7 +340,9 @@ export function Learner({
         row.completed_at && (
           <>
             <Certificate row={row} c={c} name={name} />
-            <button onClick={() => window.print()}>Print or save PDF</button>
+            <button className="gold cert-print" onClick={() => window.print()}>
+              <Printer size={18} aria-hidden /> Print or save as PDF
+            </button>
           </>
         )
       )}

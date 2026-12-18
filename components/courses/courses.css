@@ -220,22 +220,145 @@
   white-space: pre-wrap;
   line-height: 1.75;
 }
-.training .empty,
-.training .certificate {
+.training .empty {
   text-align: center;
   padding: 3rem 1rem;
 }
-.training .empty svg,
-.training .certificate svg {
+.training .empty svg {
   width: 48px;
   height: 48px;
   color: var(--gold);
   margin: 0 auto 1rem;
 }
+
+/* the certificate is a paper document in either theme: cream, a fine gold frame, one serif */
+.certificate {
+  padding: clamp(0.6rem, 2vw, 1rem);
+  border-radius: 14px;
+  background: #fbfaf6;
+  color: #0f2220;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 4%), 0 18px 40px -24px rgb(11 34 23 / 45%);
+}
+.certificate .cert-frame {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: clamp(1.75rem, 5vw, 3rem) clamp(1rem, 4vw, 3rem) 1.25rem;
+  border: 1px solid rgb(200 162 74 / 70%);
+  outline: 1px solid rgb(200 162 74 / 35%);
+  outline-offset: -6px;
+  border-radius: 8px;
+  text-align: center;
+}
+.certificate .cert-logo {
+  width: auto;
+  height: clamp(2.25rem, 6vw, 3rem);
+  margin-bottom: 1.25rem;
+}
+.certificate .cert-frame :is(.cert-kind, .cert-name, .cert-course) {
+  margin: 0;
+  font-family: var(--font-heading), Georgia, serif;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.certificate .cert-frame .cert-kind {
+  font-style: italic;
+  font-size: clamp(1.05rem, 2.6vw, 1.3rem);
+  color: #9a7a2c;
+  margin-bottom: 1.25rem;
+}
+.certificate .cert-lead {
+  margin: 0;
+  font-size: 0.875rem;
+  color: rgb(15 34 32 / 62%);
+}
+.certificate .cert-frame .cert-name {
+  font-size: clamp(1.9rem, 6vw, 2.9rem);
+  font-weight: 400;
+  line-height: 1.1;
+  color: #0b2217;
+  padding: 0.25rem 0 0.5rem;
+  border-bottom: 1px solid rgb(200 162 74 / 55%);
+  margin-bottom: 0.5rem;
+}
+.certificate .cert-frame .cert-course {
+  font-size: clamp(1.15rem, 3.2vw, 1.5rem);
+  font-weight: 500;
+  color: #1a5e3a;
+}
+.certificate .cert-foot {
+  width: 100%;
+  margin-top: 2rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 1rem;
+  text-align: left;
+}
+.certificate .cert-foot p {
+  margin: 0;
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.certificate .cert-foot p span,
+.certificate .cert-verify span {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: rgb(15 34 32 / 55%);
+}
+.certificate .cert-verify {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  text-decoration: none;
+}
+.certificate .cert-verify .training-qr {
+  width: 76px;
+  height: 76px;
+}
+.certificate .cert-code {
+  margin: 1.25rem 0 0;
+  font-size: 0.7rem;
+  color: rgb(15 34 32 / 45%);
+  word-break: break-all;
+}
+.training .cert-print {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+@media (max-width: 480px) {
+  .certificate .cert-foot {
+    grid-template-columns: 1fr 1fr;
+  }
+  .certificate .cert-verify {
+    grid-column: 1 / -1;
+    justify-self: center;
+    margin-top: 0.5rem;
+  }
+}
 .training progress {
   width: 100%;
-  height: 0.5rem;
-  accent-color: var(--gold);
+  height: 0.4rem;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  background: rgb(127 127 127 / 18%);
+}
+.training progress::-webkit-progress-bar {
+  background: rgb(127 127 127 / 18%);
+}
+.training progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: #c8a24a;
+}
+.training progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: #c8a24a;
 }
 .training input {
   accent-color: #e7bd63;
@@ -262,16 +385,15 @@
   body:has(.certificate) .training .certificate,
   body:has(.certificate) .certificate * {
     visibility: visible;
-    color: #142338;
-    background: white;
   }
   body:has(.certificate) .certificate {
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
-    padding: 3rem;
-    border: 4px double #aa8033;
+    box-shadow: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   body:has(.certificate) .certificate button {
     display: none;
@@ -360,13 +482,10 @@
 .training .earned {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.35rem 0.65rem;
+  gap: 0.35rem;
   color: #f6d98f;
-  border-radius: 100px;
-  border: 1px solid #f2d18448;
-  background: #f2d18410;
   font-size: 0.83rem;
+  font-weight: 600;
 }
 
 .training .milestones h2 {

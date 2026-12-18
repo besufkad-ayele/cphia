@@ -1,6 +1,5 @@
 import QRCode from '@/lib/course-qr';
 import type { Curriculum, Enrollment } from '@/app/lib/courses/model';
-import { Award } from 'lucide-react';
 import { useMemo } from 'react';
 export function Code({ value }: { value: string }) {
   const matrix = useMemo(() => {
@@ -32,23 +31,41 @@ export function Certificate({ row, c, name }: { row: Enrollment; c: Curriculum; 
   const url = row.certificate.startsWith('DEMO')
     ? ''
     : window.location.origin + '/verify/training/' + row.certificate;
+  const date = new Date(row.completed_at).toLocaleDateString('en-GB', {
+    timeZone: 'Africa/Addis_Ababa',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
   return (
-    <section className="panel stack certificate">
-      <Award />
-      <small>Ethiopia Volunteers · Certificate of completion</small>
-      <h2>{name}</h2>
-      <p>Successfully completed</p>
-      <h2>{c.title}</h2>
-      <small>Version {c.edition?.number ?? 1}</small>
-      <p>{new Date(row.completed_at).toLocaleDateString('en-GB', { timeZone: 'Africa/Addis_Ababa' })}</p>
-      {c.signatory && <p>Authorized by {c.signatory}</p>}
-      {url && (
-        <a href={url} target="_blank" rel="noreferrer">
-          <Code value={url} />
-          Verify certificate
-        </a>
-      )}
-      <small>{row.certificate}</small>
+    <section className="certificate" aria-label={`Certificate of completion for ${name}`}>
+      <div className="cert-frame">
+        <img className="cert-logo" src="/brand/ethiopia-landscape.png" alt="Ethiopia Volunteers" width={900} height={362} />
+        <p className="cert-kind">Certificate of completion</p>
+        <p className="cert-lead">This certifies that</p>
+        <h2 className="cert-name">{name}</h2>
+        <p className="cert-lead">has completed</p>
+        <h3 className="cert-course">{c.title}</h3>
+        <div className="cert-foot">
+          <p>
+            <span>Date</span>
+            {date}
+          </p>
+          <p>
+            <span>{c.signatory ? 'Authorized by' : 'Issued by'}</span>
+            {c.signatory || 'Ethiopia Volunteers'}
+          </p>
+          {url && (
+            <a className="cert-verify" href={url} target="_blank" rel="noreferrer">
+              <Code value={url} />
+              <span>Scan to verify</span>
+            </a>
+          )}
+        </div>
+        <p className="cert-code">
+          Certificate {row.certificate} · Version {c.edition?.number ?? 1}
+        </p>
+      </div>
     </section>
   );
 }
