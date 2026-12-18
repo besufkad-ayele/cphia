@@ -711,11 +711,12 @@
 }
 
 @media (max-width: 899px) {
+  /* the screen's full width, so the whole continent shows at the Africa step */
   .v-05 .cw-svg {
-    left: 50%;
-    top: 62%;
-    width: 130vw;
-    height: 130vw;
+    left: 46%;
+    top: 61%;
+    width: 112vw;
+    height: 112vw;
   }
   .v-05 .cw-stick::before {
     background: linear-gradient(180deg, color-mix(in srgb, var(--forest-deep) 85%, transparent) 0%, color-mix(in srgb, var(--forest-deep) 40%, transparent) 55%, transparent 80%);
