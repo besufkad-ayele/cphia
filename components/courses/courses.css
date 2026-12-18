@@ -108,6 +108,24 @@
   color-scheme: dark;
   font-size: 0.875rem;
 }
+/* uploads read as a drop area with a real button, not a filled field */
+.training input[type='file'] {
+  border-style: dashed;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.training input[type='file']::file-selector-button {
+  margin-right: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.8rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
 .training button,
 .training summary,
 .training a {
