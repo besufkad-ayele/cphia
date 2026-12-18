@@ -59,7 +59,7 @@ export function BrandTransitionGate() {
     >
       <div className="grid place-items-center gap-4 px-6">
         <BrandLoader size="xl" label={pending.label} />
-        <p className="text-sm font-medium tracking-wide text-white/80">{pending.label}</p>
+        <p className="text-sm font-medium text-white/80">{pending.label}</p>
       </div>
     </div>
   );
