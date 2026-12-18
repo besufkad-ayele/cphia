@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
           registrationId: 'NOTICE',
           firstName: 'Volunteer',
           lastName: '',
-          sector: subject || 'CPHIA notice',
+          sector: subject || 'Ethiopia Volunteers notice',
         }).catch(() => false);
         // Reuse registration mailer as a simple delivery path; update recipient row.
         await supabase

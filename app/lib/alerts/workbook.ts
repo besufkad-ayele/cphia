@@ -35,7 +35,7 @@ export function populateWorkbook(book: Workbook, a: Analysis, f: Filters, practi
   const space = a.areas.find((g) => g.id === f.space)?.label;
   sheet(
     'Summary',
-    ['CPHIA · ' + (practice ? 'Practice' : 'Operations'), 'Value'],
+    ['Ethiopia Volunteers · ' + (practice ? 'Practice' : 'Operations'), 'Value'],
     [
       ['Generated EAT', eat(now)],
       ['From', f.from],

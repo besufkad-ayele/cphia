@@ -71,7 +71,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const adminById = new Map((admins.data ?? []).map((row) => [row.id, row]));
     const cohort = one(team.ops_cohorts as { name: string; code: string } | { name: string; code: string }[] | null);
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'CPHIA Volunteer Desk';
+    workbook.creator = 'Ethiopia Volunteers Desk';
     workbook.created = new Date();
 
     const summary = workbook.addWorksheet('Space');

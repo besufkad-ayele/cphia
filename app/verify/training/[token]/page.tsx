@@ -22,7 +22,7 @@ export default async function Verify({ params }: { params: Promise<{ token: stri
     <main className="min-h-screen bg-slate-950 text-white grid place-items-center p-6">
       <div className="absolute right-5 top-5"><ThemeToggle /></div>
       <article className="rounded-2xl bg-slate-900 p-8 space-y-4 max-w-lg">
-        <p>CPHIA · Training certificate</p>
+        <p>Ethiopia Volunteers · Training certificate</p>
         <h1 className={'text-3xl font-bold ' + (data.revoked ? 'text-red-300' : 'text-emerald-300')}>
           {data.revoked ? 'Certificate revoked' : 'Valid certificate'}
         </h1>

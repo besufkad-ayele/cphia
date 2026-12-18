@@ -31,7 +31,7 @@ export function InstallAppButton({
   const { ready, installed, canPrompt, ios, secure, install } = usePwaInstall();
   const [helpOpen, setHelpOpen] = useState(false);
   const text = label || (app === 'admin' ? 'Install desk app' : 'Install portal app');
-  const appName = app === 'admin' ? 'CPHIA Desk' : 'CPHIA Volunteer';
+  const appName = app === 'admin' ? 'Volunteers Desk' : 'Ethiopia Volunteers';
 
   if (!ready || installed) return null;
 

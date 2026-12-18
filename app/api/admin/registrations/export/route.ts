@@ -422,7 +422,7 @@ export async function GET(request: NextRequest) {
 
   if (format === 'xlsx') {
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'CPHIA Admin';
+    workbook.creator = 'Ethiopia Volunteers Desk';
     const sheet = workbook.addWorksheet(includeAttendance ? 'Volunteers + score' : 'Volunteers');
     sheet.addRow(mainHeaders);
     for (const row of identityRows) {

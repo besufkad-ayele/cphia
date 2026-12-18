@@ -1,4 +1,4 @@
-import { CphiaLogo } from '@/components/brand/cphia-logo';
+import { BrandLogo } from '@/components/brand/brand-logo';
 import './portal.css';
 import { PortalTracking } from '@/components/tracking/prompt';
 import { InstallProvider } from '@/components/pwa/use-pwa-install';
@@ -10,13 +10,13 @@ import { PortalTabs } from '@/components/courses/portal-tabs';
 import { InstallAppButton } from '@/components/pwa/install-app-button';
 
 export const metadata: Metadata = {
-  title: 'CPHIA Volunteer Portal',
+  title: 'Ethiopia Volunteers Portal',
   description: 'Volunteer portal for forms, deployment, and check-in.',
-  applicationName: 'CPHIA Volunteer',
+  applicationName: 'Ethiopia Volunteers',
   manifest: '/manifests/portal.webmanifest',
   appleWebApp: {
     capable: true,
-    title: 'CPHIA Volunteer',
+    title: 'Ethiopia Volunteers',
     statusBarStyle: 'black-translucent',
   },
   icons: {
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#edf5f4',
+  themeColor: '#edf5f1',
   width: 'device-width',
   initialScale: 1,
 };
@@ -46,7 +46,7 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
       <div className="mx-auto w-full min-w-0 max-w-3xl has-[.volunteer-home]:max-w-5xl px-4 py-5 lg:px-7 max-md:not-first:pb-[calc(9rem+env(safe-area-inset-bottom))]">
         <div className="mb-5 flex items-center justify-end gap-2">
           <div className="mr-auto flex min-w-0 items-center gap-2">
-            <CphiaLogo variant="mark" alt="CPHIA" className="size-10 shrink-0 object-contain" />
+            <BrandLogo variant="mark" tone="auto" alt="Ethiopia Volunteers" className="size-10 shrink-0 object-contain" />
             <span className="hidden text-sm font-semibold min-[450px]:inline">Volunteer portal</span>
           </div>
           <InstallAppButton

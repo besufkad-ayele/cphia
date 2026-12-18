@@ -4,13 +4,13 @@ import type { ReactNode } from 'react';
 import AdminLayoutClient from './admin-layout-client';
 
 export const metadata: Metadata = {
-  title: 'CPHIA Volunteer Desk',
+  title: 'Ethiopia Volunteers Desk',
   description: 'Operations desk for attendance, teams, volunteers, and floor control.',
-  applicationName: 'CPHIA Desk',
+  applicationName: 'Volunteers Desk',
   manifest: '/manifests/admin.webmanifest',
   appleWebApp: {
     capable: true,
-    title: 'CPHIA Desk',
+    title: 'Volunteers Desk',
     statusBarStyle: 'black-translucent',
   },
   icons: {
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#edf5f4',
+  themeColor: '#edf5f1',
   width: 'device-width',
   initialScale: 1,
 };

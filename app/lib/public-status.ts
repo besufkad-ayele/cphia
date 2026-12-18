@@ -144,7 +144,7 @@ export function supportMailto(options?: {
   const subject =
     options?.subject
     || (options?.registrationId
-      ? `CPHIA volunteer status · ${options.registrationId}`
+      ? `Ethiopia Volunteers status · ${options.registrationId}`
       : 'CPHIA 2026 volunteer application');
   const lines = [
     'Hello volunteer desk,',

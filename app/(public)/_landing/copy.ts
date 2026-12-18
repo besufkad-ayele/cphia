@@ -14,7 +14,7 @@ import {
  * when it is confirmed rather than writing it into a page. */
 
 export const platform = {
-  name: 'U-Report Volunteers',
+  name: 'Ethiopia Volunteers',
   tagline: 'Volunteer for Ethiopia',
   intro:
     'Register once, join a volunteer cohort for summits, conferences and community events in Addis Ababa, and check your status any time. Your shifts, check-ins and hours stay on record.',

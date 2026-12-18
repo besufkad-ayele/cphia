@@ -1,7 +1,7 @@
 {
   "id": "/portal",
-  "name": "CPHIA Volunteer Portal",
-  "short_name": "CPHIA Volunteer",
+  "name": "Ethiopia Volunteers Portal",
+  "short_name": "Volunteers",
   "description": "Volunteer portal for check-in, forms, and deployment.",
   "start_url": "/portal",
   "scope": "/portal",

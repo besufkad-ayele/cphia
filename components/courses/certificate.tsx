@@ -35,7 +35,7 @@ export function Certificate({ row, c, name }: { row: Enrollment; c: Curriculum; 
   return (
     <section className="panel stack certificate">
       <Award />
-      <small>CPHIA · Certificate of completion</small>
+      <small>Ethiopia Volunteers · Certificate of completion</small>
       <h2>{name}</h2>
       <p>Successfully completed</p>
       <h2>{c.title}</h2>

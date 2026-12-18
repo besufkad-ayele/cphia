@@ -1,7 +1,7 @@
 {
   "id": "/admin",
-  "name": "CPHIA Volunteer Desk",
-  "short_name": "CPHIA Desk",
+  "name": "Ethiopia Volunteers Desk",
+  "short_name": "Volunteer Desk",
   "description": "Operations desk for attendance, teams, and volunteers.",
   "start_url": "/admin",
   "scope": "/admin",

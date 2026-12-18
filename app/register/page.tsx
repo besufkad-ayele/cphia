@@ -447,7 +447,7 @@ function RegisterScreen() {
   const shareId = async () => {
     if (!submittedId) return;
     if (navigator.share) {
-      await navigator.share({ title: 'CPHIA Registration ID', text: submittedId });
+      await navigator.share({ title: 'Ethiopia Volunteers registration ID', text: submittedId });
     }
   };
 
