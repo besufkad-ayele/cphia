@@ -1196,3 +1196,39 @@ html:has(.v-05) {
 .v-05 .v-02 .nav .btn {
   border-radius: 999px;
 }
+
+/* ---------- the pinned scenes say which way to go: down, until the last step ---------- */
+.v-05 .keep-scrolling {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  margin-top: .75rem;
+  font-size: .875rem;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity .4s ease;
+}
+.v-05 .phone-col .keep-scrolling {
+  justify-content: center;
+  margin-top: .25rem;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+}
+.v-05 .cw .keep-scrolling {
+  color: color-mix(in srgb, var(--paper) 72%, transparent);
+}
+.v-05 .keep-scrolling[data-on="true"] {
+  opacity: 1;
+}
+.v-05 .keep-scrolling svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .v-05 .keep-scrolling[data-on="true"] svg {
+    animation: keep-scrolling-bob 1.6s ease-in-out infinite;
+  }
+}
+@keyframes keep-scrolling-bob {
+  0%, 100% { translate: 0 0 }
+  50% { translate: 0 4px }
+}

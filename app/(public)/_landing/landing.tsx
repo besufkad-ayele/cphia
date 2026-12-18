@@ -15,7 +15,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowRight, ArrowUpRight, CalendarCheck, Check, IdCard, Smartphone, Users } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CalendarCheck, Check, ChevronDown, IdCard, Smartphone, Users } from 'lucide-react';
 import { LandingLogo } from './LandingLogo';
 import { useLandingActions } from './content';
 import { highlights, platform, reasons, recentWork, roles, stats, uReport } from './copy';
@@ -570,10 +570,16 @@ export function Landing() {
         <div className="menu-scrim" aria-hidden="true" onClick={() => setMenuOpen(false)} />
         <div className="menu" id="v05-menu" aria-hidden={!menuOpen} inert={!menuOpen} onClick={closeOnLink}>
           <ul>
-            <li><a href="#roles">Roles</a></li>
-            <li><a href="#how">How it works</a></li>
-            <li><a href="#why">Why volunteer</a></li>
-            <li><a href="#work">Recent work</a></li>
+            {[
+              ['#roles', 'Roles'],
+              ['#how', 'How it works'],
+              ['#why', 'Why volunteer'],
+              ['#work', 'Recent work'],
+            ].map(([to, label]) => (
+              <li key={to}>
+                <a href={to}>{label} <ArrowRight aria-hidden strokeWidth={1.5} /></a>
+              </li>
+            ))}
           </ul>
           <div className="menu-ctas">
             {registrationOpen ? (
@@ -827,6 +833,9 @@ export function Landing() {
                         <i />
                       </button>
                     ))}
+                  </div>
+                  <div className="keep-scrolling" aria-hidden="true" data-on={!journeyPassed && step < STEPS.length}>
+                    Keep scrolling <ChevronDown strokeWidth={1.75} />
                   </div>
                 </div>
               </div>

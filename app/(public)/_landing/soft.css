@@ -137,8 +137,10 @@
 }
 .v-02.menu-open .menu{clip-path:inset(0 round 1.75rem);visibility:visible;transition:clip-path .38s var(--ease-editorial),visibility 0s}
 .v-02.menu-open .nav{color:var(--ink);background:var(--paper);box-shadow:none}
-.v-02 .menu li{overflow:hidden}
-.v-02 .menu li a{display:block;font-family:var(--serif);font-size:2.3rem;line-height:1.25;text-decoration:none;color:var(--forest);
+.v-02 .menu li{overflow:hidden;border-bottom:1px solid color-mix(in srgb,var(--forest) 14%,transparent)}
+/* each item is a full-width row with an arrow, so it reads as a link, not a heading */
+.v-02 .menu li a{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.85rem .25rem;
+  font-family:var(--serif);font-size:1.75rem;line-height:1.2;text-decoration:none;color:var(--forest);
   transform:translateY(100%);opacity:0;transition:transform .7s var(--ease-soft),opacity .7s var(--ease-soft)}
 .v-02 .menu li a:focus-visible{outline-offset:-4px}
 .v-02.menu-open .menu li a{transform:none;opacity:1}
@@ -146,7 +148,9 @@
 .v-02.menu-open .menu li:nth-child(3) a{transition-delay:.12s}
 .v-02.menu-open .menu li:nth-child(4) a{transition-delay:.18s}
 .v-02.menu-open .menu li:nth-child(5) a{transition-delay:.24s}
-.v-02 .menu-ctas{margin-top:2.5rem;display:flex;flex-wrap:wrap;align-items:center;gap:1.25rem 1.75rem}
+.v-02 .menu li a svg{flex:none;width:1.35rem;height:1.35rem;opacity:.55;transition:translate .3s var(--ease-soft),opacity .3s var(--ease-soft)}
+.v-02 .menu li a:active svg{translate:4px 0;opacity:1}
+.v-02 .menu-ctas{margin-top:2rem;display:flex;flex-wrap:wrap;align-items:center;gap:1.25rem 1.75rem}
 
 /* ---------- hero ---------- */
 .v-02 .hero{position:relative;min-height:100dvh;display:flex;align-items:flex-end;color:var(--paper);overflow:hidden;background:var(--forest-deep)}

@@ -9,6 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { ChevronDown } from 'lucide-react';
 import { levels } from './copy';
 import map from './map-dots.json';
 import { settleAfterPass } from './settle';
@@ -157,6 +158,9 @@ export function VolunteerWeb() {
                 <li key={s.name} className={i <= stage ? 'is-on' : undefined} />
               ))}
             </ol>
+            <div className="keep-scrolling" aria-hidden="true" data-on={!calm && stage < last}>
+              Keep scrolling <ChevronDown strokeWidth={1.75} />
+            </div>
 
           </div>
 
