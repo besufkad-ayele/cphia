@@ -7,6 +7,7 @@ import {
   watchedPercent,
   type Interval,
   mediaUrl,
+  youtubeId,
   online,
   percent,
   type Course,
@@ -121,7 +122,16 @@ export function Learner({
             Lesson {index + 1} of {c.lessons.length} · {lesson.kind}
           </small>
           <h2>{lesson.title}</h2>
-          {lesson.kind === 'Video' && (
+          {lesson.kind === 'Video' && !lesson.file && youtubeId(lesson.url) && (
+            <iframe
+              className="aspect-video w-full rounded-xl"
+              src={`https://www.youtube-nocookie.com/embed/${youtubeId(lesson.url)}?rel=0`}
+              title={lesson.title}
+              allow="encrypted-media; picture-in-picture; fullscreen"
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          )}
+          {lesson.kind === 'Video' && !(!lesson.file && youtubeId(lesson.url)) && (
             <>
               <video
                 className="w-full rounded-xl"

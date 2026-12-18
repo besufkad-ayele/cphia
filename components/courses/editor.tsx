@@ -11,7 +11,7 @@ import {
   MapPin,
   Settings2,
 } from 'lucide-react';
-import { mediaTypes, curriculum } from '@/app/lib/courses/model';
+import { mediaTypes, curriculum, youtubeId } from '@/app/lib/courses/model';
 import type { Course, Curriculum, Lesson, Workspace } from '@/app/lib/courses/model';
 import type { Send } from './courses';
 
@@ -471,7 +471,10 @@ export function Editor({
                         />
                       </label>
                     )}
-                    {l.kind === 'Video' && (
+                    {l.kind === 'Video' && !l.file && youtubeId(l.url) && (
+                      <small>Plays in YouTube's player. Viewing can't be tracked, so volunteers finish it with Mark lesson complete.</small>
+                    )}
+                    {l.kind === 'Video' && !(!l.file && youtubeId(l.url)) && (
                       <div className="pair">
                         <label>
                           Required viewing (%)

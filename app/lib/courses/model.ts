@@ -101,6 +101,12 @@ export const mediaTypes: Record<string, Record<string, string>> = {
   PDF: { 'application/pdf': 'pdf' },
   Image: { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' },
 };
+/** The video id of a YouTube link, or null. A YouTube lesson plays in YouTube's own
+ *  player, so how much of it was watched can't be measured. */
+export function youtubeId(url: string) {
+  const m = url.match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/);
+  return m ? m[1] : null;
+}
 export function mediaUrl(course: Course, lesson: Lesson, desk: boolean, download = false) {
   if (!lesson.file) return lesson.url;
   return (
@@ -408,7 +414,7 @@ export function advance(c: Curriculum, progress: Progress, input: TrainingAction
       const merged = mergePlayback([...(p.watched[l.id] ?? []), ...(input.ranges ?? [])]);
       if (merged.length > 512) throw Error('Play the video continuously to save progress.');
       p.watched[l.id] = merged;
-      if (input.action === 'finish' && watchedPercent(merged) < (l.requiredViewing ?? 0))
+      if (input.action === 'finish' && !(!l.file && youtubeId(l.url)) && watchedPercent(merged) < (l.requiredViewing ?? 0))
         throw Error('Watch at least ' + l.requiredViewing + '% of the video before completing this lesson.');
     }
     if (input.action === 'position' && l.kind === 'Video' && input.position !== undefined)
