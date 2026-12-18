@@ -1,42 +1,38 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import './workspace-theme.css';
-import { Inter, Roboto } from 'next/font/google';
+import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
 import { BrandTransitionGate } from '@/components/brand/brand-transition-gate';
 import { cn } from '@/lib/utils';
 import { Toaster } from '@/components/ui/sonner';
 
-const inter = Inter({
+/* the landing's faces, for every page: Plus Jakarta Sans for text, Fraunces for headings */
+const sans = Plus_Jakarta_Sans({
   subsets: ['latin'],
   variable: '--font-sans',
   display: 'swap',
 });
 
-const roboto = Roboto({
+const heading = Fraunces({
   subsets: ['latin'],
-  weight: ['400', '500', '700'],
   variable: '--font-heading',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'CPHIA Volunteer Registration',
-  description: 'CPHIA Facility Volunteer Training — registration is closed for this intake.',
-  icons: {
-    icon: '/cphia-africa-logo.png',
-    apple: '/cphia-2026-logo.png',
-  },
+  title: 'Ethiopia Volunteers',
+  description: 'Register once to volunteer at summits, conferences and community events in Addis Ababa, and check your status any time.',
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#186059',
+  themeColor: '#1a5e3a',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={cn('light font-sans', inter.variable, roboto.variable)}>
+    <html lang="en" suppressHydrationWarning className={cn('light font-sans', sans.variable, heading.variable)}>
       <head>
         {/* Restore the saved palette before the first frame, even on static routes. */}
         <script dangerouslySetInnerHTML={{ __html:

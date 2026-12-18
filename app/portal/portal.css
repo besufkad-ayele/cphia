@@ -1,14 +1,14 @@
 .portal-shell {
-  --portal-accent: #316b68;
-  --portal-tint: #deeeea;
+  --portal-accent: #316b4f;
+  --portal-tint: #deeee3;
   --portal-panel: #f9fcfb;
-  --portal-edge: #d4e4e3;
-  --portal-muted: #506971;
+  --portal-edge: #d4e4dc;
+  --portal-muted: #50716b;
 }
 
 html[data-workspace-theme="dark"] .portal-shell {
-  --portal-accent: #94ddcc;
-  --portal-tint: #203c3c;
+  --portal-accent: #94ddac;
+  --portal-tint: #203c30;
   --portal-panel: #151f28;
   --portal-edge: #2a3943;
   --portal-muted: #afbec9;
@@ -31,15 +31,15 @@ html[data-workspace-theme="dark"] .portal-shell {
 .volunteer-pass {
   background:
     repeating-radial-gradient(ellipse 12rem 17rem at 94% 125%, transparent 0 12px, #b8ebd61c 13px 14px),
-    linear-gradient(115deg, #143d40, #296960);
+    linear-gradient(115deg, #144030, #296944);
   color: #f6fcf9;
   border-radius: 1.5rem;
   padding: clamp(1rem, 3vw, 1.75rem);
   box-shadow: var(--mist-lift);
 }
-.volunteer-pass p { color: #c3e8df; }
+.volunteer-pass p { color: #c3e8cf; }
 .volunteer-pass p:first-child { color: #f2d996; }
-.volunteer-pass button { color: #edf9f6; }
+.volunteer-pass button { color: #edf9f1; }
 .volunteer-pass button:hover { background: #ffffff18; }
 .volunteer-pass img { height: auto; border-radius: .75rem; }
 
@@ -68,8 +68,8 @@ html[data-workspace-theme="dark"] .portal-shell {
 .volunteer-home dt { font-size: .8rem; margin-bottom: .2rem; }
 .volunteer-home dd { font-weight: 500; }
 .volunteer-home :is(label, li.border) { background: color-mix(in srgb, var(--portal-tint) 45%, transparent); }
-.volunteer-home button.bg-primary { background: #316b68; color: #f4fcfa; }
-.volunteer-home button.bg-primary:hover { background: #255956; }
+.volunteer-home button.bg-primary { background: #316b4f; color: #f4fcf7; }
+.volunteer-home button.bg-primary:hover { background: #25593f; }
 .volunteer-home progress { accent-color: var(--portal-accent); }
 .portal-action, .portal-tool {
   display: flex;
