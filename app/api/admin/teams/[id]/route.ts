@@ -70,9 +70,22 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const isScoped = isTeamScopedLead(gate.session);
     const isSuperAdmin = gate.session.role === 'super_admin';
 
+    let allowedRegistrationIds: Set<string> | null = null;
+    if (isScoped) {
+      const { data: scopedRows, error: scopedError } = await supabase
+        .from('leadership_scope')
+        .select('registration_id')
+        .eq('admin_id', gate.session.id)
+        .eq('team_id', id);
+      if (scopedError) return dbError(scopedError);
+      allowedRegistrationIds = new Set((scopedRows ?? []).map((row) => row.registration_id));
+    }
+
     return NextResponse.json({
       team,
-      members: (members.data ?? []).map((row) => {
+      members: (members.data ?? [])
+        .filter((row) => !allowedRegistrationIds || allowedRegistrationIds.has(row.registration_id))
+        .map((row) => {
         const person = Array.isArray(row.registrations) ? row.registrations[0] : row.registrations;
         const assignmentRole = (row as { assignment_role?: string }).assignment_role || 'primary';
         if (!person) {

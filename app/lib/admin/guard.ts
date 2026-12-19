@@ -17,8 +17,14 @@ export async function requireFeature(request: NextRequest, feature: FeatureKey) 
   return { ok: true as const, session };
 }
 
+const LEADERSHIP_CAPABILITIES = new Set<PermissionKey>([
+  'attendance.view',
+  'attendance.mark',
+  'attendance.submit',
+]);
+
 export async function requireCapability(request: NextRequest, capability: PermissionKey) {
-  const session = await verifyAdminSession(request);
+  const session = await verifyAdminSession(request, LEADERSHIP_CAPABILITIES.has(capability));
   if (!session) return { ok: false as const, error: unauthorized() };
   if (!hasCapability(session, capability)) {
     return { ok: false as const, error: NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 }) };

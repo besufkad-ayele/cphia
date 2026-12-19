@@ -104,7 +104,7 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const session = await verifyAdminSession(request);
+  const session = await verifyAdminSession(request, true);
   if (!session) return unauthorized();
   const canVolunteers = hasFeature(session, 'volunteers');
   const canAttendance = hasFeature(session, 'attendance');
@@ -119,6 +119,19 @@ export async function GET(
   try {
     const supabase = getSupabaseAdmin();
     const scopedTeamIds = await supervisedTeamIds(supabase, session);
+    if (scopedTeamIds) {
+      const { data: scoped, error: scopedError } = await supabase
+        .from('leadership_scope')
+        .select('registration_id')
+        .eq('admin_id', session.id)
+        .eq('registration_id', id)
+        .limit(1)
+        .maybeSingle();
+      if (scopedError) return dbError(scopedError);
+      if (!scoped) {
+        return NextResponse.json({ error: 'FORBIDDEN', message: 'Volunteer is not in your assigned roster.' }, { status: 403 });
+      }
+    }
 
     const { data: volunteer, error: volunteerError } = await supabase
       .from('registrations')

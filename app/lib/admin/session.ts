@@ -151,7 +151,5 @@ export function clearAdminCookie(response: NextResponse) {
 }
 
 export function unauthorized() {
-  const response = NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
-  clearAdminCookie(response);
-  return response;
+  return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
 }

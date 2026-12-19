@@ -56,7 +56,7 @@ function volunteerDisplayName(person: {
 }
 
 export async function GET(request: NextRequest) {
-  const session = await verifyAdminSession(request);
+  const session = await verifyAdminSession(request, true);
   if (!session) return unauthorized();
   const canAttendance = hasCapability(session, 'attendance.view') || hasFeature(session, 'attendance');
   const canForms = hasFeature(session, 'forms');
@@ -156,9 +156,22 @@ export async function GET(request: NextRequest) {
         .order('updated_at', { ascending: false });
       if (attendance.error) return dbError(attendance.error);
 
+      let allowedRegistrationIds: Set<string> | null = null;
+      if (isTeamScopedLead(session) && shift.team_id) {
+        const { data: scopedRows, error: scopedError } = await supabase
+          .from('leadership_scope')
+          .select('registration_id')
+          .eq('admin_id', session.id)
+          .eq('team_id', shift.team_id);
+        if (scopedError) return dbError(scopedError);
+        allowedRegistrationIds = new Set((scopedRows ?? []).map((r) => r.registration_id));
+      }
+
       const approvedRows = (attendance.data ?? []).filter((row) => {
         const person = Array.isArray(row.registrations) ? row.registrations[0] : row.registrations;
-        return person?.review_status === 'approved';
+        if (person?.review_status !== 'approved') return false;
+        if (allowedRegistrationIds && !allowedRegistrationIds.has(row.registration_id)) return false;
+        return true;
       });
 
       const isSuperAdmin = session.role === 'super_admin';
@@ -257,20 +270,21 @@ export async function GET(request: NextRequest) {
 
       if (scopedTeamIds) {
         if (scopedTeamIds.length) {
-          const { data: memberRows, error: memberError } = await supabase
-            .from('ops_team_members')
-            .select(
-              'registration_id, registrations(id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
-            )
+          const { data: scopedRows, error: scopedError } = await supabase
+            .from('leadership_scope')
+            .select('registration_id')
+            .eq('admin_id', session.id)
             .in('team_id', scopedTeamIds);
-          if (memberError) return dbError(memberError);
-          const seen = new Set<string>();
-          for (const row of memberRows ?? []) {
-            const person = Array.isArray(row.registrations) ? row.registrations[0] : row.registrations;
-            if (!person || person.review_status !== 'approved') continue;
-            if (seen.has(person.id as string)) continue;
-            seen.add(person.id as string);
-            pool.push(person as Record<string, unknown>);
+          if (scopedError) return dbError(scopedError);
+          const allowedIds = [...new Set((scopedRows ?? []).map((r) => r.registration_id).filter(Boolean))];
+          if (allowedIds.length) {
+            const { data: memberRows, error: memberError } = await supabase
+              .from('registrations')
+              .select('id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status')
+              .in('id', allowedIds)
+              .eq('review_status', 'approved');
+            if (memberError) return dbError(memberError);
+            pool = (memberRows ?? []) as Array<Record<string, unknown>>;
           }
         }
       } else {
@@ -417,19 +431,37 @@ export async function POST(request: NextRequest) {
 
     const registrationIds = [...new Set(marks.map((mark) => mark.registrationId))];
     if (shift.kind === 'ops' && shift.team_id) {
-      const { data: members, error: memberError } = await supabase
-        .from('ops_team_members')
-        .select('registration_id')
-        .eq('team_id', shift.team_id)
-        .in('registration_id', registrationIds);
-      if (memberError) return dbError(memberError);
-      const allowed = new Set((members ?? []).map((member) => member.registration_id));
-      const outsider = registrationIds.find((id) => !allowed.has(id));
-      if (outsider) {
-        return NextResponse.json(
-          { error: 'NOT_ON_TEAM', message: 'That volunteer is not on this floor team.' },
-          { status: 400 },
-        );
+      if (isTeamScopedLead(gate.session)) {
+        const { data: scoped, error: scopedError } = await supabase
+          .from('leadership_scope')
+          .select('registration_id')
+          .eq('admin_id', gate.session.id)
+          .eq('team_id', shift.team_id)
+          .in('registration_id', registrationIds);
+        if (scopedError) return dbError(scopedError);
+        const allowed = new Set((scoped ?? []).map((member) => member.registration_id));
+        const outsider = registrationIds.find((id) => !allowed.has(id));
+        if (outsider) {
+          return NextResponse.json(
+            { error: 'NOT_ON_TEAM', message: 'That volunteer is not in your assigned sector roster.' },
+            { status: 403 },
+          );
+        }
+      } else {
+        const { data: members, error: memberError } = await supabase
+          .from('ops_team_members')
+          .select('registration_id')
+          .eq('team_id', shift.team_id)
+          .in('registration_id', registrationIds);
+        if (memberError) return dbError(memberError);
+        const allowed = new Set((members ?? []).map((member) => member.registration_id));
+        const outsider = registrationIds.find((id) => !allowed.has(id));
+        if (outsider) {
+          return NextResponse.json(
+            { error: 'NOT_ON_TEAM', message: 'That volunteer is not on this floor team.' },
+            { status: 400 },
+          );
+        }
       }
     }
 

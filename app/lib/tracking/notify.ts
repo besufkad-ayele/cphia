@@ -63,9 +63,12 @@ export function notices(rows: Row[], now: number, allowed?: Set<string>) {
   }
   return tasks;
 }
-export async function deliver(task: ReturnType<typeof notices>[number], destination?: '/admin/alerts') {
+export async function deliver(
+  task: ReturnType<typeof notices>[number],
+  destination?: '/admin/alerts' | '/leadership?view=alerts' | '/leadership?tab=checks',
+) {
   const env = process.env,
-    path = destination ?? (task.person.startsWith('a:') ? '/admin/floor?tab=checks' : '/portal');
+    path = destination ?? (task.person.startsWith('a:') ? '/leadership?tab=checks' : '/portal');
   const scope = { view: 'device' as const, key: task.person, sent: ['tg' + task.id, 'push' + task.id] };
   // Reserve delivery before contacting providers. A retried transaction never sends twice.
   const { tm, sub } = await withTracking(scope, (store) => {

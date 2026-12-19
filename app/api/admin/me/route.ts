@@ -25,7 +25,7 @@ function isMissingSessionVersionColumn(error: { code?: string; message?: string 
 }
 
 export async function GET(request: NextRequest) {
-  const session = await verifyAdminSession(request);
+  const session = await verifyAdminSession(request, true);
   if (!session) return unauthorized();
 
   try {

@@ -6,8 +6,10 @@ import { hasCapability } from '@/app/lib/admin/permissions';
 import {
   assertSupervisorOwnsShift,
   canLeadMarkAttendance,
+  isTeamScopedLead,
 } from '@/app/lib/admin/team-scope';
 import { normalizeRegistrationId } from '@/app/lib/public-status';
+import { signVolunteerPhotoUrls } from '@/app/lib/storage/volunteer-photos';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -42,6 +44,12 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const shiftId = String(body.shiftId ?? '').trim();
   const rawCode = String(body.registrationId ?? body.code ?? '').trim();
+  const preview = body.preview === true;
+  const requestedStatusRaw = typeof body.status === 'string' ? body.status.toLowerCase().trim() : '';
+  const allowedStatuses = new Set(['present', 'late', 'excused', 'absent']);
+  const requestedStatus = allowedStatuses.has(requestedStatusRaw)
+    ? (requestedStatusRaw as 'present' | 'late' | 'excused' | 'absent')
+    : null;
   const embedded = rawCode.toUpperCase().match(/CPHIA-?26-?\d{6}/)?.[0];
   const registrationId = normalizeRegistrationId(embedded || rawCode);
   if (!shiftId || !registrationId) {
@@ -85,7 +93,7 @@ export async function POST(request: NextRequest) {
 
     const { data: volunteer, error: volunteerError } = await supabase
       .from('registrations')
-      .select('id, registration_id, first_name, middle_name, last_name, sector, review_status')
+      .select('id, registration_id, first_name, middle_name, last_name, sector, photo_path, review_status')
       .eq('registration_id', registrationId)
       .maybeSingle();
     if (volunteerError) return dbError(volunteerError);
@@ -100,18 +108,35 @@ export async function POST(request: NextRequest) {
     }
 
     if (shift.kind === 'ops' && shift.team_id) {
-      const { data: member, error: memberError } = await supabase
-        .from('ops_team_members')
-        .select('id')
-        .eq('team_id', shift.team_id)
-        .eq('registration_id', volunteer.id)
-        .maybeSingle();
-      if (memberError) return dbError(memberError);
-      if (!member) {
-        return NextResponse.json(
-          { error: 'NOT_ON_TEAM', message: 'That volunteer is not assigned to this space.' },
-          { status: 400 },
-        );
+      if (isTeamScopedLead(gate.session)) {
+        const { data: scoped, error: scopedError } = await supabase
+          .from('leadership_scope')
+          .select('registration_id')
+          .eq('admin_id', gate.session.id)
+          .eq('team_id', shift.team_id)
+          .eq('registration_id', volunteer.id)
+          .maybeSingle();
+        if (scopedError) return dbError(scopedError);
+        if (!scoped) {
+          return NextResponse.json(
+            { error: 'NOT_ON_TEAM', message: 'That volunteer is not in your assigned roster for this space.' },
+            { status: 403 },
+          );
+        }
+      } else {
+        const { data: member, error: memberError } = await supabase
+          .from('ops_team_members')
+          .select('id')
+          .eq('team_id', shift.team_id)
+          .eq('registration_id', volunteer.id)
+          .maybeSingle();
+        if (memberError) return dbError(memberError);
+        if (!member) {
+          return NextResponse.json(
+            { error: 'NOT_ON_TEAM', message: 'That volunteer is not assigned to this space.' },
+            { status: 400 },
+          );
+        }
       }
     }
 
@@ -122,7 +147,68 @@ export async function POST(request: NextRequest) {
       .eq('registration_id', volunteer.id)
       .maybeSingle();
     if (existingError) return dbError(existingError);
-    if (existing && (existing.status === 'present' || existing.status === 'late')) {
+
+    const personName = volunteerDisplayName(volunteer);
+    const suggestedStatus = isLate(shift) ? 'late' : 'present';
+
+    if (preview) {
+      let assignedSpace: string | undefined;
+      let captainName: string | undefined;
+      try {
+        const { data: teamMember } = await supabase
+          .from('ops_team_members')
+          .select('captain_lead_id, cover_lead_id, cover_until, ops_teams(name)')
+          .eq('registration_id', volunteer.id)
+          .limit(1)
+          .maybeSingle();
+        if (teamMember) {
+          const team = Array.isArray(teamMember.ops_teams) ? teamMember.ops_teams[0] : teamMember.ops_teams;
+          assignedSpace = team?.name || undefined;
+          const effectiveLeadId =
+            teamMember.cover_lead_id && teamMember.cover_until && Date.parse(teamMember.cover_until) > Date.now()
+              ? teamMember.cover_lead_id
+              : teamMember.captain_lead_id;
+          if (effectiveLeadId) {
+            const { data: cap } = await supabase
+              .from('ops_team_leads')
+              .select('admins(full_name, email)')
+              .eq('id', effectiveLeadId)
+              .maybeSingle();
+            const capAdmin = cap ? (Array.isArray(cap.admins) ? cap.admins[0] : cap.admins) : null;
+            captainName = capAdmin?.full_name || capAdmin?.email || undefined;
+          }
+        }
+      } catch {
+        // Non-fatal
+      }
+
+      const media = await signVolunteerPhotoUrls({
+        photoUrl: volunteer.photo_path,
+        ureportUrl: null,
+        fanPhotoUrl: null,
+        fanPhotoBackUrl: null,
+        secondIdPhotoUrl: null,
+        bankOwnerIdPhotoUrl: null,
+      });
+
+      return NextResponse.json({
+        ok: true,
+        preview: true,
+        suggestedStatus,
+        currentStatus: existing?.status || null,
+        person: {
+          id: volunteer.id,
+          registrationId: volunteer.registration_id,
+          name: personName,
+          sector: volunteer.sector,
+          photoUrl: media.photoUrl,
+          assignedSpace,
+          captainName,
+        },
+      });
+    }
+
+    if (!requestedStatus && existing && (existing.status === 'present' || existing.status === 'late')) {
       return NextResponse.json(
         {
           error: 'ALREADY_MARKED',
@@ -131,7 +217,7 @@ export async function POST(request: NextRequest) {
           person: {
             id: volunteer.id,
             registrationId: volunteer.registration_id,
-            name: volunteerDisplayName(volunteer),
+            name: personName,
             sector: volunteer.sector,
           },
         },
@@ -139,7 +225,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const status = isLate(shift) ? 'late' : 'present';
+    const status = requestedStatus ?? suggestedStatus;
     const now = new Date().toISOString();
     const { error: upsertError } = await supabase.from('ops_attendance').upsert(
       {
@@ -148,14 +234,13 @@ export async function POST(request: NextRequest) {
         status,
         notes: 'Scanned badge',
         marked_by: gate.session.id,
-        checked_in_at: now,
+        checked_in_at: status === 'present' || status === 'late' ? now : null,
         updated_at: now,
       },
       { onConflict: 'shift_id,registration_id' },
     );
     if (upsertError) return dbError(upsertError);
 
-    const personName = volunteerDisplayName(volunteer);
     await logActivity({
       actor: gate.session,
       action: 'attendance.scan',
