@@ -294,9 +294,9 @@ function AdminShellInner({
               onClick={() => setMenuOpen(true)}
             >
               <Menu className="size-4" />
-              <span className="hidden min-[420px]:inline">CPHIA desk</span><span className="sr-only min-[420px]:hidden">Menu</span>
+              <span className="max-w-24 truncate capitalize">{roleLabel}</span><span className="sr-only"> menu</span>
             </button>
-            <p className="hidden text-sm text-zinc-400 md:block">Volunteer desk</p>
+            <p className="hidden text-sm text-zinc-400 md:block">Volunteer desk · {roleLabel}</p>
             <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-3">
               {notice ? (
                 <p

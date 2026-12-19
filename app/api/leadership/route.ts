@@ -38,11 +38,19 @@ async function handle(request: NextRequest) {
   }
   const { data, error } = await db.rpc('lead_roster', { p_actor: s.id });
   if (error) return reply({ message: 'Roster unavailable. Ask an administrator to check migration 037.' }, 503);
+  const floor = hasFeature(s, 'floor');
+  const alerts = hasFeature(s, 'alerts');
+  const live = process.env.TRACKING_MODE === 'live';
+  const inbox = process.env.ALERT_CENTER === 'live' && process.env.TRACKING_MODE !== 'sample';
   return reply({
     name: s.fullName, role: s.roleKey, mark, submit, attendance,
     teams: attendance ? data : data.map((team: object) => ({ ...team, shifts: [] })),
-    alerts: hasFeature(s, 'alerts'), courses: hasFeature(s, 'courses'),
-    live: hasFeature(s, 'floor') && process.env.TRACKING_MODE === 'live',
+    alerts: alerts && inbox, courses: hasFeature(s, 'courses'),
+    live: floor && live,
+    liveReason: !floor ? 'Ask your administrator for Live Floor access on your leadership account.'
+      : !live ? 'Live tracking is off on this server. Ask your administrator to enable live tracking for this event.' : null,
+    alertReason: !alerts ? 'Ask your administrator for Alert Center access on your leadership account.'
+      : !inbox ? 'Live alerts are off on this server. Use the event’s designated contact channel for assistance.' : null,
   });
 }
 export { handle as GET, handle as POST };

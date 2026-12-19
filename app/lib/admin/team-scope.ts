@@ -128,3 +128,17 @@ export function isAssignableDeskRole(role: { key: string; permissions?: unknown 
   const permissions = Array.isArray(role.permissions) ? role.permissions : [];
   return permissions.length > 0;
 }
+
+// A placement must never silently turn a captain into a broad desk operator.
+// Keep super admins available to repair older mismatched placements.
+export async function captainRoleConflict(
+  db: SupabaseClient,
+  account: { id: string; role: string; roleKey: string },
+) {
+  if (account.role === 'super_admin' || isTeamLeadRole(account.roleKey)) return false;
+  const { data, error } = await db.from('ops_team_leads')
+    .select('team_id,ops_teams!inner(status)')
+    .eq('admin_id', account.id).eq('ops_teams.status', 'active').limit(1);
+  if (error || !data) throw new Error('Could not verify captain assignments');
+  return data.length > 0;
+}

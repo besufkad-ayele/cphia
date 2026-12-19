@@ -28,3 +28,34 @@ Courses, alerts and location tools require their respective permissions and conf
 With tsx and @electric-sql/pglite installed in the test environment, run
 `node --import tsx --test tests/leadership-api.test.ts tests/leadership-db.cjs`.
 The tests use a fictional transport and an isolated PostgreSQL database.
+
+## Diagnosing missing leadership tools
+
+The header shows the signed-in desk role. If a test captain sees the full volunteer
+directory, stop using that session. Have a super admin verify the account's role in
+Team. A captain placement in Operational Spaces and a Zone captain or Co-zone
+captain login are both required. Use a separate leadership login for anyone who
+also administers the desk. An active captain placement on a different ordinary
+desk role blocks access until corrected. Super admins retain recovery access.
+Sign out and back in after correcting a role. Never test by editing real registrations.
+
+My team, Live tracking, Alerts and Courses stay visible. A lock opens a setup
+message. Check the following in the approved test environment before activation.
+
+- Live tracking requires Live Floor access and TRACKING_MODE=live. Confirm
+  tracking storage and migrations 035 and 036 first. The sample desk has no
+  real leadership data. Check the shift time, attendance and location consent.
+  Captains see individually assigned volunteers. Supervisors see their current
+  team volunteers and the captains linked to them. A captain placement with no
+  corresponding roster assignment does not grant location visibility.
+- Alerts requires alerts.view, ALERT_CENTER=live and a non-sample tracking
+  environment. Verify migrations 033 and 034 and responder coverage first.
+  The red counter shows incoming alerts awaiting acknowledgment. A dash means
+  the service did not return a count. Never send test incidents to live responders.
+- Courses requires Courses access. Check the course audience and assignments.
+- For each unassigned volunteer, use Captain assignments & history under the
+  active operational space. A supervisor can see unassigned volunteers, but
+  captains cannot. Reload both sessions after changing an assignment.
+
+Changing server environment values requires a restart. Do not enable live
+services on shared data solely to test the navigation.

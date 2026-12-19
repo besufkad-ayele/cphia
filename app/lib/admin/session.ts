@@ -1,4 +1,4 @@
-import { isTeamScopedLead } from './team-scope';
+import { captainRoleConflict, isTeamScopedLead } from './team-scope';
 import { SignJWT, jwtVerify } from 'jose';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
@@ -108,6 +108,7 @@ export async function verifyAdminSession(request: NextRequest, allowLeadership =
     const liveVersion = normalizeSessionVersion(data.session_version);
     if (session.sessionVersion !== liveVersion) return null;
 
+    if (await captainRoleConflict(supabase, session)) return null;
     if (!(await isDeviceSessionActive(session.id, session.sessionId))) return null;
 
     return { ...session, sessionVersion: liveVersion };

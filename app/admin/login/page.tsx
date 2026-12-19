@@ -46,7 +46,9 @@ export default function AdminLoginPage() {
       return;
     }
     if (!response.ok || payload?.ok !== true) {
-      if (payload?.error === 'MISCONFIGURED') {
+      if (payload?.error === 'CAPTAIN_ROLE_CONFLICT') {
+        setError('Your desk role and captain assignment conflict. Ask a super admin to check your account in Team and Operational Spaces.');
+      } else if (payload?.error === 'MISCONFIGURED') {
         setError('Admin login is not configured.');
       } else if (response.status === 429) {
         setError(payload.message);

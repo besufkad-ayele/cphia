@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { GraduationCap, LogOut, MapPinned, Siren, Users } from 'lucide-react';
+import { GraduationCap, LockKeyhole, LogOut, MapPinned, Siren, Users } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { CphiaLogo } from '@/components/brand/cphia-logo';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,7 @@ type Team = {
 };
 type Desk = {
   name: string; role: string; teams: Team[]; mark: boolean; submit: boolean;
+  liveReason: string | null; alertReason: string | null;
   attendance: boolean; alerts: boolean; courses: boolean; live: boolean;
 };
 
@@ -84,19 +85,26 @@ function Workspace() {
   const view = params.get('view');
   // Discard cached learner/incident details when the roster changes during a session.
   const scopeKey = desk?.teams.map(t => [t.id, ...t.members.map(m => m.id + ':' + m.captain)].join(',')).join('|');
+  const liveTab = !view && params.has('tab');
+  const unavailable = !desk ? null :
+    liveTab && !desk.live ? { title: 'Live tracking', reason: desk.liveReason } :
+    view === 'alerts' && !desk.alerts ? { title: 'Alerts', reason: desk.alertReason } :
+    view === 'courses' && !desk.courses ? { title: 'Courses', reason: 'Ask your administrator for course access.' } : null;
   const items = [
     { label: 'My team', icon: Users, url: '/leadership', active: !view && !params.has('tab'), show: true },
-    { label: 'Live', icon: MapPinned, url: '/leadership?tab=map', active: params.has('tab'), show: desk?.live },
+    { label: 'Live tracking', icon: MapPinned, url: '/leadership?tab=map', active: liveTab, show: desk?.live },
     { label: 'Alerts', icon: Siren, url: '/leadership?view=alerts', active: view === 'alerts', show: desk?.alerts },
     { label: 'Courses', icon: GraduationCap, url: '/leadership?view=courses', active: view === 'courses', show: desk?.courses },
   ];
   const members = team?.members.filter(m => [m.name,m.code,m.sector,m.captain].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="portal-shell min-h-screen bg-[#101921] text-zinc-100 md:flex">
     <nav aria-label="Leadership" className="fixed inset-x-2 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 flex gap-1 rounded-2xl border border-white/10 bg-zinc-950 p-2 md:sticky md:inset-auto md:top-0 md:h-dvh md:w-40 md:shrink-0 md:flex-col md:rounded-none md:pt-6">
-      {items.filter(i => i.show).map(({label,icon:Icon,url,active}) =>
+      {items.map(({label,icon:Icon,url,active,show}) =>
         <Link key={url} href={href(url)} aria-current={active ? 'page' : undefined}
-          className="flex flex-1 flex-col items-center gap-2 rounded-xl p-2 text-xs aria-[current=page]:bg-[var(--portal-tint)] aria-[current=page]:text-[var(--portal-accent)] md:flex-none md:flex-row md:p-3 md:text-sm">
-          <Icon size={19} aria-hidden />{label}
+          className="flex min-w-0 flex-1 flex-col items-center gap-2 rounded-xl px-0.5 py-2 text-[11px] sm:text-xs aria-[current=page]:bg-[var(--portal-tint)] aria-[current=page]:text-[var(--portal-accent)] md:flex-none md:flex-row md:p-3 md:text-sm">
+          <span className="relative shrink-0"><Icon size={19} aria-hidden />
+            {desk && !show && <LockKeyhole aria-hidden size={13} className="absolute -right-2 -bottom-1 rounded bg-zinc-950" />}
+          </span>{label}{desk && !show && <span className="sr-only"> unavailable</span>}
         </Link>)}
     </nav>
     <main className="mx-auto w-full min-w-0 max-w-6xl px-4 pt-5 pb-32 sm:px-7">
@@ -107,15 +115,23 @@ function Workspace() {
           <h1 className="text-xl font-semibold">{desk?.name}</h1>
         </div>
         <ThemeToggle />
-        {desk?.alerts && <AlertIndicator />}
+        {desk?.alerts && <AlertIndicator leadership inboxOpen={view === 'alerts'} />}
         <a href="/api/admin/logout" className="flex min-h-11 items-center gap-2 text-sm" aria-label="Sign out"><LogOut size={18} /><span className="hidden sm:inline">Sign out</span></a>
       </header>
       {desk?.live && <LocationPrompt view="lead" />}
       {(loadError || error) && <p role="alert" className="mb-4 text-rose-300">{loadError || error} <button className="underline" onClick={() => { warn(''); void load(); }}>Refresh</button></p>}
       {!desk ? !loadError && 'Loading your assignments…' :
+        unavailable ? <section className="rounded-2xl border border-white/10 bg-black/25 p-5" role="status">
+          <h2 className="text-xl font-semibold">{unavailable.title} unavailable</h2>
+          <p className="my-4 text-sm">{unavailable.reason}</p>
+          <div className="flex items-center gap-4">
+            <Button onClick={() => void load()}>Check again</Button>
+            <Link href={href('/leadership')} className="underline">My team</Link>
+          </div>
+        </section> :
         view === 'alerts' && desk.alerts ? <AlertCenter key={scopeKey} desk practice={false} /> :
         view === 'courses' && desk.courses ? <Courses key={scopeKey} desk /> :
-        params.has('tab') && desk.live ? <TrackingDesk key={scopeKey} leadership>{null}</TrackingDesk> :
+        liveTab && desk.live ? <TrackingDesk key={scopeKey} leadership>{null}</TrackingDesk> :
         !team ? <section className="rounded-2xl border border-white/10 bg-black/25 p-6">
           <h2 className="text-xl font-semibold">No current assignments</h2>
           <p className="mt-2 text-sm text-zinc-400">Ask your administrator to assign your roster in Operational Spaces.</p>
@@ -144,6 +160,10 @@ function Workspace() {
               <dd className="text-xl font-semibold">{Object.values(shift.marks).filter(mark => mark === status).length}</dd>
             </div>)}
           </dl>}
+          {desk.role.includes('supervisor') && team.members.some(m => !m.captain) &&
+            <p className="mb-4 rounded-xl bg-[var(--portal-tint)] p-3 text-sm">
+              {team.members.filter(m => !m.captain).length} without a captain. Ask an administrator to assign them in Operational Spaces.
+            </p>}
           <input type="search" className={controlClass} aria-label="Search assigned volunteers" placeholder="Search by volunteer, ID, sector or captain" value={query} onChange={e => search(e.target.value)} />
           <ul className="mt-4 divide-y divide-white/10">{members?.map(m =>
             <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-4">

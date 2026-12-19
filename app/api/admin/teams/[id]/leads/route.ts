@@ -57,7 +57,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const { data: admin, error: adminError } = await supabase
       .from('admins')
-      .select('id, full_name, email, status, role_key')
+      .select('id, full_name, email, status, role_key, role')
       .eq('id', adminId)
       .eq('status', 'active')
       .maybeSingle();
@@ -66,6 +66,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: 'INVALID', message: 'Admin account not found.' }, { status: 400 });
     }
 
+    if (admin.role !== 'admin' || !isTeamLeadRole(admin.role_key || '')) {
+      return NextResponse.json({ error: 'ROLE_MISMATCH',
+        message: 'Choose a desk account with the Zone captain or Co-zone captain role.' }, { status: 400 });
+    }
     const { error } = await supabase.from('ops_team_leads').upsert(
       { team_id: teamId, admin_id: adminId, role },
       { onConflict: 'team_id,admin_id' },
@@ -100,6 +104,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   try {
     const supabase = getSupabaseAdmin();
+    const lead = await supabase.from('ops_team_leads')
+      .select('admin_id,admins!inner(role_key,role,status)').eq('team_id', teamId).eq('id', leadId)
+      .eq('admins.status', 'active').eq('admins.role', 'admin')
+      .in('admins.role_key', ['zone_captain','co_zone_captain']).maybeSingle();
+    if (lead.error) return dbError(lead.error);
+    if (!lead.data) return NextResponse.json({ error: 'ROLE_MISMATCH', message: 'Replace this assignment with an active captain account.' }, { status: 400 });
     const { error } = await supabase
       .from('ops_team_leads')
       .update({ role: roleRaw })

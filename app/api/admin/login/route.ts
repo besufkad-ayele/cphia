@@ -1,6 +1,6 @@
 import { loginLimit } from '@/app/lib/login-limit';
 import { limitedBody } from '@/app/lib/request-body';
-import { isTeamScopedLead } from '@/app/lib/admin/team-scope';
+import { captainRoleConflict, isTeamScopedLead } from '@/app/lib/admin/team-scope';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
@@ -49,6 +49,9 @@ export async function POST(request: NextRequest) {
     }
 
     const role = admin.role === 'super_admin' ? 'super_admin' : 'admin';
+    const roleKey = typeof admin.role_key === 'string' && admin.role_key ? admin.role_key : role;
+    if (await captainRoleConflict(supabase, { id: admin.id, role, roleKey }))
+      return NextResponse.json({ error: 'CAPTAIN_ROLE_CONFLICT' }, { status: 403 });
     const stored = cleanPermissions(admin.permissions);
     const sessionVersion =
       typeof admin.session_version === 'number' && Number.isFinite(admin.session_version)
@@ -61,7 +64,7 @@ export async function POST(request: NextRequest) {
       email: admin.email,
       role,
       fullName: admin.full_name || 'Admin',
-      roleKey: typeof admin.role_key === 'string' && admin.role_key ? admin.role_key : role,
+      roleKey,
       permissions: role === 'super_admin' ? defaultPermissions('super_admin') : stored,
       sessionVersion,
       sessionId: deviceSessionId,

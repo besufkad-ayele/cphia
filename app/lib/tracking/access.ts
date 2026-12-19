@@ -1,8 +1,9 @@
 import type { NextRequest } from 'next/server';
 import { verifyPortalSession } from '../portal/session';
 import { verifyAdminJwt, ADMIN_SESSION_COOKIE } from '../admin/session';
+import { cleanPermissions } from '../admin/permissions';
 import { assignmentIndex, assignments } from '../admin/leadership';
-import { isTeamScopedLead } from '../admin/team-scope';
+import { captainRoleConflict, isTeamScopedLead } from '../admin/team-scope';
 import { getSupabaseAdmin } from '../supabase/server';
 import { sample } from './store';
 
@@ -60,13 +61,16 @@ export async function access(req: NextRequest, view: string) {
     return null;
   const a = resolved.data;
   if (a.role !== session.role || (a.role_key || a.role) !== session.roleKey) return null;
+  if (await captainRoleConflict(db, session)) return null;
   const roster = isTeamScopedLead(session) ? await assignments(db, { admin_id: session.id }) : null;
   const teams = roster ? [...new Set(roster.map(r => r.team_id))] : null;
+  const permissions = cleanPermissions(a.permissions) as string[];
   const permit = (key: string) =>
-    a.role === 'super_admin' || (a.permissions?.includes('floor') && a.permissions.includes('floor.' + key));
+    a.role === 'super_admin' || (permissions.includes('floor') && permissions.includes('floor.' + key));
   const desk = view === 'desk';
 
-  if (desk && !permit('locations') && !(teams && a.permissions?.includes('floor'))) return null;
+  if (teams && !permissions.includes('floor')) return null;
+  if (desk && !teams && !permit('locations')) return null;
   return {
     person: 'a:' + session.id,
     assigned: roster ? assignmentIndex(roster) : null,

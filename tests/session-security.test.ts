@@ -16,12 +16,13 @@ test('admin permissions and tracked devices are rechecked on every request', asy
     session_version: 0,
   };
   const device = { id: randomUUID(), revoked_at: null as string | null };
-  let unavailable = false;
+  let unavailable = false, conflict = false;
   process.env.ADMIN_SESSION_SECRET = randomUUID();
   process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://localhost:54321';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'fictional';
   global.fetch = async (input) => {
     const name = new URL(input instanceof Request ? input.url : String(input)).pathname.split('/').pop();
+    if (name === 'ops_team_leads') return Response.json(conflict ? [{ team_id: 'demo' }] : []);
     if (name === 'admin_device_sessions')
       return unavailable ? Response.json({ message: 'offline' }, { status: 400 }) : Response.json([device]);
     if (name === 'admins' || name === 'verify_admin_login') return Response.json([admin]);
@@ -58,6 +59,12 @@ test('admin permissions and tracked devices are rechecked on every request', asy
     assert.equal((await routes.PATCH(request(), context)).status, 403);
     assert.equal((await routes.DELETE(request(), context)).status, 403);
     const create = await import('../app/api/admin/registrations/route');
+    conflict = true;
+    assert.equal((await create.GET(request())).status, 401);
+    const blocked = await login();
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.headers.get('set-cookie'), null);
+    conflict = false;
     assert.equal((await create.POST(request())).status, 403);
     const upload = await import('../app/api/admin/registrations/upload-intent/route');
     assert.equal((await upload.POST(request())).status, 403);
