@@ -59,3 +59,30 @@ message. Check the following in the approved test environment before activation.
 
 Changing server environment values requires a restart. Do not enable live
 services on shared data solely to test the navigation.
+
+## Zones, proposals and postings
+
+Zones stay in the Live Tracking store so boundaries and location checks commit together.
+Only active boundaries decide Inside and Outside. Proposals, inactive zones and captain
+postings never change a verdict, an escalation, attendance or a performance score.
+
+- Admins with Manage location checks create, edit, lock, switch off and remove zones
+  directly, for any active operational space, including spaces with no shift yet.
+- Supervisors propose new zones, or changes to existing zones, for spaces they supervise.
+  An admin approves or rejects each one.
+- Zone captains propose a posting (sub-zone) inside an active zone of a space where they
+  have assigned volunteers. The supervisor endorses it, then an admin approves it. Admins may
+  decide at either step. A posting ends with its chosen Addis Ababa day.
+- With an active posting, the captain sees "Off posting" for a volunteer whose last reading
+  is inside the space but outside the posting. Nobody else sees it.
+- Overlaps are warned, never blocked. A posting must sit inside its parent zone, and is
+  checked again at approval. Rejections need a reason, shown to the proposer.
+- Reviewers get an in-app count. Telegram and web push use the existing channels and send
+  only if the person linked one and the server has TRACKING_BOT_TOKEN or the VAPID keys.
+  Messages contain no names, places or coordinates.
+- Rejected, withdrawn, applied and expired entries leave the live store after seven days.
+  Migration 041 keeps every zone change permanently in `tracking_zone_history`. Until it is
+  applied, the desk shows the working history, which is pruned with the retention period.
+
+Tests: `node --import tsx --test tests/zones.test.ts tests/zones-live.test.ts` and, with
+@electric-sql/pglite installed, `node --test tests/zone-history-db.cjs`.

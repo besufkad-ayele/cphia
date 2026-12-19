@@ -38,12 +38,33 @@ async function handle(request: NextRequest) {
   }
   const { data, error } = await db.rpc('lead_roster', { p_actor: s.id });
   if (error) return reply({ message: 'Roster unavailable. Ask an administrator to check migration 037.' }, 503);
+  // Supervisors see every active captain placed in their spaces, including captains who
+  // have no volunteers assigned yet. Captains never receive this list.
+  const captains: Record<string, { name: string; role: string; assigned: number }[]> = {};
+  if (s.roleKey === 'supervisor' || s.roleKey === 'co_supervisor') {
+    const ids = (data as { id: string }[]).map((t) => t.id);
+    const leads = ids.length
+      ? await db.from('ops_team_leads').select('team_id,role,admins!inner(full_name,role_key,status)')
+          .in('team_id', ids).eq('admins.status', 'active').in('admins.role_key', ['zone_captain', 'co_zone_captain'])
+      : { data: [], error: null };
+    if (leads.error) return reply({ message: 'Captain list unavailable. Please retry.' }, 503);
+    for (const team of data as { id: string; members: { captain: string | null }[] | null }[]) {
+      captains[team.id] = (leads.data ?? [])
+        .filter((l) => l.team_id === team.id)
+        .map((l) => {
+          const admin = (Array.isArray(l.admins) ? l.admins[0] : l.admins) as { full_name: string | null } | null;
+          const name = admin?.full_name || 'Captain';
+          return { name, role: l.role, assigned: (team.members ?? []).filter((m) => m.captain === name).length };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+    }
+  }
   const floor = hasFeature(s, 'floor');
   const alerts = hasFeature(s, 'alerts');
   const live = process.env.TRACKING_MODE === 'live';
   const inbox = process.env.ALERT_CENTER === 'live' && process.env.TRACKING_MODE !== 'sample';
   return reply({
-    name: s.fullName, role: s.roleKey, mark, submit, attendance,
+    name: s.fullName, role: s.roleKey, mark, submit, attendance, captains,
     teams: attendance ? data : data.map((team: object) => ({ ...team, shifts: [] })),
     alerts: alerts && inbox, courses: hasFeature(s, 'courses'),
     live: floor && live,

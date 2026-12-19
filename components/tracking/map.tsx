@@ -7,7 +7,7 @@ import { zoneColor } from '@/app/lib/tracking/geometry';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-import { clock, colors, type Row, type Zone } from '@/app/lib/tracking/model';
+import { clock, colors, type BoardZone, type Row, type Zone } from '@/app/lib/tracking/model';
 import { AICC, demoPoint, venueName } from '@/app/lib/tracking/venue';
 import { Maximize, Minimize, LocateFixed, Layers, Pause, Play, X } from 'lucide-react';
 const mapButton = cn(
@@ -110,11 +110,12 @@ export default function MapView({
         const g = heat && !draw ? staffing.find(g => g.team === z.team) : undefined;
         const tint = !g || g.required === undefined ? undefined :
           g.gap ? '#ba4f4b' : g.inside < g.required ? '#ba8525' : '#318274';
+        const review = ['proposed', 'endorsed'].includes((z as BoardZone).state ?? '');
         const options = {
           color: tint ?? zoneColor(z),
-          weight: 2,
-          fillOpacity: tint ? 0.32 : 0.11,
-          dashArray: '6 5',
+          weight: z.kind === 'sub' ? 1.5 : 2,
+          fillOpacity: tint ? 0.32 : review ? 0.04 : z.kind === 'sub' ? 0.07 : 0.11,
+          dashArray: review ? '2 6' : z.kind === 'sub' ? '3 3' : '6 5',
           interactive: false,
         };
         const shape =
@@ -123,7 +124,7 @@ export default function MapView({
             : L.polygon(z.points, options);
         shape.addTo(group);
         const title = document.createElement('span');
-        title.textContent = z.name + (g && g.required !== undefined ? ' · Team ' + g.inside + '/' + g.required : '') + (z.locked ? ' · Locked' : '');
+        title.textContent = z.name + (g && g.required !== undefined ? ' · Team ' + g.inside + '/' + g.required : '') + (z.locked ? ' · Locked' : '') + (review ? ' · In review' : z.kind === 'sub' ? ' · Posting' : '');
         title.style.borderLeft = '4px solid ' + zoneColor(z);
         title.style.paddingLeft = '5px';
         if (z.name) shape.bindTooltip(title, { permanent: true, direction: 'top', className: 'area-label' });

@@ -21,13 +21,22 @@ test('Leadership login, roster, role gates and revocation use fresh assignments 
     const path = new URL(input instanceof Request ? input.url : String(input)).pathname.split('/').pop();
     switch (path) {
       case 'verify_admin_login': return Response.json([admin]);
-      case 'ops_team_leads': return Response.json([]);
+      case 'ops_team_leads': {
+        const url = new URL(input instanceof Request ? input.url : String(input));
+        // The supervisor's captain list. Role-conflict checks select team_id only.
+        if (!url.searchParams.get('select')?.includes('admins!inner')) return Response.json([]);
+        assert.equal(url.searchParams.get('team_id'), 'in.(' + team + ')');
+        return Response.json([
+          { team_id: team, role: 'zone_captain', admins: { full_name: 'Captain A' } },
+          { team_id: team, role: 'co_zone_captain', admins: { full_name: 'Captain B' } },
+        ]);
+      }
       case 'admins': return Response.json([admin]);
       case 'admin_device_sessions': return Response.json([{ id: 'device', revoked_at: null }]);
       case 'ops_activity_log': return Response.json(null);
       case 'lead_roster':
         assert.deepEqual(JSON.parse(String(init?.body)), { p_actor: id });
-        return Response.json(assigned ? [{ id: team, members: [{ id: person }], shifts: [{ id: shift }] }] : []);
+        return Response.json(assigned ? [{ id: team, members: [{ id: person, captain: 'Captain A' }], shifts: [{ id: shift }] }] : []);
       case 'lead_attendance':
         assert.equal(JSON.parse(String(init?.body)).p_actor, id);
         writes++;
@@ -65,6 +74,7 @@ test('Leadership login, roster, role gates and revocation use fresh assignments 
     process.env.ALERT_CENTER = 'live';
     const board = await (await GET(read())).json();
     assert.equal(board.teams[0].members[0].id, person);
+    assert.deepEqual(board.captains, {}, 'captains never receive the captain list');
     assert.equal(board.submit, false);
     assert.equal(board.live, false);
     assert.match(board.alertReason, /access/);
@@ -93,6 +103,10 @@ test('Leadership login, roster, role gates and revocation use fresh assignments 
     cookie = await signIn();
     const supervisor = await (await GET(read())).json();
     assert.ok(supervisor.alerts && supervisor.courses && supervisor.live);
+    assert.deepEqual(supervisor.captains[team], [
+      { name: 'Captain A', role: 'zone_captain', assigned: 1 },
+      { name: 'Captain B', role: 'co_zone_captain', assigned: 0 },
+    ]);
     assert.equal((await registrations.GET(read('/api/admin/registrations'))).status, 401);
     assert.equal((await send({ status: 'submit', shift, person: null })).status, 200);
     assert.equal(writes, 2);

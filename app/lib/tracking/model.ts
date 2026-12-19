@@ -10,6 +10,30 @@ export type Zone = {
   name: string;
   points: Point[];
   radius: number;
+  /** Missing on zones saved before review support: those are active boundaries. */
+  kind?: 'boundary' | 'sub';
+  status?: 'active' | 'inactive' | 'proposed' | 'endorsed' | 'rejected' | 'withdrawn' | 'approved';
+  /** Sub-zones sit inside this boundary of the same space. */
+  parent?: string;
+  /** Sub-zones: the captain ('a:' + admin id) whose volunteers get the posting indicator. */
+  captain?: string;
+  /** Addis Ababa calendar day a sub-zone applies to. */
+  day?: string;
+  /** Automatic expiry: the end of that day. */
+  expires?: number;
+  proposer?: string;
+  created?: number;
+  closed?: number;
+  /** A boundary proposal that would replace this zone's shape, at this version. */
+  replaces?: string;
+  replacesVersion?: number;
+  reviews?: { by: string; at: number; role: 'Supervisor' | 'Admin'; decision: 'endorsed' | 'approved' | 'rejected'; note?: string }[];
+};
+/** Zone as sent to the desk: the server says what this account may do with it. */
+export type BoardZone = Zone & {
+  state?: 'active' | 'inactive' | 'proposed' | 'endorsed' | 'rejected' | 'withdrawn' | 'approved' | 'expired';
+  step?: 'endorse' | 'approve';
+  mine?: boolean;
 };
 export type Role = 'Volunteer' | 'Zone captain' | 'Supervisor';
 export type Duty = 'On duty' | 'Break' | 'Authorized movement' | 'Reassigned' | 'Checked out';
@@ -81,6 +105,8 @@ export type Row = Member & {
   consent?: boolean;
   stream?: boolean;
   background?: boolean;
+  /** Captain view only: inside the space but outside the captain's sub-zones. */
+  posting?: 'Off posting';
 };
 export type TrailPoint = Fix & {member:string; received?:number; segment:number; result:Result};
 export type StaffingSample = {at:number; team:string; space:string; required?:number; inside:number; unknown:number; gap:number; extra:number; captain:boolean; venue:string};
@@ -94,8 +120,12 @@ export type Board = {
   seen?: string[];
   presets?: Record<string, string>[];
   rows: Row[];
-  zones: Zone[];
+  zones: BoardZone[];
   zoneChanges?: ZoneChange[];
+  /** Kind of zone this account may propose, if any. */
+  propose?: 'boundary' | 'sub' | null;
+  /** Proposals waiting for this account's decision. */
+  zoneReviews?: number;
   history: (Check & {
     stats?: Member['stats'];
     team: string; start:number; end:number;

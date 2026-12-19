@@ -18,6 +18,7 @@ import {
   type Board,
   type Row,
   type Zone,
+  type BoardZone,
 } from '@/app/lib/tracking/model';
 import { useBoard } from './client';
 import { Banner, controlClass, Field, PageHeader } from '@/components/admin/console';
@@ -28,6 +29,8 @@ import { cn } from '@/lib/utils';
 import 'leaflet/dist/leaflet.css';
 import './tracking.css';
 import { dimensions, validPolygon, zoneColor } from '@/app/lib/tracking/geometry';
+import { eventDay, overlapWarnings, within } from '@/app/lib/tracking/zones';
+import { ZonePanel } from './zone-panel';
 const outline = buttonVariants({ variant: 'outline', size: 'lg' });
 const primary = cn(buttonVariants(), 'h-11');
 const fieldLabels = {
@@ -180,6 +183,20 @@ function Panel({ tab }: { tab: string }) {
   const [draw, setDraw] = useState<Zone | null>(null),
     [polygon, setPolygon] = useState(false),
     [collapsed, toggle] = useState(false);
+  const [spaces, setSpaces] = useState<{ id: string; name: string }[]>([]);
+  const zoneTools = !!d && tab === 'Map' && (d.manage || !!d.propose);
+  useEffect(() => {
+    if (!zoneTools) return;
+    let active = true;
+    // Every active operational space this account may use, including ones with no shift yet.
+    fetch('/api/tracking?view=desk&spaces=1', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((x) => active && Array.isArray(x?.spaces) && setSpaces(x.spaces))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [zoneTools]);
   if (!d)
     return (
       <div className="py-8 text-zinc-300">
@@ -243,6 +260,19 @@ function Panel({ tab }: { tab: string }) {
   const invalidShape =
     draw &&
     (polygon ? !validPolygon(draw) : draw.points.length !== 1 || draw.radius < 10 || draw.radius > 20000);
+  const spaceNames = new Map([...d.rows.map((r) => [r.team, r.space] as const), ...spaces.map((x) => [x.id, x.name] as const)]);
+  const spaceChoices = spaces.length ? spaces : [...new Map(d.rows.map((r) => [r.team, { id: r.team, name: r.space }])).values()];
+  const liveZone = (z: BoardZone) => (z.state ?? 'active') === 'active';
+  const parents = (team: string) => d.zones.filter((z) => z.team === team && z.kind !== 'sub' && liveZone(z));
+  const proposing = !!draw && !d.manage;
+  const parentZone = draw?.parent ? d.zones.find((z) => z.id === draw.parent) : undefined;
+  const outsideParent = !!draw && d.propose === 'sub' && !!draw.points.length && !invalidShape && (!parentZone || !within(draw, parentZone));
+  const draftWarnings = draw && draw.points.length && !invalidShape ? overlapWarnings(draw, d.zones, d.now) : [];
+  const mapZones = d.zones.filter((z) => ['active', 'proposed', 'endorsed'].includes(z.state ?? 'active'));
+  const startZone = (team: string): Zone => {
+    const base = { team, name: '', radius: d.propose === 'sub' ? 25 : 70, points: [], id: '' };
+    return d.propose === 'sub' ? { ...base, kind: 'sub', parent: parents(team)[0]?.id, day: eventDay(d.now) } : base;
+  };
   const begin = (zone: Zone) => {
     setMessage('');
     setPolygon(zone.points.length >= 3);
@@ -415,6 +445,7 @@ function Panel({ tab }: { tab: string }) {
                             v && (
                               <div key={j} className="mt-2 break-words text-xs text-zinc-300">
                                 {j ? 'After' : 'Before'} · {v.name} · {v.team} ·{' '}
+                                {v.kind === 'sub' ? 'Captain posting' : 'Boundary'} · {v.status ?? 'active'} ·{' '}
                                 {v.locked ? 'Locked' : 'Unlocked'} · {zoneColor(v)} · {dimensions(v)}
                                 <br />
                                 {v.points.map((p) => p.lat.toFixed(6) + ', ' + p.lng.toFixed(6)).join(' / ')}
@@ -698,9 +729,17 @@ function Panel({ tab }: { tab: string }) {
                 <button className={outline} onClick={() => toggle(!collapsed)}>
                   {collapsed ? 'Show roster' : 'Hide roster'}
                 </button>
-                {d.manage && !draw && (
+                {(d.manage || d.propose) && !draw && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
+                    {!!d.zoneReviews && (
+                      <button
+                        className={outline}
+                        onClick={() => document.getElementById('zone-panel')?.scrollIntoView({ block: 'start' })}
+                      >
+                        Zone reviews ({d.zoneReviews})
+                      </button>
+                    )}
+                    {d.manage && <select
                       aria-label="Edit saved zone"
                       className={cn(controlClass, 'w-auto max-w-full')}
                       value=""
@@ -710,21 +749,24 @@ function Panel({ tab }: { tab: string }) {
                       }}
                     >
                       <option value="">Edit saved zone…</option>
-                      {d.zones.map((z) => (
+                      {d.zones.filter((z) => ['active', 'inactive'].includes(z.state ?? 'active')).map((z) => (
                         <option key={z.id} disabled={z.locked} value={z.id}>
                           {z.name}
                           {z.locked ? ' · Locked' : ''}
                         </option>
                       ))}
-                    </select>
+                    </select>}
                     <button
                       className={outline}
-                      disabled={!rows.length}
-                      onClick={() =>
-                        begin({ team: (chosen || rows[0]).team, name: '', radius: 70, points: [], id: '' })
-                      }
+                      disabled={!spaceChoices.length || (d.propose === 'sub' && !spaceChoices.some((x) => parents(x.id).length))}
+                      title={d.propose === 'sub' && !spaceChoices.some((x) => parents(x.id).length) ? 'Your space needs an active zone first.' : undefined}
+                      onClick={() => {
+                        const team = (chosen && spaceNames.has(chosen.team) ? chosen.team : undefined) ??
+                          (d.propose === 'sub' ? spaceChoices.find((x) => parents(x.id).length)?.id : spaceChoices[0]?.id);
+                        if (team) begin(startZone(team));
+                      }}
                     >
-                      Draw zone
+                      {d.manage ? 'Draw zone' : d.propose === 'sub' ? 'Propose a posting' : 'Propose a zone'}
                     </button>
                   </div>
                 )}
@@ -732,7 +774,18 @@ function Panel({ tab }: { tab: string }) {
               {draw && (
                 <Card id="zone-form" className="scroll-mt-20">
                   <CardHeader>
-                    <CardTitle>{draw.id ? 'Edit zone' : 'New zone'} · Preview</CardTitle>
+                    <CardTitle>
+                      {proposing
+                        ? d.propose === 'sub'
+                          ? 'Propose a captain posting'
+                          : draw.replaces
+                            ? 'Propose a change · ' + (d.zones.find((z) => z.id === draw.replaces)?.name ?? '')
+                            : 'Propose a zone'
+                        : draw.id
+                          ? 'Edit zone'
+                          : 'New zone'}{' '}
+                      · Preview
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="flex flex-wrap items-center gap-2">
                     <label className="flex items-center gap-2">
@@ -748,17 +801,48 @@ function Panel({ tab }: { tab: string }) {
                       className={cn(controlClass, 'w-auto max-w-full')}
                       aria-label="Zone team"
                       value={draw.team}
-                      onChange={(e) => setDraw({ ...draw, team: e.target.value })}
+                      disabled={!!draw.replaces}
+                      onChange={(e) =>
+                        setDraw({ ...draw, team: e.target.value, parent: d.propose === 'sub' ? parents(e.target.value)[0]?.id : draw.parent })
+                      }
                     >
-                      {!d.rows.some((r) => r.team === draw.team) && (
+                      {!spaceChoices.some((x) => x.id === draw.team) && (
                         <option value={draw.team}>Inactive team</option>
                       )}
-                      {[...new Map(d.rows.map((r) => [r.team, r.space]))].map(([id, name]) => (
-                        <option key={id} value={id}>
-                          {name}
-                        </option>
-                      ))}
+                      {spaceChoices
+                        .filter((x) => d.propose !== 'sub' || parents(x.id).length)
+                        .map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.name}
+                          </option>
+                        ))}
                     </select>
+                    {d.propose === 'sub' && !d.manage && (
+                      <>
+                        <select
+                          className={cn(controlClass, 'w-auto max-w-full')}
+                          aria-label="Inside zone"
+                          value={draw.parent ?? ''}
+                          onChange={(e) => setDraw({ ...draw, parent: e.target.value })}
+                        >
+                          {parents(draw.team).map((z) => (
+                            <option key={z.id} value={z.id}>
+                              Inside {z.name}
+                            </option>
+                          ))}
+                        </select>
+                        <label className="flex items-center gap-2">
+                          Day
+                          <input
+                            type="date"
+                            className={cn(controlClass, 'w-auto')}
+                            min={eventDay(d.now)}
+                            value={draw.day ?? eventDay(d.now)}
+                            onChange={(e) => setDraw({ ...draw, day: e.target.value })}
+                          />
+                        </label>
+                      </>
+                    )}
                     <input
                       className={cn(controlClass, 'w-auto max-w-full')}
                       aria-label="Zone name"
@@ -816,12 +900,20 @@ function Panel({ tab }: { tab: string }) {
                     )}
                     <button
                       className={primary}
-                      disabled={busy || !draw.name.trim() || !!invalidShape}
+                      disabled={busy || !draw.name.trim() || !!invalidShape || outsideParent}
                       onClick={async () => {
-                        if (await send({ action: 'zone', zone: draw })) setDraw(null);
+                        const zone = proposing
+                          ? {
+                              name: draw.name, team: draw.team, points: draw.points, radius: draw.radius, color: draw.color,
+                              parent: d.propose === 'sub' ? draw.parent : undefined,
+                              day: d.propose === 'sub' ? draw.day : undefined,
+                              replaces: draw.replaces,
+                            }
+                          : draw;
+                        if (await send({ action: proposing ? 'proposeZone' : 'zone', zone })) setDraw(null);
                       }}
                     >
-                      Save zone
+                      {proposing ? 'Submit for review' : 'Save zone'}
                     </button>
                     <button
                       className={outline}
@@ -838,8 +930,18 @@ function Panel({ tab }: { tab: string }) {
                       {polygon
                         ? 'Click to append a corner, drag a number to move it or tap + to split an edge. Use 3–100 corners.'
                         : 'Click the map to set the center or drag ↔ to resize (10–20,000 m).'}{' '}
-                      Saved changes apply to future readings.
+                      {proposing
+                        ? d.propose === 'sub'
+                          ? 'Your supervisor reviews it, then an administrator approves it. It ends with the chosen day and only adds an Off posting marker for your volunteers.'
+                          : 'An administrator reviews it. Nothing changes until it is approved.'
+                        : 'Saved changes apply to future readings.'}
                     </small>
+                    {outsideParent && (
+                      <p className="text-rose-300">Keep the posting inside {parentZone?.name ?? 'its zone'}.</p>
+                    )}
+                    {draftWarnings.length > 0 && (
+                      <p className="text-amber-200">⚠ Overlaps {draftWarnings.map((z) => z.name).join(', ')}. You can still submit.</p>
+                    )}
                     {invalidShape && polygon && draw.points.length >= 3 && (
                       <p className="text-rose-300">
                         Separate overlapping corners and uncross edges before saving.
@@ -862,7 +964,7 @@ function Panel({ tab }: { tab: string }) {
                   onRequest={d.request && !busy ? (r) => request([r]) : undefined}
                   groups={coverage(d.rows, d.targets ?? {}, d.now, d.settings)}
                   rows={rows}
-                  zones={d.zones}
+                  zones={mapZones}
                   selected={selected}
                   onSelect={select}
                   draw={draw}
@@ -887,7 +989,10 @@ function Panel({ tab }: { tab: string }) {
                             {r.role} · {r.space}
                           </small>
                           <span className="flex justify-between text-xs text-zinc-300">
-                            {badge(r.status)}
+                            <span>
+                              {badge(r.status)}
+                              {r.posting && <span className="ml-1 rounded bg-amber-400/15 px-1.5 py-0.5 text-amber-200">{r.posting}</span>}
+                            </span>
                             {r.last?.fix ? clock(r.last.fix.captured) : '—'}
                           </span>
                         </button>
@@ -903,60 +1008,22 @@ function Panel({ tab }: { tab: string }) {
                 ))}
                 {badge('Unavailable')}
               </div>
-              {d.manage && (
-                <Card>
-                  <details className="px-4" open>
-                    <summary className="cursor-pointer font-medium">
-                      Assigned boundaries ({d.zones.length})
-                    </summary>
-                    {d.zones.map((z) => (
-                      <div
-                        key={z.id}
-                        className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3"
-                      >
-                        <div className="border-l-4 pl-3" style={{ borderColor: zoneColor(z) }}>
-                          <b>{z.name}</b> · {d.rows.find((r) => r.team === z.team)?.space || 'Inactive team'}
-                          {z.locked ? ' · Locked' : ''}
-                          <small>{dimensions(z)}</small>
-                        </div>
-                        <div className="flex gap-2">
-                          <button
-                            className={outline}
-                            disabled={busy || !!draw || z.locked}
-                            onClick={() => begin(z)}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            className={outline}
-                            disabled={busy || !!draw}
-                            onClick={() =>
-                              void send({
-                                action: 'lockZone',
-                                zoneId: z.id,
-                                version: z.version ?? 0,
-                                locked: !z.locked,
-                              })
-                            }
-                          >
-                            {z.locked ? 'Unlock' : 'Lock'}
-                          </button>
-                          <button
-                            className={outline}
-                            disabled={busy || !!draw || z.locked}
-                            onClick={() => {
-                              if (confirm('Remove ' + z.name + '?'))
-                                void send({ action: 'deleteZone', zoneId: z.id, version: z.version ?? 0 });
-                            }}
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </details>
-                </Card>
-              )}
+              <div id="zone-panel" className="grid scroll-mt-20 gap-4">
+                <ZonePanel
+                  d={d}
+                  send={send}
+                  busy={busy}
+                  editing={!!draw}
+                  spaces={spaceNames}
+                  onEdit={begin}
+                  onChange={(z) =>
+                    begin({
+                      team: z.team, name: z.name, points: z.points, radius: z.radius, color: z.color,
+                      id: '', replaces: z.id,
+                    })
+                  }
+                />
+              </div>
             </>
           )}
           {tab === 'Location checks' && (

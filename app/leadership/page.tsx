@@ -27,6 +27,7 @@ type Team = {
 type Desk = {
   name: string; role: string; teams: Team[]; mark: boolean; submit: boolean;
   liveReason: string | null; alertReason: string | null;
+  captains?: Record<string, { name: string; role: string; assigned: number }[]>;
   attendance: boolean; alerts: boolean; courses: boolean; live: boolean;
 };
 
@@ -160,6 +161,15 @@ function Workspace() {
               <dd className="text-xl font-semibold">{Object.values(shift.marks).filter(mark => mark === status).length}</dd>
             </div>)}
           </dl>}
+          {desk.role.includes('supervisor') && desk.captains && <details className="mb-4 rounded-xl border border-white/10 p-3 text-sm" open>
+            <summary className="cursor-pointer font-semibold">My captains · {(desk.captains[team.id] ?? []).length}</summary>
+            {!(desk.captains[team.id] ?? []).length && <p className="mt-2 text-zinc-400">No captains placed in this space. Ask an administrator to add them in Operational Spaces.</p>}
+            <ul className="mt-2 divide-y divide-white/10">{(desk.captains[team.id] ?? []).map((c, i) =>
+              <li key={i} className="flex flex-wrap justify-between gap-2 py-2">
+                <span>{c.name} <span className="text-zinc-400">· {c.role === 'co_zone_captain' ? 'Co-zone captain' : 'Zone captain'}</span></span>
+                <span className={c.assigned ? 'text-zinc-300' : 'text-amber-200'}>{c.assigned ? c.assigned + ' assigned' : 'No volunteers assigned'}</span>
+              </li>)}</ul>
+          </details>}
           {desk.role.includes('supervisor') && team.members.some(m => !m.captain) &&
             <p className="mb-4 rounded-xl bg-[var(--portal-tint)] p-3 text-sm">
               {team.members.filter(m => !m.captain).length} without a captain. Ask an administrator to assign them in Operational Spaces.

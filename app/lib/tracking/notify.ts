@@ -63,13 +63,17 @@ export function notices(rows: Row[], now: number, allowed?: Set<string>) {
   }
   return tasks;
 }
-export async function deliver(task: ReturnType<typeof notices>[number], destination?: '/admin/alerts') {
+export async function deliver(
+  task: ReturnType<typeof notices>[number],
+  destination?: '/admin/alerts' | '/leadership?tab=map' | '/admin/floor?tab=map',
+) {
   const env = process.env,
     path = destination ?? (task.person.startsWith('a:') ? '/admin/floor?tab=checks' : '/portal');
   const scope = { view: 'device' as const, key: task.person, sent: ['tg' + task.id, 'push' + task.id] };
   // Reserve delivery before contacting providers. A retried transaction never sends twice.
   const { tm, sub } = await withTracking(scope, (store) => {
-    const allowed = !destination || !!store.get('incident-opt-in', task.person);
+    // Incident notices need an explicit opt-in. Other destinations follow the linked channels.
+    const allowed = destination !== '/admin/alerts' || !!store.get('incident-opt-in', task.person);
     const tm =
       allowed &&
       env.TRACKING_BOT_TOKEN &&

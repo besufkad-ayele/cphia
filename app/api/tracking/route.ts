@@ -2,10 +2,12 @@ import { issueCode } from '@/app/lib/tracking/mobile';
 import { floorIssues } from '@/app/lib/tracking/automation';
 import { alertKey, needsAttention } from '@/app/lib/tracking/model';
 import { venueName, teamCenter } from '@/app/lib/tracking/venue';
-import { validPolygon, zoneColor } from '@/app/lib/tracking/geometry';
+import { zoneAction, zoneActions, type ZoneNotice } from '@/app/lib/tracking/zone-actions';
+import { activeSpaces, sendZoneNotices, zoneHistory } from '@/app/lib/tracking/zone-notify';
+import { offPosting, proposalKind, reviewQueue, reviewStep, visibleZone, zoneState, type ZoneActor } from '@/app/lib/tracking/zones';
 import type { ZoneChange, StaffingSample } from '@/app/lib/tracking/model';
 import { participantPoint, foregroundInterval } from '@/app/lib/tracking/venue';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { access } from '@/app/lib/tracking/access';
@@ -50,21 +52,6 @@ const settings = z
       s.grace < s.captain && s.captain < s.supervisor &&
       s.first < s.second && s.second < s.deadline && s.deadline < s.escalation && s.escalation < s.interval,
   );
-const zone = z.object({
-  id: z.string().max(128).optional(),
-  version: z.number().int().nonnegative().default(0),
-  color: z
-    .string()
-    .regex(/^#[0-9a-f]{6}$/i)
-    .optional(),
-  name: z.string().trim().min(1).max(64),
-  team: z.string(),
-  points: z
-    .array(point)
-    .max(100)
-    .refine((p) => p.length === 1 || p.length >= 3),
-  radius: z.number().min(10).max(20000),
-});
 const reply = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
 async function handle(req: NextRequest) {
@@ -102,7 +89,18 @@ async function handle(req: NextRequest) {
     }
     const full =
       view === 'desk' && (req.nextUrl.searchParams.get('history') === '1' || body.action === 'review');
-    return await withTracking({ view: full ? 'history' : 'board', key: who.person }, async (store) => {
+    const actor: ZoneActor = { person: who.person, teams: who.teams, captain: who.captain, manage: who.manage };
+    const zoneWrite = req.method === 'POST' && view === 'desk' && zoneActions.includes(String(body.action));
+    const spaceList = req.method === 'GET' && view === 'desk' && req.nextUrl.searchParams.get('spaces') === '1';
+    // Zones can be prepared for any active operational space, before its shifts start.
+    const liveSpaces = !sample && (zoneWrite || spaceList) ? await activeSpaces(who.teams) : null;
+    const permanent =
+      !sample && who.manage && view === 'desk' && req.nextUrl.searchParams.get('history') === '1'
+        ? await zoneHistory()
+        : null;
+    let outbox: ZoneNotice[] = [];
+    const response = await withTracking({ view: full ? 'history' : 'board', key: who.person }, async (store) => {
+      outbox = [];
       await syncRoster(store, Date.now(), req.method === 'POST');
       return store.transaction(() => {
         const now = Date.now(),
@@ -253,49 +251,15 @@ async function handle(req: NextRequest) {
           }
           if (action === 'settings' && who.manage)
             store.put('config', 'settings', settings.parse(body.settings));
-          else if (['zone', 'deleteZone', 'lockZone'].includes(action) && who.manage) {
-            const draft = action === 'zone' ? zone.parse(body.zone) : undefined;
-            const key = draft ? draft.id : z.string().min(1).parse(body.zoneId);
-            const before = key ? store.get<Zone>('zone', key) : undefined;
-            if (key && (!before || (before.version ?? 0) !== (draft ? draft.version : body.version)))
-              return reply(
-                { message: 'This zone changed. Cancel and reopen it to get the latest version.' },
-                409,
-              );
-            if (before?.locked && action !== 'lockZone')
-              return reply({ message: 'Unlock this zone before changing it.' }, 409);
-            const id = key || randomUUID(),
-              version = (before?.version ?? 0) + 1;
-            let after: Zone | undefined;
-            if (draft) {
-              if (draft.team !== before?.team && !rows.some((r) => r.team === draft.team)) return denied();
-              if (draft.points.length > 1 && !validPolygon({ ...draft, id }))
-                return reply({ message: 'Use distinct corners without crossing edges.' }, 400);
-              after = { ...draft, id, version, locked: false };
-              after.color = zoneColor(after);
-            } else if (action === 'lockZone' && before) {
-              after = { ...before, locked: z.boolean().parse(body.locked), version };
-            }
-            const change: ZoneChange = {
-              actor: who.person,
-              at: now,
-              before,
-              after,
-              action: !after
-                ? 'Removed'
-                : !before
-                  ? 'Created'
-                  : draft
-                    ? 'Edited'
-                    : after.locked
-                      ? 'Locked'
-                      : 'Unlocked',
-            };
-            if (after) store.put('zone', id, after);
-            else store.remove('zone', id);
-            store.put('zoneChange', randomUUID(), change);
-            store.audit(who.person, action, id);
-            return reply({ ok: true, message: change.action + ' zone · ' + (after ?? before)!.name });
+          else if (zoneWrite) {
+            const spaces =
+              liveSpaces ??
+              [...new Map(store.members().map((r) => [r.team, r.space]))]
+                .filter(([id]) => !who.teams || who.teams.includes(id))
+                .map(([id, name]) => ({ id, name }));
+            const result = zoneAction(store, actor, action, body, now, new Set(spaces.map((x) => x.id)));
+            outbox = result.notices;
+            return reply(result.body, result.status);
           } else if (
             action === 'duty' &&
             m &&
@@ -420,6 +384,15 @@ async function handle(req: NextRequest) {
           );
           return reply({ ok: true });
         }
+        if (spaceList)
+          return reply({
+            spaces:
+              liveSpaces ??
+              [...new Map(store.members().map((r) => [r.team, r.space]))]
+                .filter(([id]) => !who.teams || who.teams.includes(id))
+                .map(([id, name]) => ({ id, name })),
+            propose: proposalKind(actor),
+          });
         const history = desk && req.nextUrl.searchParams.get('history') === '1';
         const members = store.members().filter(visible);
         const byId = new Map(members.map((r) => [r.id, r]));
@@ -453,9 +426,23 @@ async function handle(req: NextRequest) {
               .sort((a, b) => b.due - a.due)
           : [];
         if (desk) store.audit(who.person, history ? 'history' : 'map', who.teams?.join(',') ?? 'all');
+        const allZones = store.all<Zone>('zone');
         const zones = desk
-          ? store.all<Zone>('zone').filter((z) => !who.teams || who.teams.includes(z.team))
+          ? allZones
+              .filter((z) => visibleZone(actor, z, now))
+              .map((z) => ({
+                ...z,
+                state: zoneState(z, now),
+                step: reviewStep(actor, z, now) ?? undefined,
+                mine: z.proposer === who.person || undefined,
+              }))
           : [];
+        // Captains see an amber indicator for volunteers away from their posting. It never
+        // changes a verdict, an escalation, attendance or a performance score.
+        if (desk && who.captain)
+          for (const r of rows)
+            if (r.role === 'Volunteer' && r.last?.fix && offPosting(r.last.fix, allZones, r.team, who.person, now))
+              r.posting = 'Off posting';
         return reply({
           now,
           alerts,
@@ -472,8 +459,10 @@ async function handle(req: NextRequest) {
             .sort((a,b)=>a.at-b.at) : undefined,
           zoneChanges:
             history && who.manage
-              ? store.all<ZoneChange>('zoneChange').sort((a, b) => b.at - a.at)
+              ? (permanent ?? store.all<ZoneChange>('zoneChange').sort((a, b) => b.at - a.at))
               : undefined,
+          propose: desk ? proposalKind(actor) : undefined,
+          zoneReviews: desk ? reviewQueue(actor, allZones, now).length : undefined,
           targets: desk ? targets : undefined,
           mobileEnabled: !desk && !sample && process.env.TRACKING_MOBILE === 'enabled',
           settings: store.settings(),
@@ -491,6 +480,16 @@ async function handle(req: NextRequest) {
         });
       });
     });
+    if (outbox.length && !sample && response.status === 200) {
+      const notices = outbox;
+      // Send after the response so a slow provider never delays the desk.
+      try {
+        after(() => sendZoneNotices(notices, who.person));
+      } catch {
+        await sendZoneNotices(notices, who.person);
+      }
+    }
+    return response;
   } catch (err) {
     if (err instanceof z.ZodError)
       return reply({ message: 'Check the boundaries, values and timing order.' }, 400);
