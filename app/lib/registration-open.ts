@@ -93,7 +93,11 @@ export async function getRegistrationOpen(options?: {
     const openCohorts = await loadOpenCohorts();
     if (openCohorts.length > 0) return true;
 
-    // Legacy global desk setting fallback.
+    // With events set up, the per-event switches decide: all closed means closed.
+    const { count } = await supabase.from('ops_cohorts').select('id', { count: 'exact', head: true });
+    if ((count ?? 0) > 0) return false;
+
+    // Legacy global desk setting, for a desk with no events yet.
     const { data, error } = await supabase
       .from('ops_desk_settings')
       .select('value')
