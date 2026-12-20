@@ -1,6 +1,6 @@
 -- CPHIA load test seed for the LOCAL TEST database only. Fictional people.
 -- Usage (via the kit): bash scripts/testdb/cphia-testdb.sh load-seed 650
--- Creates N volunteers TEST-L0001… in "Load test space (AICC)", checked in today,
+-- Creates N volunteers TEST-L00001… in "Load test space (AICC)", checked in today,
 -- split between Test Captain A and B, supervised by the test supervisor.
 -- Re-running replaces the load data. Run load-clean.sql to remove it.
 \set ON_ERROR_STOP on
@@ -14,8 +14,8 @@ begin
   if not exists (select 1 from public.admins where id = '00000000-0000-4000-a000-000000000002') then
     raise exception 'Run the normal test seed first.';
   end if;
-  if current_setting('cphia.load_n')::int not between 1 and 5000 then
-    raise exception 'Choose between 1 and 5000 volunteers.';
+  if current_setting('cphia.load_n')::int not between 1 and 10000 then
+    raise exception 'Choose between 1 and 10000 volunteers.';
   end if;
 end $$;
 
@@ -33,7 +33,7 @@ insert into public.ops_team_leads (team_id, admin_id, role) values
 insert into public.registrations (id, registration_id, first_name, last_name, full_name_amharic, sex, age, phone,
   email, residence_region, residence_detail, education_level, emergency_name, emergency_phone,
   emergency_relationship, sector, idempotency_key, review_status)
-select gen_random_uuid(), 'TEST-L' || lpad(n::text, 4, '0'), 'Load', 'Volunteer ' || n, 'ሙከራ', 'Female', 25,
+select gen_random_uuid(), 'TEST-L' || lpad(n::text, 5, '0'), 'Load', 'Volunteer ' || n, 'ሙከራ', 'Female', 25,
   '+2519' || lpad((10000000 + n)::text, 8, '0'), 'load' || n || '@cphia-test.invalid', 'Addis Ababa', 'Test only',
   'Degree', 'Test Contact', '+251911000000', 'Friend', 'Protocol', gen_random_uuid(), 'approved'
 from generate_series(1, current_setting('cphia.load_n')::int) n;

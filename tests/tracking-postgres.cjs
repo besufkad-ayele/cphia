@@ -14,6 +14,9 @@ exports.start = async function () {
   const rows = readFileSync('supabase/migrations/043_tracking_row_commits.sql','utf8');
   await db.exec(rows);
   await db.exec(rows);
+  const scale = readFileSync('supabase/migrations/044_tracking_scale.sql','utf8');
+  await db.exec(scale);
+  await db.exec(scale);
   for (const role of ['anon', 'authenticated']) {
     await db.exec('set role ' + role);
     for (const query of [
@@ -23,14 +26,33 @@ exports.start = async function () {
       "select tracking_commit(null,'[]',true)",
       "select tracking_read('board','', '{}')",
       "select tracking_write('[]',null,0,'[]',true)",
+      "select tracking_save('board','','{}','[]',null,'[]',true,'{}')",
+      "select tracking_changes(0)",
+      "select tracking_load('board','','{}')",
+      'select * from tracking_signal',
     ])
       await assert.rejects(db.exec(query), /permission denied/);
     await db.exec('reset role');
   }
   await db.exec('set role service_role');
   async function rpc(name, args) {
+    if (name === 'tracking_load')
+      return (await db.query('select tracking_load($1,$2,$3) as result', [args.p_view, args.p_key, args.p_sent])).rows[0].result;
     if (name === 'tracking_read')
       return (await db.query('select tracking_read($1,$2,$3) as result', [args.p_view, args.p_key, args.p_sent])).rows[0].result;
+    if (name === 'tracking_save')
+      return (await db.query('select tracking_save($1,$2,$3,$4,$5,$6,$7,$8) as result', [
+        args.p_view, args.p_key, args.p_sent, JSON.stringify(args.p_expect), args.p_guard,
+        JSON.stringify(args.p_changes), args.p_prune, args.p_teams,
+      ])).rows[0].result;
+    if (name === 'in_view')
+      return (await db.query('select tracking_in_view($1,$2,$3,$4,$5,$6) as result', [
+        args.view, args.key, args.sent, args.k, args.ky, JSON.stringify(args.v),
+      ])).rows[0].result;
+    if (name === 'exists')
+      return (await db.query('select exists(select 1 from tracking_entries where kind=$1 and key=$2) as result', [args.k, args.ky])).rows[0].result;
+    if (name === 'tracking_changes')
+      return (await db.query('select tracking_changes($1) as result', [args.p_after])).rows[0].result;
     if (name === 'tracking_write')
       return (await db.query('select tracking_write($1,$2,$3,$4,$5) as result', [
         JSON.stringify(args.p_expect), args.p_guard, args.p_seq, JSON.stringify(args.p_changes), args.p_prune,

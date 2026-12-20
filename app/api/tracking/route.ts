@@ -52,6 +52,8 @@ const settings = z
       s.grace < s.captain && s.captain < s.supervisor &&
       s.first < s.second && s.second < s.deadline && s.deadline < s.escalation && s.escalation < s.interval,
   );
+// Last map-view audit key per viewer in this server process.
+const mapAudited = new Map<string, string>();
 const reply = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
 async function handle(req: NextRequest) {
@@ -99,14 +101,27 @@ async function handle(req: NextRequest) {
         ? await zoneHistory()
         : null;
     let outbox: ZoneNotice[] = [];
-    // Volunteer screens load and save only their own rows, so 600+ phones never collide.
-    // Their roster comes from a separate board refresh, at most 30 s old.
+    // Volunteer screens load and save only their own rows, so thousands of phones never
+    // collide; captains and supervisors load only their teams. Both get their roster from a
+    // separate whole-board refresh, at most 30 s old. Admins and history use the whole board.
     const personal = view === 'portal' && !sample;
+    const teamScope =
+      sample || full || personal ? null
+      : view === 'desk' ? who.teams
+      : view === 'lead' && 'alerts' in who ? who.alerts
+      : null;
+    const partial = personal || !!teamScope;
     const stale = Symbol('stale roster');
     let refreshed = false;
-    const run = () => withTracking({ view: personal ? 'person' : full ? 'history' : 'board', key: who.person }, async (store) => {
+    let audited: string | undefined;
+    const scope = personal
+      ? ({ view: 'person', key: who.person } as const)
+      : teamScope
+        ? ({ view: 'teams', key: who.person, teams: teamScope } as const)
+        : ({ view: full ? 'history' : 'board', key: who.person } as const);
+    const run = () => withTracking(scope, async (store) => {
       outbox = [];
-      if (!personal) await syncRoster(store, Date.now(), req.method === 'POST');
+      if (!partial) await syncRoster(store, Date.now(), req.method === 'POST');
       else if (!refreshed && Date.now() - (store.get<number>('sync', 'at') || 0) >= 30000) return stale;
       return store.transaction(() => {
         const now = Date.now(),
@@ -114,7 +129,7 @@ async function handle(req: NextRequest) {
         const assigned = (m: Member) => !('assigned' in who) || !who.assigned ||
           m.person === who.person || who.assigned.has(m.team + ':' + m.person);
         const visible = (m: Member) => assigned(m) && visibleTo(m, who.person, who.teams, who.captain);
-        const active = store.tick(now, !personal);
+        const active = store.tick(now, !partial);
         const rows = active.filter(visible);
         const targets = desk ? Object.fromEntries([...new Set(rows.map(r => r.team))].map(team =>
           [team, store.get<number>('config', 'target:' + team)])) : {};
@@ -373,8 +388,10 @@ async function handle(req: NextRequest) {
               if (stream && m.pending?.kind === 'Scheduled' && !m.pending.inPerson &&
                   reading.captured >= m.pending.due) store.record(m, m.pending, reading, now);
               const result = store.record(m, c, reading, now);
-              store.put('consent', m.id, true);
-              store.audit(who.person, starting ? 'shift sharing consent' : stream ? 'foreground' : 'consented check', m.id);
+              if (m.consent !== true) store.put('consent', m.id, true);
+              // Routine live readings are counted on the person's record (stats.readings), not
+              // audited one by one: at thousands of volunteers that was millions of rows a day.
+              if (starting || !stream) store.audit(who.person, starting ? 'shift sharing consent' : 'consented check', m.id);
               return reply({
                 message:
                   result.result === 'Uncertain'
@@ -431,7 +448,18 @@ async function handle(req: NextRequest) {
               })
               .sort((a, b) => b.due - a.due)
           : [];
-        if (desk) store.audit(who.person, history ? 'history' : 'map', who.teams?.join(',') ?? 'all');
+        if (desk) {
+          const scope = who.teams?.join(',') ?? 'all';
+          if (history) store.audit(who.person, 'history', scope);
+          else {
+            // Map views refresh every few seconds: record each viewer and scope once per 5 minutes.
+            const key = 'map:' + who.person + ':' + scope + ':' + Math.floor(now / (5 * minute));
+            if (mapAudited.get(who.person) !== key) {
+              store.put('audit', key, { actor: who.person, action: 'map', scope, at: now });
+              audited = key; // remembered only once the save succeeds
+            }
+          }
+        }
         const allZones = store.all<Zone>('zone');
         const zones = desk
           ? allZones
@@ -499,6 +527,7 @@ async function handle(req: NextRequest) {
     }
     if (result === stale) throw Error('Roster unavailable');
     const response = result;
+    if (audited) mapAudited.set(who.person, audited);
     if (outbox.length && !sample && response.status === 200) {
       const notices = outbox;
       // Send after the response so a slow provider never delays the desk.

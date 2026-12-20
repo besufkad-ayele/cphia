@@ -5,7 +5,10 @@
 //
 //   node scripts/load-test/load-test.mjs --volunteers 650 --minutes 10
 //
-// Options: --volunteers N (default 650) --minutes M (5) --every S seconds between readings (30)
+// Options: --volunteers N (default 650, at most 10000) --minutes M (5)
+//          --moving F share of volunteers walking around (0.25); they send every --every S (30),
+//          the others stand at their post and send every --still S (120).
+//          --moving 1 is the worst case: everyone walking.
 //          --leads (also open supervisor and captain desks; asks for the test password)
 //          --base URL (http://127.0.0.1:3003) --env FILE (~/cphia-testdb/test.env)
 import { readFileSync } from 'node:fs';
@@ -22,6 +25,8 @@ const flag = (name) => process.argv.includes('--' + name);
 const N = Number(arg('volunteers', 650));
 const minutes = Number(arg('minutes', 5));
 const every = Number(arg('every', 30)) * 1000;
+const still = Number(arg('still', 120)) * 1000;
+const moving = Number(arg('moving', 0.25));
 const base = new URL(arg('base', 'http://127.0.0.1:3003'));
 const envFile = arg('env', join(homedir(), 'cphia-testdb', 'test.env'));
 const stop = (m) => {
@@ -30,7 +35,8 @@ const stop = (m) => {
 };
 
 if (!['127.0.0.1', 'localhost'].includes(base.hostname)) stop('Only a local test app is allowed.');
-if (!(N >= 1 && N <= 5000) || !(minutes > 0 && minutes <= 120) || every < 10000) stop('Check the options.');
+if (!(N >= 1 && N <= 10000) || !(minutes > 0 && minutes <= 120) || every < 10000 || still < every || !(moving >= 0 && moving <= 1))
+  stop('Check the options.');
 const env = Object.fromEntries(
   readFileSync(envFile, 'utf8')
     .split('\n')
@@ -99,7 +105,9 @@ const until = Date.now() + minutes * 60000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function volunteer(i) {
-  const code = 'TEST-L' + String(i).padStart(4, '0');
+  const code = 'TEST-L' + String(i).padStart(5, '0');
+  // A fixed share walks around (every 30 s); the rest stand at their post (every 120 s).
+  const gap = (i % 1000) / 1000 < moving ? every : still;
   const uuid = ids.get(code);
   if (!uuid) return note('setup', 0, 'missing');
   const token = await new SignJWT({ registrationId: code, email: 'load' + i + '@cphia-test.invalid', fullName: 'Load Volunteer ' + i })
@@ -109,7 +117,7 @@ async function volunteer(i) {
     .setExpirationTime('2h')
     .sign(secret);
   const cookie = 'cphia_portal_session=' + token;
-  await sleep(Math.random() * every); // spread volunteers over one interval
+  await sleep(Math.random() * gap); // spread volunteers over one interval
   const first = await call('portal-board', '/api/tracking?view=portal', cookie);
   const row = first.json?.rows?.[0];
   if (!row) return note('setup', 0, 'no-shift');
@@ -118,7 +126,7 @@ async function volunteer(i) {
     fix: near(), shiftSharing: true, replay: false,
   });
   while (Date.now() < until) {
-    await sleep(every * (0.9 + Math.random() * 0.2));
+    await sleep(gap * (0.9 + Math.random() * 0.2));
     if (Date.now() >= until) break;
     await call('share', '/api/tracking?view=portal', cookie, { action: 'share', id: row.id, consent: true, foreground: true, fix: near() });
   }
@@ -150,15 +158,23 @@ async function desk(email, password) {
 // Registration uuids for the load volunteers, from the local test API (service key, local only).
 const ids = new Map();
 {
-  const r = await fetch(env.NEXT_PUBLIC_SUPABASE_URL + "/rest/v1/registrations?select=id,registration_id&registration_id=like.TEST-L*&limit=5000", {
-    headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY },
-  });
-  if (!r.ok) stop('Could not read the load volunteers. Run the load seed first.');
-  for (const v of await r.json()) ids.set(v.registration_id, v.id);
+  // The local API returns at most 1000 rows per request.
+  for (let offset = 0; ; offset += 1000) {
+    const r = await fetch(env.NEXT_PUBLIC_SUPABASE_URL + '/rest/v1/registrations?select=id,registration_id' +
+      '&registration_id=like.TEST-L*&order=registration_id&limit=1000&offset=' + offset, {
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY },
+    });
+    if (!r.ok) stop('Could not read the load volunteers. Run the load seed first.');
+    const page = await r.json();
+    for (const v of page) ids.set(v.registration_id, v.id);
+    if (page.length < 1000) break;
+  }
   if (ids.size < N) stop(`Only ${ids.size} load volunteers seeded; run load-seed with at least ${N}.`);
 }
 
-console.log(`Load test: ${N} volunteers, a reading every ${every / 1000} s each (≈${(N / (every / 1000)).toFixed(1)}/s), ${minutes} min, ${base.origin}`);
+const walking = Array.from({ length: N }, (_, i) => ((i + 1) % 1000) / 1000 < moving).filter(Boolean).length;
+const rate = walking / (every / 1000) + (N - walking) / (still / 1000);
+console.log(`Load test: ${N} volunteers (${walking} walking every ${every / 1000} s, ${N - walking} at their post every ${still / 1000} s, ≈${rate.toFixed(1)} readings/s), ${minutes} min, ${base.origin}`);
 const desks = [];
 if (flag('leads')) {
   const password = await ask('Test password (not shown): ');

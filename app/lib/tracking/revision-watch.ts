@@ -2,13 +2,14 @@
 // Before this, each open map asked the database on its own every 0.75 s, so 50 open maps
 // meant about 67 checks a second. Now it is one check a second, however many are open.
 
-type Read = () => Promise<string | undefined>;
-type Listener = () => void;
+// A read returns undefined when nothing changed, the changed team ids, or null for "anything".
+// It keeps its own position, so each call reports only what is new since the last one.
+type Read = () => Promise<string[] | null | undefined>;
+type Listener = (teams: string[] | null) => void;
 
 export const watchEvery = 1000;
 const listeners = new Set<Listener>();
 let timer: ReturnType<typeof setInterval> | undefined;
-let last: string | undefined;
 let primed = false;
 let missed = false;
 let reading = false;
@@ -18,16 +19,15 @@ async function tick() {
   if (reading || !source) return;
   reading = true;
   try {
-    const current = await source();
+    const result = await source();
     // After a failed first read, the screens may have missed a change: tell them once.
-    const changed = primed ? current !== last : missed;
+    const change = primed ? result : missed ? null : undefined;
     primed = true;
     missed = false;
-    last = current;
-    if (changed)
+    if (change !== undefined)
       for (const listener of [...listeners]) {
         try {
-          listener();
+          listener(change);
         } catch {
           // One closed stream must not stop the others.
         }
@@ -43,8 +43,9 @@ async function tick() {
 let priming: Promise<void> | undefined;
 
 /**
- * Calls `listener` whenever the tracking revision changes, starting from the revision read
- * before this resolves, so no change after subscribing is missed. Resolves to unsubscribe.
+ * Calls `listener` with the changed teams whenever tracking data changes, starting from the
+ * position read before this resolves, so no change after subscribing is missed.
+ * Resolves to unsubscribe.
  */
 export async function subscribe(listener: Listener, read: Read) {
   source = read;
@@ -97,4 +98,9 @@ export function coalesce(send: () => void, gap: number) {
       waiting = undefined;
     },
   };
+}
+
+/** Whether a change to `teams` concerns a screen scoped to `scope` (null: an admin, sees all). */
+export function concerns(teams: string[] | null, scope: ReadonlySet<string> | null) {
+  return !teams || !scope || teams.some((t) => t === '*' || scope.has(t));
 }

@@ -14,6 +14,7 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
   const entries = new Map<string, [string, string, unknown]>();
   let revision = randomUUID();
   let seq = 0;
+  const signals: string[][] = [];
   const written = new Map<string, number>();
   let offline = false;
   const day = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
@@ -73,7 +74,7 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
     assert.equal(url.hostname, 'unit.invalid');
     const table = url.pathname.split('/').pop(),
       fields = url.searchParams.get('select') || '';
-    if (['tracking_snapshot', 'tracking_commit', 'tracking_read', 'tracking_write'].includes(table!)) {
+    if (['tracking_snapshot', 'tracking_commit', 'tracking_read', 'tracking_write', 'tracking_save', 'tracking_changes', 'tracking_load'].includes(table!)) {
       if (offline) return Response.json({ message: 'offline' }, { status: 403 });
       const args = JSON.parse(String(init?.body));
       if (sql) return Response.json(await sql.rpc(table, args));
@@ -81,15 +82,19 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
       const hash = (v: unknown) => JSON.stringify(v);
       const guard = () => hash([...entries.values()].filter(([k, key]) => k === 'zone' || (k === 'config' && key === 'settings'))
         .sort((a, b) => (a[0] + a[1] < b[0] + b[1] ? -1 : 1)));
-      if (table === 'tracking_read')
+      if (table === 'tracking_read' || table === 'tracking_load')
         return Response.json({ revision, seq, guard: guard(), entries: [...entries.values()].map(e => [...e, hash(e[2])]) });
-      if (table === 'tracking_write') {
+      if (table === 'tracking_changes')
+        return Response.json({ last: signals.length, rows: signals.map((t, i) => [i + 1, t]).slice(Math.max(0, (args.p_after ?? signals.length) - 500)) });
+      if (table === 'tracking_save' || table === 'tracking_write') {
         if (args.p_guard !== guard()) return Response.json(false);
+        // This fake shows every row to every view, so an absent row that now exists is a conflict.
         for (const [k, key, h] of args.p_expect) {
           const id = JSON.stringify([k, key]), row = entries.get(id);
-          if (h === null ? (written.get(id) ?? 0) > args.p_seq : (row ? hash(row[2]) : null) !== h)
+          if (h === null ? !!row && (table === 'tracking_save' || (written.get(id) ?? 0) > args.p_seq) : (row ? hash(row[2]) : null) !== h)
             return Response.json(false);
         }
+        if (args.p_teams?.length) signals.push(args.p_teams);
         seq++;
         for (const item of args.p_changes) {
           const id = JSON.stringify(item.slice(0, 2));

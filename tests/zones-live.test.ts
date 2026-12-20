@@ -50,7 +50,7 @@ test('live API enforces zone proposals, reviews, spaces, notices and the posting
     assert.equal(url.hostname, 'unit.invalid');
     const table = url.pathname.split('/').pop(), fields = url.searchParams.get('select') || '';
     // Like a database without migration 043: the store falls back to whole-board commits.
-    if (table === 'tracking_read' || table === 'tracking_write')
+    if (['tracking_read', 'tracking_write', 'tracking_save', 'tracking_changes', 'tracking_load'].includes(table!))
       return Response.json({ code: 'PGRST202', message: 'Could not find the function' }, { status: 404 });
     if (table === 'tracking_snapshot' || table === 'tracking_commit') {
       const args = JSON.parse(String(init?.body));
