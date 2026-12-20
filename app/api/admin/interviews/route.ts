@@ -8,6 +8,7 @@ import { sanitizeSearch } from '@/app/lib/admin/registration-filters';
 import { filterAndRankBySearch, personSearchFields } from '@/app/lib/admin/search';
 import { verifyAdminSession } from '@/app/lib/admin/session';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
+import { scoreSheet, type InterviewAnswers } from '@/app/lib/interviews/guide';
 
 export const runtime = 'nodejs';
 
@@ -41,6 +42,7 @@ type InterviewRow = {
   status: 'assigned' | 'done';
   score: number | null;
   notes: string;
+  answers: Partial<InterviewAnswers> | null;
   interviewed_at: string | null;
 };
 
@@ -80,6 +82,7 @@ function shape(profile: Profile, interview: InterviewRow | undefined, names: Map
           status: interview.status,
           score: interview.score,
           notes: interview.notes,
+          answers: interview.answers ?? {},
           interviewerId: interview.interviewer_id,
           interviewer: interview.interviewer_id ? names.get(interview.interviewer_id) ?? 'Unknown' : null,
           assignedAt: interview.assigned_at,
@@ -176,7 +179,7 @@ export async function GET(request: NextRequest) {
 type Body =
   | { action: 'assign'; registrationIds: string[]; interviewerId: string }
   | { action: 'distribute'; interviewerIds: string[]; limit?: number }
-  | { action: 'score'; registrationId: string; score: number; notes: string };
+  | { action: 'score'; registrationId: string; answers: unknown; notes: string };
 
 function bad(message: string, status = 400) {
   return NextResponse.json({ error: 'INVALID', message }, { status });
@@ -259,10 +262,11 @@ export async function POST(request: NextRequest) {
 
     if (body.action === 'score') {
       if (!ownsIt) return bad('Only the assigned interviewer can score this applicant.', 403);
-      const score = Number(body.score);
-      if (!Number.isInteger(score) || score < 0 || score > 100) return bad('Score must be a whole number from 0 to 100.');
+      const sheet = scoreSheet(body.answers);
+      if (!sheet.ok) return bad(sheet.message);
+      const score = sheet.total;
       const notes = String(body.notes || '').trim();
-      if (!notes) return bad('Write what you saw before saving the score.');
+      if (!notes) return bad('Write an overall summary before saving.');
       if (notes.length > 4000) return bad('Keep the write-up under 4,000 characters.');
       const { error } = await supabase.from('ops_interviews').upsert(
         {
@@ -273,6 +277,7 @@ export async function POST(request: NextRequest) {
           status: 'done',
           score,
           notes,
+          answers: sheet.answers,
           interviewed_at: now,
           updated_at: now,
         },

@@ -6,6 +6,7 @@ import { Search } from 'lucide-react';
 import { adminFetch } from '@/app/lib/admin/messages';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { AVAILABILITY_PERIODS, INTERVIEW_SECTIONS, PASS_MARK, type InterviewAnswers, type SectionKey } from '@/app/lib/interviews/guide';
 
 type Item = {
   registration: {
@@ -27,6 +28,7 @@ type Item = {
     status: 'assigned' | 'done';
     score: number | null;
     notes: string;
+    answers: Partial<InterviewAnswers>;
     interviewerId: string | null;
     interviewer: string | null;
     assignedAt: string | null;
@@ -44,6 +46,10 @@ type Payload = {
 
 const field = 'h-11 rounded-md border border-white/15 bg-black/40 px-3 text-sm';
 
+function emptySheet(): InterviewAnswers {
+  return { sections: Object.fromEntries(INTERVIEW_SECTIONS.map((s) => [s.key, { score: 0, note: '' }])), training: null, period: null };
+}
+
 function Status({ item }: { item: Item }) {
   if (!item.interview) return <span className="text-zinc-400">Not assigned</span>;
   if (item.interview.status === 'done') return <span className="font-semibold text-emerald-400">{item.interview.score}/100</span>;
@@ -57,7 +63,7 @@ export default function InterviewsPage() {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Item[] | null>(null);
   const [open, setOpen] = useState<Item | null>(null);
-  const [score, setScore] = useState(50);
+  const [sheet, setSheet] = useState<InterviewAnswers>(emptySheet());
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [spread, setSpread] = useState<string[]>([]);
@@ -85,9 +91,14 @@ export default function InterviewsPage() {
 
   function pick(item: Item) {
     setOpen(item);
-    setScore(item.interview?.score ?? 50);
+    const saved = item.interview?.answers;
+    setSheet({ ...emptySheet(), ...saved, sections: { ...emptySheet().sections, ...saved?.sections } });
     setNotes(item.interview?.notes ?? '');
   }
+
+  const setSection = (key: SectionKey, patch: Partial<{ score: number; note: string }>) =>
+    setSheet((current) => ({ ...current, sections: { ...current.sections, [key]: { score: 0, note: '', ...current.sections[key], ...patch } } }));
+  const total = INTERVIEW_SECTIONS.reduce((sum, s) => sum + (sheet.sections[s.key]?.score ?? 0), 0);
 
   async function act(body: Record<string, unknown>, done: string) {
     setBusy(true);
@@ -107,7 +118,7 @@ export default function InterviewsPage() {
 
   async function save() {
     if (!open) return;
-    const ok = await act({ action: 'score', registrationId: open.registration.id, score, notes }, 'Interview saved');
+    const ok = await act({ action: 'score', registrationId: open.registration.id, answers: sheet, notes }, 'Interview saved');
     if (ok) setOpen(null);
   }
 
@@ -179,8 +190,8 @@ export default function InterviewsPage() {
         </section>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
-        <section className="grid content-start gap-2">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
+        <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2">
           {results ? <p className="text-sm text-zinc-400">{results.length} match{results.length === 1 ? '' : 'es'} for “{q}”</p> : null}
           {list.map((item) => (
             <article
@@ -225,7 +236,7 @@ export default function InterviewsPage() {
         </section>
 
         {open ? (
-          <section className="grid content-start gap-4 rounded-2xl border border-white/10 bg-black/25 p-4 lg:sticky lg:top-4">
+          <section className="order-first grid content-start gap-4 rounded-2xl border border-white/10 bg-black/25 p-4 xl:sticky xl:top-4 xl:order-none">
             <div className="flex items-start gap-3">
               {open.registration.photoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -256,27 +267,58 @@ export default function InterviewsPage() {
               <p className="text-sm text-zinc-400">Scored by {open.interview.interviewer}{open.interview.interviewedAt ? ` on ${new Date(open.interview.interviewedAt).toLocaleDateString()}` : ''}.</p>
             ) : null}
 
-            <label className="grid gap-2">
-              <span className="flex items-baseline justify-between text-sm font-medium">
-                Score <span className="text-2xl font-semibold tabular-nums">{score}<span className="text-sm text-zinc-400">/100</span></span>
+            {INTERVIEW_SECTIONS.map((section, n) => {
+              const entry = sheet.sections[section.key] ?? { score: 0, note: '' };
+              return (
+                <fieldset key={section.key} className="grid gap-2.5 rounded-xl border border-white/10 p-3">
+                  <legend className="px-1 text-sm font-semibold">
+                    {n + 1}. {section.title} <span className="font-normal text-zinc-400">· out of {section.max}</span>
+                  </legend>
+                  <ol className="m-0 grid list-decimal gap-1 pl-5 text-sm">
+                    {section.questions.map((q) => <li key={q}>{q}</li>)}
+                  </ol>
+                  <p className="m-0 text-xs text-zinc-400">Listen for: {section.lookFor}</p>
+                  {section.key === 'availability' ? (
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="text-zinc-400">Training and flexible hours:</span>
+                      {(['yes', 'no'] as const).map((v) => (
+                        <button key={v} type="button" aria-pressed={sheet.training === v} onClick={() => setSheet({ ...sheet, training: v })}
+                          className={cn('h-9 rounded-md border px-3 capitalize', sheet.training === v ? 'border-emerald-400 bg-emerald-400/15' : 'border-white/15')}>{v}</button>
+                      ))}
+                      <span className="ml-2 text-zinc-400">Period:</span>
+                      {AVAILABILITY_PERIODS.map((v) => (
+                        <button key={v} type="button" aria-pressed={sheet.period === v} onClick={() => setSheet({ ...sheet, period: v })}
+                          className={cn('h-9 w-9 rounded-md border', sheet.period === v ? 'border-emerald-400 bg-emerald-400/15' : 'border-white/15')}>{v}</button>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="flex items-center gap-3">
+                    <input type="range" min={0} max={section.max} value={entry.score} onChange={(e) => setSection(section.key, { score: Number(e.target.value) })}
+                      className="min-w-0 flex-1 accent-emerald-400" aria-label={`${section.title} score`} />
+                    <input type="number" min={0} max={section.max} value={entry.score} aria-label={`${section.title} score out of ${section.max}`}
+                      onChange={(e) => setSection(section.key, { score: Math.max(0, Math.min(section.max, Math.round(Number(e.target.value) || 0))) })}
+                      className={cn(field, 'h-10 w-20')} />
+                  </div>
+                  <textarea className="min-h-16 rounded-md border border-white/15 bg-black/40 px-3 py-2 text-sm" maxLength={1500}
+                    placeholder="What they said" value={entry.note} onChange={(e) => setSection(section.key, { note: e.target.value })} />
+                </fieldset>
+              );
+            })}
+
+            <div className="flex items-baseline justify-between rounded-xl bg-black/25 px-3 py-2.5">
+              <span className="text-sm font-medium">
+                {sheet.training === 'no'
+                  ? <span className="text-rose-400">Not eligible: can’t attend training</span>
+                  : total >= PASS_MARK ? <span className="text-emerald-400">Pass</span> : <span className="text-[#e7c15a]">Below the pass mark ({PASS_MARK})</span>}
               </span>
-              <input type="range" min={0} max={100} value={score} onChange={(e) => setScore(Number(e.target.value))} className="accent-emerald-400" />
-              <input
-                type="number"
-                min={0}
-                max={100}
-                className={cn(field, 'w-28')}
-                value={score}
-                onChange={(e) => setScore(Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))))}
-                aria-label="Score out of 100"
-              />
-            </label>
+              <span className="text-2xl font-semibold tabular-nums">{total}<span className="text-sm text-zinc-400">/100</span></span>
+            </div>
             <label className="grid gap-2">
-              <span className="text-sm font-medium">What you saw</span>
+              <span className="text-sm font-medium">Overall: what kind of volunteer are they?</span>
               <textarea
-                className="min-h-40 rounded-md border border-white/15 bg-black/40 px-3 py-2 text-sm"
+                className="min-h-24 rounded-md border border-white/15 bg-black/40 px-3 py-2 text-sm"
                 maxLength={4000}
-                placeholder="How they communicated, their languages, attitude, how they handled the questions, which role suits them…"
+                placeholder="Character, attitude, which role suits them…"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
