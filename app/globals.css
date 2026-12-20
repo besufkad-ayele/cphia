@@ -175,7 +175,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  font-family: var(--font-sans), system-ui, "Noto Sans Ethiopic", Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), var(--font-ethiopic-sans), system-ui, "Noto Sans Ethiopic", Arial, Helvetica, sans-serif;
   /* clip, not hidden: hidden makes body a scroll container, so sticky sidebars and scenes stick to nothing */
   overflow-x: clip;
 }
@@ -186,7 +186,7 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: var(--font-heading), Georgia, "Noto Sans Ethiopic", serif;
+  font-family: var(--font-heading), var(--font-ethiopic-serif), Georgia, "Noto Sans Ethiopic", serif;
 }
 
 input,

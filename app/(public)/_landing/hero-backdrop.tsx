@@ -13,7 +13,7 @@ function still() {
   );
 }
 
-export function HeroBackdrop() {
+export function HeroBackdrop({ alt }: { alt: string }) {
   const { photos } = hero;
   const [on, setOn] = useState(0);
   const [ready, setReady] = useState(false);
@@ -38,7 +38,7 @@ export function HeroBackdrop() {
             key={src}
             className={i === on ? 'ch-photo is-on' : 'ch-photo'}
             src={src}
-            alt={i === 0 ? hero.alt : ''}
+            alt={i === 0 ? alt : ''}
             fetchPriority={i === 0 ? 'high' : 'low'}
             decoding="async"
             onLoad={i === 0 ? () => setReady(true) : undefined}

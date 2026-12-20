@@ -14,8 +14,8 @@
   --lab-ink: #151a17;
   --lab-ink-2: #454c48;
   --lab-line: #e3e5e0;
-  --lab-display: "Fraunces", Georgia, serif;
-  --lab-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --lab-display: "Fraunces", var(--font-ethiopic-serif), Georgia, serif;
+  --lab-body: "Plus Jakarta Sans", var(--font-ethiopic-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
   --lab-radius-btn: 10px;
 
   background: var(--lab-paper);
@@ -1312,4 +1312,51 @@ html:has(.v-05) {
 @keyframes keep-scrolling-bob {
   0%, 100% { translate: 0 0 }
   50% { translate: 0 4px }
+}
+
+/* room in the nav pill for the language switch, with each link on one line */
+.v-05 .v-02 .nav {
+  width: min(calc(100% - 2rem), 900px);
+}
+.v-05 .v-02 .nav-links {
+  gap: 1.15rem;
+}
+.v-05 .v-02 .nav-links a {
+  white-space: nowrap;
+}
+
+/* the language switch: plain text beside the call to action */
+.v-05 .nav-lang {
+  flex: none;
+  min-height: 44px;
+  padding: 0 .5rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: .8;
+  transition: opacity .2s;
+}
+.v-05 .nav-lang:hover {
+  opacity: 1;
+}
+
+/* Ge'ez letters crowd under Latin's tight tracking, and the wordmark's letters run wider */
+.v-05:lang(am) :is(h1, h2, h3, h4, .h2, .hero-head .wordmark, .hero-head .for, .job-name, .cw-title, .cw-lockup) {
+  letter-spacing: 0;
+}
+.v-05:lang(am) .hero-head .wordmark {
+  font-size: min(11rem, calc(100cqi / 5.8));
+  line-height: 1.02;
+}
+/* Ge'ez has no italic, and a slanted one runs into the next word; the colour carries the emphasis */
+.v-05:lang(am) :is(.h2, h2, p) em {
+  font-style: normal;
+}
+/* the mono face has no Ge'ez */
+.v-05:lang(am) .mono {
+  font-family: var(--lab-body);
 }
