@@ -20,6 +20,7 @@ import {
   RefreshCw,
   ShieldAlert,
   Siren,
+  Star,
   Users,
   X,
 } from 'lucide-react';
@@ -34,6 +35,7 @@ import { Courses } from '@/components/courses/courses';
 import { TrackingDesk } from '@/components/tracking/desk';
 import AdminAttendancePage from '@/app/admin/(console)/attendance/page';
 import InterviewsPage from '@/app/admin/(console)/interviews/page';
+import EvaluationPage from '@/app/admin/(console)/attendance/evaluation/page';
 import { controlClass } from '@/components/admin/console';
 import { href } from '@/lib/app-href';
 import { cn } from '@/lib/utils';
@@ -360,6 +362,15 @@ function Workspace() {
       show: desk?.courses,
     },
     {
+      key: 'evaluation',
+      label: 'Daily evaluation',
+      detail: 'Rate your team after each shift',
+      icon: Star,
+      url: '/leadership?view=evaluation',
+      active: view === 'evaluation',
+      show: desk?.mark,
+    },
+    {
       key: 'interviews',
       label: 'Interviews',
       detail: 'Score applicants and write what you saw',
@@ -570,6 +581,8 @@ function Workspace() {
             <AlertCenter key={scopeKey} desk practice={false} />
           ) : view === 'courses' && desk.courses ? (
             <Courses key={scopeKey} desk />
+          ) : view === 'evaluation' && desk.mark ? (
+            <EvaluationPage />
           ) : view === 'interviews' && desk.interviews ? (
             <InterviewsPage />
           ) : params.has('tab') && desk.live ? (

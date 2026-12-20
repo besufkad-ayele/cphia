@@ -437,6 +437,7 @@ function AttendanceDesk() {
     ? session.role === 'super_admin' && hasCapability(session, 'attendance.default')
     : false;
   const canReports = session ? hasCapability(session, 'attendance.reports') : false;
+  const canRate = session ? hasCapability(session, 'attendance.mark') : false;
   const canViewVolunteerLink = session ? volunteerAccess(session) !== 'none' : false;
   const isSuperAdmin = session?.role === 'super_admin';
   const hasSheetActions = canSeed || canSubmit || canVerify || canReopen || canSetDefault;
@@ -858,11 +859,18 @@ function AttendanceDesk() {
           title="Attendance"
           description="Select statuses for people on this shift, then Submit attendance once. Waiting stays on absents until you submit. Reports and export use verified sheets only."
         />
-        {canReports ? (
-          <Link href={href('/admin/attendance/reports')} className={cn(buttonVariants({ variant: 'outline' }), 'h-11 shrink-0')}>
-            Reports & export
-          </Link>
-        ) : null}
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {canRate ? (
+            <Link href={href('/admin/attendance/evaluation')} className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}>
+              Daily evaluation
+            </Link>
+          ) : null}
+          {canReports ? (
+            <Link href={href('/admin/attendance/reports')} className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}>
+              Reports & export
+            </Link>
+          ) : null}
+        </div>
       </div>
       <Banner message={error} />
 
