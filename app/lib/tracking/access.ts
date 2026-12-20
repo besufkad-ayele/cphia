@@ -74,6 +74,11 @@ export async function access(req: NextRequest, view: string) {
   return {
     person: 'a:' + session.id,
     assigned: roster ? assignmentIndex(roster) : null,
+    // Supervisors see which captain each volunteer reports to. Captains don't need it.
+    captainOf:
+      roster && !a.role_key.includes('captain')
+        ? new Map(roster.filter((x) => x.captain_id).map((x) => [x.team_id + ':' + x.registration_id, x.captain_name || 'Captain']))
+        : null,
     alerts: teams || (permit('locations') ? null : []),
     teams: !desk ? [] : teams,
     captain: !!teams && a.role_key.includes('captain'),

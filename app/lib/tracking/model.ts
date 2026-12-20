@@ -107,6 +107,8 @@ export type Row = Member & {
   background?: boolean;
   /** Captain view only: inside the space but outside the captain's sub-zones. */
   posting?: 'Off posting';
+  /** Supervisor view only: the volunteer's assigned captain. */
+  captain?: string;
 };
 export type TrailPoint = Fix & {member:string; received?:number; segment:number; result:Result};
 export type StaffingSample = {at:number; team:string; space:string; required?:number; inside:number; unknown:number; gap:number; extra:number; captain:boolean; venue:string};
@@ -117,6 +119,7 @@ export type Board = {
   assistance?: number;
   self?: string;
   scoped?: boolean;
+  lead?: 'captain' | 'supervisor';
   seen?: string[];
   presets?: Record<string, string>[];
   rows: Row[];

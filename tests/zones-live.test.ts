@@ -64,7 +64,7 @@ test('live API enforces zone proposals, reviews, spaces, notices and the posting
     assert.equal(init?.method || 'GET', 'GET', 'zone work never writes outside the tracking store');
     if (table === 'ops_shifts') return Response.json([shift]);
     if (table === 'leadership_scope') {
-      const rows = [captain, supervisor].map((admin_id) => ({ admin_id, team_id: 'team', registration_id: person, captain_id: captain }));
+      const rows = [captain, supervisor].map((admin_id) => ({ admin_id, team_id: 'team', registration_id: person, captain_id: captain, captain_name: 'Lead 203' }));
       const scoped = rows.filter((r) => !url.searchParams.has('admin_id') || url.searchParams.get('admin_id') === 'eq.' + r.admin_id);
       // The second captain leads in the same space but has no volunteers assigned.
       return Response.json(url.searchParams.get('admin_id') === 'eq.' + otherCaptain ? [] : scoped);
@@ -189,6 +189,20 @@ test('live API enforces zone proposals, reviews, spaces, notices and the posting
     // History falls back to the working entries until migration 041 is applied, then uses it.
     board = await json(api(desk, undefined, '&history=1'));
     assert.deepEqual(board.zoneChanges.map((c: { action: string }) => c.action).sort(), ['Approved', 'Created', 'Created', 'Endorsed', 'Proposed']);
+    // Supervisors see each volunteer's captain; captains and admins don't need it.
+    const supBoard = await json(api(sup));
+    assert.equal(supBoard.lead, 'supervisor');
+    assert.equal(supBoard.rows.find((r: { role: string }) => r.role === 'Volunteer').captain, 'Lead 203');
+    const capBoard = await json(api(cap));
+    assert.equal(capBoard.lead, 'captain');
+    assert.equal(capBoard.rows.find((r: { role: string }) => r.role === 'Volunteer').captain, undefined);
+    assert.equal((await json(api(desk))).lead, undefined);
+    // Schedule presets are accepted by the server's settings rules; leads can't change them.
+    const { presets } = await import('../app/lib/tracking/attention');
+    const { defaults } = await import('../app/lib/tracking/model');
+    for (const p of Object.values(presets))
+      assert.equal((await api(desk, { action: 'settings', settings: { ...defaults, ...p } })).status, 200);
+    assert.equal((await api(sup, { action: 'settings', settings: { ...defaults, ...presets.Standard } })).status, 403);
     historyTable = true;
     board = await json(api(desk, undefined, '&history=1'));
     assert.deepEqual(board.zoneChanges.map((c: { action: string }) => c.action), ['Created']);

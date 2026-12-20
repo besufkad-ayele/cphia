@@ -5,12 +5,13 @@ export type Assignment = {
   registration_id: string;
   admin_id: string;
   captain_id: string | null;
+  captain_name?: string | null;
 };
 
 export async function assignments(db: SupabaseClient, filter: { admin_id: string } | { registration_id: string } | null) {
   const rows: Assignment[] = [];
   for (;;) {
-    let q = db.from('leadership_scope').select('team_id,registration_id,admin_id,captain_id');
+    let q = db.from('leadership_scope').select('team_id,registration_id,admin_id,captain_id,captain_name');
     if (filter) q = q.match(filter);
     const { data, error } = await q.order('team_id').order('registration_id').order('admin_id')
       .range(rows.length, rows.length + 499);

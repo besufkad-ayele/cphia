@@ -443,12 +443,17 @@ async function handle(req: NextRequest) {
           for (const r of rows)
             if (r.role === 'Volunteer' && r.last?.fix && offPosting(r.last.fix, allZones, r.team, who.person, now))
               r.posting = 'Off posting';
+        const captainOf = 'captainOf' in who ? who.captainOf : null;
+        if (desk && captainOf)
+          for (const r of rows)
+            if (r.role === 'Volunteer') r.captain = captainOf.get(r.team + ':' + r.person.slice(2));
         return reply({
           now,
           alerts,
           assistance,
           self: desk ? who.person : undefined,
           scoped: desk && who.teams !== null,
+          lead: desk && who.teams !== null ? (who.captain ? 'captain' : 'supervisor') : undefined,
           seen: desk ? store.get('seen', who.person) : undefined,
           presets: desk ? store.get('presets', who.person) : undefined,
           rows,

@@ -31,6 +31,7 @@ import './tracking.css';
 import { dimensions, validPolygon, zoneColor } from '@/app/lib/tracking/geometry';
 import { eventDay, overlapWarnings, within } from '@/app/lib/tracking/zones';
 import { ZonePanel } from './zone-panel';
+import { Health, LeadAttention, Presets } from './attention';
 const outline = buttonVariants({ variant: 'outline', size: 'lg' });
 const primary = cn(buttonVariants(), 'h-11');
 const fieldLabels = {
@@ -345,6 +346,8 @@ function Panel({ tab }: { tab: string }) {
       {d.sample && (
         <Banner message="Demo mode · Simulated personnel and practice zones. GPS and notifications are off." />
       )}
+      {boardTab && d.lead && <LeadAttention d={d} send={send} busy={busy} select={focusRow} />}
+      {tab === 'Map' && !d.scoped && <Health d={d} />}
       {boardTab && alertsOpen && (
         <Card>
           <CardHeader>
@@ -383,6 +386,8 @@ function Panel({ tab }: { tab: string }) {
         !d.manage ? (
           <p>Location management permission required.</p>
         ) : (
+          <>
+          <Presets d={d} send={send} busy={busy} />
           <Card>
             <form
               className="grid gap-4 px-4 sm:grid-cols-2"
@@ -409,17 +414,14 @@ function Panel({ tab }: { tab: string }) {
                 </Field>
               ))}
               <p className="text-sm text-zinc-400 sm:col-span-2">
-                Moving must be at least 10 seconds and no longer than stationary. Both must be shorter than
-                the stale limit. Set outside reminder, captain and supervisor times in increasing order.
-                Changes apply to new requests. Keep reminders, flag and escalation in ascending order below
-                the interval. Retention changes affect existing history. Attendance is never changed
-                automatically.
+                Keep each list of times in increasing order. Attendance never changes automatically.
               </p>
               <button className={primary} disabled={busy}>
                 Save settings
               </button>
             </form>
           </Card>
+          </>
         )
       ) : tab === 'History' ? (
         <>

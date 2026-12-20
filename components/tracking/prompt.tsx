@@ -4,7 +4,8 @@ import { registerWorkspaceWorker } from '@/components/pwa/workers';
 import { nextReading } from '@/app/lib/tracking/automation';
 import { useEffect, useRef, useState } from 'react';
 import { useBoard } from './client';
-import { CheckCard, TeamAlert } from './check-card';
+import { TeamAlert } from './check-card';
+import { InstallHint, SimpleCard } from './simple-card';
 import { minute, type Row, type Fix } from '@/app/lib/tracking/model';
 import './tracking.css';
 
@@ -29,6 +30,8 @@ function getPosition(): Promise<Fix> {
   });
 }
 export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
+  const path = usePathname();
+  const teamUrl = path?.startsWith('/leadership') ? '/leadership?tab=checks' : '/admin/floor?tab=checks';
   const { data, send, busy, message, setMessage, refresh, error } = useBoard(view);
   const [consent, setConsent] = useState(''),
     [sharing, share] = useState(''),
@@ -46,12 +49,13 @@ export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
       mounted.current = false;
     };
   }, []);
-  async function report(r: Row, foreground = false, start = false) {
+  // direct: the person tapped the main button for this check, which is their consent for it.
+  async function report(r: Row, foreground = false, start = false, direct = false) {
     if (
       document.hidden ||
       Date.now() >= r.end ||
       r.duty === 'Break' ||
-      (!foreground && !start && consent !== r.pending?.id)
+      (!foreground && !start && !direct && consent !== r.pending?.id)
     )
       return;
     setLocating(true);
@@ -140,6 +144,24 @@ export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
     );
     return () => clearTimeout(timer);
   });
+  // Keep the screen on while sharing, because browsers pause GPS when the screen locks.
+  const live = !!row?.stream && !row.background && row.duty !== 'Break' && sharing === row.id;
+  useEffect(() => {
+    if (!live || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | undefined;
+    let stopped = false;
+    const take = async () => {
+      if (document.hidden || stopped) return;
+      lock = await navigator.wakeLock.request('screen').catch(() => undefined);
+    };
+    void take();
+    document.addEventListener('visibilitychange', take);
+    return () => {
+      stopped = true;
+      document.removeEventListener('visibilitychange', take);
+      void lock?.release().catch(() => undefined);
+    };
+  }, [live]);
   async function push() {
     try {
       const reg = await registerWorkspaceWorker(view === 'lead' ? 'admin' : 'portal');
@@ -169,184 +191,140 @@ export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
       {view === 'lead' && !!data.rows.length && (
         <div className="flex items-center justify-between">
           <b>My checks</b>
-          <a className="text-amber-200 underline" href="/admin/floor?tab=checks">
+          <a className="text-amber-200 underline" href={teamUrl}>
             My team →
           </a>
         </div>
       )}
-      <TeamAlert alerts={data.alerts || 0} assistance={data.assistance || 0} />
+      <TeamAlert
+        alerts={data.alerts || 0}
+        assistance={data.assistance || 0}
+        onReview={() => window.location.assign(teamUrl)}
+      />
       {data.rows.map((r) => {
         const c = r.pending;
+        const active = !r.background && sharing === r.id && !!r.stream && r.duty !== 'Break';
+        const paused = !!r.stream && !r.background && r.duty !== 'Break' && sharing !== r.id;
         return (
-          <CheckCard
-            background={r.background}
-            active={!r.background && sharing === r.id && !!r.stream && r.duty !== 'Break'}
+          <SimpleCard
             key={r.id}
             r={r}
             now={data.now}
-            retention={data.settings.retention}
-            agreed={consent === c?.id}
-            agree={(v) => setConsent(v && c ? c.id : '')}
+            active={active || !!r.background}
+            paused={paused}
             busy={busy}
             locating={locating}
-            submit={() => void report(r)}
-            assist={() => {
+            onShare={() => void (active ? report(r, !c, false, true) : report(r, !c, true))}
+            onStop={() => {
+              share('');
+              void send({ action: 'stream', id: r.id, on: false });
+            }}
+            onHelp={() => {
               queue.current = null;
               share('');
               setConsent('');
               void send({ action: 'decline', id: r.id, check: c?.id, inPerson: true });
             }}
           >
-            {r.monitor === 'Break overdue' ? (
-              <p role="status">Check in with your lead when you return from break. Sharing is off.</p>
-            ) : (
-              r.monitor && (
-                <p className="text-sm" role="status">
-                  {r.monitor === 'Stale'
-                    ? 'Last position is out of date. Open this screen to refresh sharing or request help.'
-                    : r.monitor === 'Checking boundary'
-                      ? 'Checking a possible zone departure.'
-                      : 'You appear outside your assigned zone. Check with your lead.'}
-                </p>
-              )
-            )}
-            {!r.stream && r.duty !== 'Break' && (
-              <label className="flex items-start gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  disabled={busy || locating || (mobile?.id === r.id && mobile.expires > data.now)}
-                  checked={replay === r.id}
-                  onChange={(e) => setReplay(e.target.checked ? r.id : '')}
-                />
-                Optional · Allow authorized managers to replay my GPS route for up to{' '}
-                {Math.min(7, data.settings.retention)} days when I start shift sharing or pair my phone.
-              </label>
-            )}
-            {data.mobileEnabled && r.duty !== 'Break' && !r.stream && (
-              <details className="my-2 rounded-xl border border-current/15 p-3">
-                <summary className="cursor-pointer font-medium">Pair CPHIA Shift for background GPS</summary>
-                <p className="my-2 text-sm">
-                  Use your own phone. Pairing does not start GPS. In the native app, confirm sharing for this
-                  shift, including while locked. Keep the code private.
-                </p>
-                {mobile?.id === r.id && mobile.expires > data.now ? (
-                  <div className="space-y-2">
-                    <code className="block break-all select-all">{mobile.code}</code>
-                    <p>
-                      Single use · valid for up to five minutes · Route playback{' '}
-                      {mobile.replay ? 'enabled' : 'off'} for this code
-                    </p>
+            {r.monitor === 'Break overdue' && <p role="status" className="text-amber-200">Break over · tell your lead</p>}
+            {r.monitor === 'Stale' && !c && <p role="status" className="text-amber-200">Location out of date</p>}
+            <details>
+              <summary className="cursor-pointer text-sm">More</summary>
+              <div className="mt-3 grid gap-3 text-sm">
+                {!r.stream && r.duty !== 'Break' && (
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      disabled={busy || locating || (mobile?.id === r.id && mobile.expires > data.now)}
+                      checked={replay === r.id}
+                      onChange={(e) => setReplay(e.target.checked ? r.id : '')}
+                    />
+                    Let managers replay my route ({Math.min(7, data.settings.retention)} days)
+                  </label>
+                )}
+                {data.mobileEnabled && r.duty !== 'Break' && !r.stream && (
+                  <div className="grid gap-2">
+                    <b>Background GPS app</b>
+                    {mobile?.id === r.id && mobile.expires > data.now ? (
+                      <>
+                        <code className="block break-all select-all">{mobile.code}</code>
+                        <small>One use · 5 min · route replay {mobile.replay ? 'on' : 'off'}</small>
+                        <button
+                          disabled={busy}
+                          onClick={async () => {
+                            if (await send({ action: 'stream', id: r.id, on: false })) setMobile(undefined);
+                          }}
+                        >
+                          Cancel pairing
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        disabled={busy}
+                        onClick={async () => {
+                          const result = await send({ action: 'mobileCode', id: r.id, replay: replay === r.id });
+                          if (result?.code) {
+                            setMobile({ id: r.id, code: result.code, expires: result.expires, replay: replay === r.id });
+                            setReplay('');
+                          }
+                        }}
+                      >
+                        Get pairing code
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {data.pushKey && <button onClick={push}>Reminders</button>}
+                  {data.telegram &&
+                    !data.linked &&
+                    (pair ? (
+                      <a href={pair} target="_blank" rel="noreferrer">
+                        Open Telegram
+                      </a>
+                    ) : (
+                      <button onClick={async () => setPair((await send({ action: 'pair' }))?.url || '')}>
+                        Telegram
+                      </button>
+                    ))}
+                  {(data.linked || data.pushKey) && (
+                    <button onClick={() => send({ action: 'unlink' })}>Turn off alerts</button>
+                  )}
+                  {r.consent && (
                     <button
-                      disabled={busy}
-                      onClick={async () => {
-                        if (await send({ action: 'stream', id: r.id, on: false })) setMobile(undefined);
+                      disabled={busy || locating}
+                      onClick={() => {
+                        queue.current = null;
+                        share('');
+                        void send({ action: 'withdraw', id: r.id });
                       }}
                     >
-                      Cancel pairing
+                      Withdraw consent
                     </button>
-                  </div>
-                ) : (
-                  <button
-                    disabled={busy}
-                    onClick={async () => {
-                      const result = await send({ action: 'mobileCode', id: r.id, replay: replay === r.id });
-                      if (result?.code) {
-                        setMobile({
-                          id: r.id,
-                          code: result.code,
-                          expires: result.expires,
-                          replay: replay === r.id,
-                        });
-                        setReplay('');
-                      }
-                    }}
-                  >
-                    Get pairing code
-                  </button>
-                )}
-              </details>
-            )}
-            {r.duty !== 'Break' && !r.background && !(sharing === r.id && r.stream) && (r.consent || c) && (
-              <div className="my-2 rounded-xl border border-current/15 p-3">
-                <p className="mb-2 text-xs">
-                  Optional GPS for {r.space}. Assigned leads and authorized admins see your last position.
-                  Updates every {data.settings.moving}–{data.settings.stationary} seconds while visible.
-                  Locking your phone or switching apps pauses updates. Breaks and shift end stop sharing.
-                  Scheduled checks use these updates. Manual requests stay separate. Records kept for{' '}
-                  {data.settings.retention} days. You can stop anytime.
-                </p>
-                <button
-                  disabled={busy || locating || (!!sharing && sharing !== r.id && !!row?.stream)}
-                  onClick={() => void report(r, !c, true)}
-                >
-                  Share for this shift while open
-                </button>
-              </div>
-            )}
-            {r.stream && (
-              <button
-                disabled={busy || locating}
-                onClick={async () => {
-                  share('');
-                  void send({ action: 'stream', id: r.id, on: false });
-                }}
-              >
-                {r.background ? 'Stop background sharing' : 'Stop foreground sharing'}
-              </button>
-            )}
-            <details>
-              <summary className="cursor-pointer text-xs text-zinc-300">Location & privacy options</summary>
-              <p className="my-2 text-xs text-zinc-300">
-                Foreground sharing is optional and only works while this page is visible. It does not replace
-                a separate manual check. Ending checks does not change attendance.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {r.consent && (
+                  )}
                   <button
                     disabled={busy || locating}
                     onClick={() => {
-                      queue.current = null;
-                      share('');
-                      void send({ action: 'withdraw', id: r.id });
+                      if (confirm('End location checks for this shift? Attendance stays the same.')) {
+                        queue.current = null;
+                        share('');
+                        void send({ action: 'duty', id: r.id, duty: 'Checked out' });
+                      }
                     }}
                   >
-                    Withdraw consent
+                    End checks
                   </button>
-                )}
-                <button
-                  disabled={busy || locating}
-                  onClick={() => {
-                    if (confirm('End location checks for this shift? Attendance will not change.')) {
-                      queue.current = null;
-                      share('');
-                      void send({ action: 'duty', id: r.id, duty: 'Checked out' });
-                    }
-                  }}
-                >
-                  End location checks
-                </button>
+                </div>
+                <small className="text-zinc-400">
+                  Updates every {data.settings.moving}–{data.settings.stationary} s while open · kept{' '}
+                  {data.settings.retention} days · attendance never changes
+                </small>
               </div>
             </details>
-          </CheckCard>
+          </SimpleCard>
         );
       })}
-      <div className="flex flex-wrap gap-2">
-        {data.pushKey && <button onClick={push}>Enable browser reminders</button>}
-        {data.telegram &&
-          !data.linked &&
-          (pair ? (
-            <a href={pair} target="_blank" rel="noreferrer">
-              Start Telegram bot
-            </a>
-          ) : (
-            <button onClick={async () => setPair((await send({ action: 'pair' }))?.url || '')}>
-              Link Telegram
-            </button>
-          ))}
-        {(data.linked || data.pushKey) && (
-          <button onClick={() => send({ action: 'unlink' })}>Disconnect notifications</button>
-        )}
-      </div>
+      {view === 'portal' && <InstallHint />}
       {message && <p role="status">{message}</p>}
     </section>
   );
