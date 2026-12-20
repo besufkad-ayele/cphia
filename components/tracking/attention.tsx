@@ -1,4 +1,5 @@
 'use client';
+import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { buttonVariants } from '@/components/ui/button';
@@ -56,8 +57,10 @@ function Person({ r, d, send, busy, select }: { r: Row; d: Board; send: Send; bu
 
 /** Captain and supervisor view: who needs attention first, with a one-tap manual check. */
 export function LeadAttention({ d, send, busy, select }: { d: Board; send: Send; busy: boolean; select: (r: Row) => void }) {
-  const people = byNeed(d.rows.filter((r) => r.person !== d.self), d.now);
-  const t = tally(people.map((x) => x.r), d.now);
+  const [only, setOnly] = useState<string | null>(null);
+  const all = byNeed(d.rows.filter((r) => r.person !== d.self), d.now);
+  const people = only === null ? all : all.filter((x) => (x.r.captain || '') === only);
+  const t = tally(all.map((x) => x.r), d.now);
   const urgent = t.outside + t.noAnswer + t.stale;
   return (
     <Card>
@@ -68,7 +71,12 @@ export function LeadAttention({ d, send, busy, select }: { d: Board; send: Send;
           <span className="rounded-full bg-white/5 px-2.5 py-1 font-semibold text-emerald-300">{t.ok} OK</span>
           <span className="text-xs text-zinc-400">{nextCheck(people.map((x) => x.r))}</span>
         </div>
-        {d.lead === 'supervisor' && <CaptainSummary d={d} />}
+        {d.lead === 'supervisor' && <CaptainSummary d={d} only={only} pick={setOnly} />}
+        {only !== null && (
+          <button type="button" className="justify-self-start text-sm underline" onClick={() => setOnly(null)}>
+            Showing {only || 'No captain'} · show all
+          </button>
+        )}
         {!people.length ? (
           <p className="text-zinc-400">No volunteers on shift.</p>
         ) : (
@@ -83,15 +91,22 @@ export function LeadAttention({ d, send, busy, select }: { d: Board; send: Send;
   );
 }
 
-function CaptainSummary({ d }: { d: Board }) {
+function CaptainSummary({ d, only, pick }: { d: Board; only: string | null; pick: (c: string | null) => void }) {
   const groups = byCaptain(d.rows.filter((r) => r.person !== d.self), d.now);
   if (!groups.length) return null;
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       {groups.map(({ captain, t }) => (
-        <div
+        <button
+          type="button"
           key={captain || 'none'}
-          className={cn('rounded-xl border border-white/10 p-3', !captain && 'border-amber-300/40')}
+          aria-pressed={only === captain}
+          onClick={() => pick(only === captain ? null : captain)}
+          className={cn(
+            'rounded-xl border border-white/10 p-3 text-left hover:bg-white/5',
+            !captain && 'border-amber-300/40',
+            only === captain && 'ring-1 ring-[#e7c15a]',
+          )}
         >
           <div className="flex items-center justify-between gap-2">
             <b>{captain || 'No captain'}</b>
@@ -108,7 +123,7 @@ function CaptainSummary({ d }: { d: Board }) {
               .filter(Boolean)
               .join(' · ') || t.total + ' on shift'}
           </p>
-        </div>
+        </button>
       ))}
     </div>
   );

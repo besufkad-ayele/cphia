@@ -761,7 +761,7 @@ function Panel({ tab }: { tab: string }) {
                       ))}
                     </select>}
                     <button
-                      className={outline}
+                      className={d.manage ? outline : primary}
                       disabled={!spaceChoices.length || (d.propose === 'sub' && !spaceChoices.some((x) => parents(x.id).length))}
                       title={d.propose === 'sub' && !spaceChoices.some((x) => parents(x.id).length) ? 'Your space needs an active zone first.' : undefined}
                       onClick={() => {

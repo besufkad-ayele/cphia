@@ -11,6 +11,7 @@ import {
 } from '@cphia/shared/constants';
 import { adminFetch } from '@/app/lib/admin/messages';
 import { Banner, controlClass, Field, PageHeader } from '@/components/admin/console';
+import { TeamRequests } from '@/components/admin/team-requests';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { href } from '@/lib/app-href';
@@ -97,6 +98,7 @@ export default function TeamsPage() {
         description="Create a dedicated space for a sector or subsector (UNICEF · Transport, Health · Facility…). Then assign matching volunteers on the space page."
       />
       <Banner message={error} />
+      <TeamRequests />
       <Card>
         <CardHeader><CardTitle>New operational space</CardTitle></CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">

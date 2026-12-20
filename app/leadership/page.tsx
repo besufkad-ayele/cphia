@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { GraduationCap, LockKeyhole, LogOut, MapPinned, Siren, Users } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { CphiaLogo } from '@/components/brand/cphia-logo';
+import { SpaceEditor } from '@/components/leadership/space-editor';
 import { Button } from '@/components/ui/button';
 import { AlertIndicator, AlertProvider } from '@/components/alerts/indicator';
 import { LocationPrompt } from '@/components/tracking/prompt';
@@ -163,7 +164,7 @@ function Workspace() {
           </dl>}
           {desk.role.includes('supervisor') && desk.captains && <details className="mb-4 rounded-xl border border-white/10 p-3 text-sm" open>
             <summary className="cursor-pointer font-semibold">My captains · {(desk.captains[team.id] ?? []).length}</summary>
-            {!(desk.captains[team.id] ?? []).length && <p className="mt-2 text-zinc-400">No captains placed in this space. Ask an administrator to add them in Operational Spaces.</p>}
+            {!(desk.captains[team.id] ?? []).length && <p className="mt-2 text-zinc-400">No captains yet · request one in Manage space</p>}
             <ul className="mt-2 divide-y divide-white/10">{(desk.captains[team.id] ?? []).map((c, i) =>
               <li key={i} className="flex flex-wrap justify-between gap-2 py-2">
                 <span>{c.name} <span className="text-zinc-400">· {c.role === 'co_zone_captain' ? 'Co-zone captain' : 'Zone captain'}</span></span>
@@ -172,8 +173,9 @@ function Workspace() {
           </details>}
           {desk.role.includes('supervisor') && team.members.some(m => !m.captain) &&
             <p className="mb-4 rounded-xl bg-[var(--portal-tint)] p-3 text-sm">
-              {team.members.filter(m => !m.captain).length} without a captain. Ask an administrator to assign them in Operational Spaces.
+              {team.members.filter(m => !m.captain).length} without a captain · assign below
             </p>}
+          {desk.role.includes('supervisor') && <SpaceEditor key={team.id} teamId={team.id} onChanged={() => void load()} />}
           <input type="search" className={controlClass} aria-label="Search assigned volunteers" placeholder="Search by volunteer, ID, sector or captain" value={query} onChange={e => search(e.target.value)} />
           <ul className="mt-4 divide-y divide-white/10">{members?.map(m =>
             <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
