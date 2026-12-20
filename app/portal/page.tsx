@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowRight, CalendarDays, ClipboardList, ContactRound, Languages, LogOut, PackageSearch } from 'lucide-react';
+import { ArrowRight, Award, CalendarDays, ClipboardList, ContactRound, Languages, LogOut, PackageSearch } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -167,6 +167,8 @@ export default function PortalHomePage() {
         }}
       />
 
+      <ServicePoints />
+
       <section className="rounded-2xl border border-white/10 bg-black/25 p-5">
         <h2 className="text-lg font-semibold text-white"><CalendarDays aria-hidden /> Deployment</h2>
         {!data.forms.unlocked ? (
@@ -283,5 +285,30 @@ export default function PortalHomePage() {
       </section>
 
     </main>
+  );
+}
+
+/** Points from days on duty and daily evaluations. */
+function ServicePoints() {
+  const [service, setService] = useState<{ points: number; days: number; late: number; average: number | null } | null>(null);
+  useEffect(() => {
+    fetch('/api/portal/service')
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setService)
+      .catch(() => setService(null));
+  }, []);
+  if (!service) return null;
+  return (
+    <section className="rounded-2xl border border-white/10 bg-black/25 p-5">
+      <h2 className="text-lg font-semibold text-white"><Award aria-hidden /> Your service</h2>
+      <p className="mt-2 text-3xl font-semibold text-white tabular-nums">
+        {service.points} <span className="text-base font-normal text-zinc-400">points</span>
+      </p>
+      <p className="mt-1 text-sm text-zinc-400">
+        {service.days} day{service.days === 1 ? '' : 's'} on duty
+        {service.average != null ? ` · your supervisors rate you ${service.average} out of 4` : ''}
+      </p>
+      <p className="mt-2 text-xs text-zinc-500">10 points for each day present, 5 if late, plus up to 16 from your supervisor’s daily rating.</p>
+    </section>
   );
 }

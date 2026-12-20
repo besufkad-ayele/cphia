@@ -39,6 +39,7 @@ import type { UploadSlot } from '@/app/lib/storage/volunteer-photos';
 import { ExportColumnsDialog } from '@/components/admin/export-columns-dialog';
 import { ImageLightbox } from '@/components/admin/image-lightbox';
 import { ReviewCommentsCard } from '@/components/admin/review-comments-card';
+import { ServiceCard } from '@/components/admin/service-card';
 import { ReviewStatusActions } from '@/components/admin/review-status-actions';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { SubsectorMultiSelect } from '@/components/admin/subsector-multi-select';
@@ -759,6 +760,8 @@ function VolunteerDetailPageInner() {
           </CardContent>
         </Card>
       ) : null}
+
+      <ServiceCard registrationId={detail.id} />
 
       <VolunteerAttendanceHistory volunteerId={detail.id} canEdit={canMarkAttendance} />
 
