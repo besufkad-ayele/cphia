@@ -22,6 +22,9 @@ Codes: `429` a reading came faster than every 10 s, `409` a reading arrived too 
 twice, `503` the store stayed busy after its retries or the database was unavailable,
 `network` the app did not answer.
 
+Readings need migration 043 (row-level saves). Without it the app falls back to the
+original whole-event save, which refused most readings above a few hundred volunteers.
+
 The laptop runs the database and the app together, so absolute times are only a guide.
 What matters is the trend between 300, 650 and 1000, and whether failures appear.
 

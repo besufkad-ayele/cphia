@@ -11,7 +11,7 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { access } from '@/app/lib/tracking/access';
-import { withTracking } from '@/app/lib/tracking/persistence';
+import { refreshRoster, withTracking } from '@/app/lib/tracking/persistence';
 import { sample, enabled } from '@/app/lib/tracking/store';
 import { syncRoster } from '@/app/lib/tracking/roster';
 import {
@@ -99,16 +99,22 @@ async function handle(req: NextRequest) {
         ? await zoneHistory()
         : null;
     let outbox: ZoneNotice[] = [];
-    const response = await withTracking({ view: full ? 'history' : 'board', key: who.person }, async (store) => {
+    // Volunteer screens load and save only their own rows, so 600+ phones never collide.
+    // Their roster comes from a separate board refresh, at most 30 s old.
+    const personal = view === 'portal' && !sample;
+    const stale = Symbol('stale roster');
+    let refreshed = false;
+    const run = () => withTracking({ view: personal ? 'person' : full ? 'history' : 'board', key: who.person }, async (store) => {
       outbox = [];
-      await syncRoster(store, Date.now(), req.method === 'POST');
+      if (!personal) await syncRoster(store, Date.now(), req.method === 'POST');
+      else if (!refreshed && Date.now() - (store.get<number>('sync', 'at') || 0) >= 30000) return stale;
       return store.transaction(() => {
         const now = Date.now(),
           desk = view === 'desk';
         const assigned = (m: Member) => !('assigned' in who) || !who.assigned ||
           m.person === who.person || who.assigned.has(m.team + ':' + m.person);
         const visible = (m: Member) => assigned(m) && visibleTo(m, who.person, who.teams, who.captain);
-        const active = store.tick(now);
+        const active = store.tick(now, !personal);
         const rows = active.filter(visible);
         const targets = desk ? Object.fromEntries([...new Set(rows.map(r => r.team))].map(team =>
           [team, store.get<number>('config', 'target:' + team)])) : {};
@@ -485,6 +491,14 @@ async function handle(req: NextRequest) {
         });
       });
     });
+    let result = await run();
+    if (result === stale) {
+      await refreshRoster();
+      refreshed = true;
+      result = await run();
+    }
+    if (result === stale) throw Error('Roster unavailable');
+    const response = result;
     if (outbox.length && !sample && response.status === 200) {
       const notices = outbox;
       // Send after the response so a slow provider never delays the desk.

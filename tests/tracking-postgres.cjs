@@ -11,6 +11,9 @@ exports.start = async function () {
   const history = readFileSync('supabase/migrations/036_tracking_history.sql','utf8');
   await db.exec(history);
   await db.exec(history);
+  const rows = readFileSync('supabase/migrations/043_tracking_row_commits.sql','utf8');
+  await db.exec(rows);
+  await db.exec(rows);
   for (const role of ['anon', 'authenticated']) {
     await db.exec('set role ' + role);
     for (const query of [
@@ -18,12 +21,20 @@ exports.start = async function () {
       'select * from tracking_revision',
       "select tracking_snapshot('history','', '{}')",
       "select tracking_commit(null,'[]',true)",
+      "select tracking_read('board','', '{}')",
+      "select tracking_write('[]',null,0,'[]',true)",
     ])
       await assert.rejects(db.exec(query), /permission denied/);
     await db.exec('reset role');
   }
   await db.exec('set role service_role');
   async function rpc(name, args) {
+    if (name === 'tracking_read')
+      return (await db.query('select tracking_read($1,$2,$3) as result', [args.p_view, args.p_key, args.p_sent])).rows[0].result;
+    if (name === 'tracking_write')
+      return (await db.query('select tracking_write($1,$2,$3,$4,$5) as result', [
+        JSON.stringify(args.p_expect), args.p_guard, args.p_seq, JSON.stringify(args.p_changes), args.p_prune,
+      ])).rows[0].result;
     const result =
       name === 'tracking_snapshot'
         ? await db.query('select tracking_snapshot($1,$2,$3) as result', [

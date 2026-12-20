@@ -13,6 +13,8 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
   const sql = process.env.TRACKING_TEST_SQL === '1' ? await require('./tracking-postgres.cjs').start() : null;
   const entries = new Map<string, [string, string, unknown]>();
   let revision = randomUUID();
+  let seq = 0;
+  const written = new Map<string, number>();
   let offline = false;
   const day = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
   let captainAssigned = true;
@@ -71,10 +73,33 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
     assert.equal(url.hostname, 'unit.invalid');
     const table = url.pathname.split('/').pop(),
       fields = url.searchParams.get('select') || '';
-    if (table === 'tracking_snapshot' || table === 'tracking_commit') {
+    if (['tracking_snapshot', 'tracking_commit', 'tracking_read', 'tracking_write'].includes(table!)) {
       if (offline) return Response.json({ message: 'offline' }, { status: 403 });
       const args = JSON.parse(String(init?.body));
       if (sql) return Response.json(await sql.rpc(table, args));
+      // Row-level commits: compare each changed row and the zones/settings guard.
+      const hash = (v: unknown) => JSON.stringify(v);
+      const guard = () => hash([...entries.values()].filter(([k, key]) => k === 'zone' || (k === 'config' && key === 'settings'))
+        .sort((a, b) => (a[0] + a[1] < b[0] + b[1] ? -1 : 1)));
+      if (table === 'tracking_read')
+        return Response.json({ revision, seq, guard: guard(), entries: [...entries.values()].map(e => [...e, hash(e[2])]) });
+      if (table === 'tracking_write') {
+        if (args.p_guard !== guard()) return Response.json(false);
+        for (const [k, key, h] of args.p_expect) {
+          const id = JSON.stringify([k, key]), row = entries.get(id);
+          if (h === null ? (written.get(id) ?? 0) > args.p_seq : (row ? hash(row[2]) : null) !== h)
+            return Response.json(false);
+        }
+        seq++;
+        for (const item of args.p_changes) {
+          const id = JSON.stringify(item.slice(0, 2));
+          written.set(id, seq);
+          if (item.length === 2) entries.delete(id);
+          else entries.set(id, item);
+        }
+        revision = randomUUID();
+        return Response.json(true);
+      }
       if (table === 'tracking_snapshot') return Response.json({ revision, entries: [...entries.values()] });
       if (revision !== args.p_revision) return Response.json(false);
       for (const item of args.p_changes) {
