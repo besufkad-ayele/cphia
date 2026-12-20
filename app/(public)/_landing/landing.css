@@ -536,15 +536,96 @@
   background: var(--cream);
 }
 .v-05 .why-top {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+  align-items: end;
   gap: 1.5rem 3rem;
   margin-bottom: clamp(2rem, 4vw, 3rem);
 }
 .v-05 .why-top .lede {
-  max-width: 26rem;
+  margin: 0;
+}
+/* the one line the article leans on: a gold rule, a serif line, then the why */
+.v-05 .why-face {
+  grid-column: 1 / -1;
+  margin: clamp(.5rem, 2vw, 1.5rem) 0 0;
+  padding-left: clamp(1rem, 2vw, 1.5rem);
+  border-left: 3px solid var(--gold);
+  max-width: 46rem;
+}
+.v-05 .why-face p {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+.v-05 .why-face .why-face-title {
+  margin-bottom: .5rem;
+  font-family: var(--lab-display);
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  line-height: 1.15;
+  color: var(--forest);
+}
+.v-05 .why-intro {
+  grid-column: 1 / -1;
+  margin: 0;
+  max-width: 46rem;
+  color: var(--ink-2);
+}
+.v-05 .why-closing {
+  margin: clamp(1.5rem, 3vw, 2.5rem) auto 0;
+  max-width: 48rem;
+  font-family: var(--lab-display);
+  font-style: italic;
+  font-size: clamp(1.15rem, 2.2vw, 1.5rem);
+  line-height: 1.35;
+  text-align: center;
+  color: var(--forest);
+}
+@media (max-width: 760px) {
+  .v-05 .why-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- COP32 is coming home: the overview straight after the hero ---------- */
+
+.v-05 .cop32 {
+  padding: var(--band, clamp(4rem, 9vw, 7rem)) 0 clamp(1rem, 3vw, 2rem);
+}
+.v-05 .cop32-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(1.5rem, 5vw, 5rem);
+  align-items: start;
+}
+.v-05 .cop32 .h2 {
+  margin: 0;
+}
+.v-05 .cop32-copy {
+  display: grid;
+  gap: 1.1rem;
+}
+.v-05 .cop32-copy p {
+  margin: 0;
+  color: var(--ink-700);
+  line-height: 1.7;
+}
+.v-05 .cop32-copy .cop32-lead {
+  font-family: var(--lab-display);
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+  line-height: 1.35;
+  color: var(--forest);
+}
+@media (min-width: 900px) {
+  .v-05 .cop32 .h2 {
+    position: sticky;
+    top: 6rem;
+  }
+}
+@media (max-width: 899px) {
+  .v-05 .cop32-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 /* the cards run edge to edge, with only the page gutter at each side */
 .v-05 .why-cards {

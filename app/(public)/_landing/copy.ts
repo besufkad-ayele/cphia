@@ -63,11 +63,28 @@ export const highlights = [
   { icon: MapPin, label: 'Addis Ababa, Ethiopia' },
 ];
 
+/* The team's COP32 article, as written: the overview after the hero, then why volunteer. */
+export const cop32 = {
+  paragraphs: [
+    'For the 32nd time, leaders, negotiators, scientists, young people, civil society and changemakers from every corner of the globe are coming together under the UN Conference of the Parties to talk about the most urgent issue of our time: climate change.',
+    'And this time, it’s historic. For the very first time, a Least Developed Country is hosting this global stage, right here in Addis Ababa, the diplomatic heart of Africa.',
+    'For us as Ethiopians, and as Africans, climate change isn’t just a policy debate or a headline in the news. It is our reality, our land, and our future. Bringing COP32 to the world’s youngest continent means bringing the conversation directly to the generation that will live with its outcomes. This is our moment to step forward, to learn, to speak up, and to make the absolute most of having the world in our backyard.',
+  ],
+};
+
+export const why = {
+  lede: 'Let’s be honest: volunteering at a global summit isn’t an easy job. It takes energy, patience, and heart. In fact, it’s one of the biggest ways you can serve your country right now.',
+  face: 'You are the face of Ethiopia and Africa.',
+  faceText: 'When delegates land in Addis, you are the first smile they see. You are the warmth, the hospitality, the brilliance, and the energy that they will remember long after the conference ends.',
+  intro: 'When you join the COP32 volunteer team, you aren’t just helping run a conference, you’re stepping into a once-in-a-lifetime experience. Here is what you get to be a part of:',
+  closing: 'This is more than just a volunteer badge. It’s a chance to show the world who we are, to learn from the best, and to help lead our continent into a greener future.',
+};
+
 export const reasons = [
-  { title: 'Serve at major events', text: 'Work alongside organisers and delegates at the summits and conferences Addis Ababa hosts.' },
-  { title: 'Your service on record', text: 'You check in on the day, and your shifts and hours are logged against your registration.' },
-  { title: 'Build real skills', text: 'Get hands-on experience in event logistics, protocol and communications.' },
-  { title: 'Join a cohort', text: 'Volunteer with young people from across the country, in teams with a lead.' },
+  { title: 'A Global Crossroads', text: 'Meet, connect, and work alongside people from every single side of the globe.' },
+  { title: 'True Cultural Exchange', text: 'Share our rich Ethiopian heritage and stories while learning about cultures, perspectives, and innovations from around the world.' },
+  { title: 'Leveling Up in the Climate Space', text: 'Whether you’re already a climate advocate or just starting out, you’ll gain firsthand knowledge, build new skills, and see how global climate action actually happens.' },
+  { title: 'Memories & Networks That Last', text: 'Leave with lifelong friendships, mentors, and a story you’ll be proud to tell for the rest of your life.' },
 ];
 
 export const roles = [

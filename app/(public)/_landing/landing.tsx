@@ -18,7 +18,7 @@ import { flushSync } from 'react-dom';
 import { ArrowRight, ArrowUpRight, CalendarCheck, Check, ChevronDown, IdCard, Smartphone, Users } from 'lucide-react';
 import { LandingLogo } from './LandingLogo';
 import { useLandingActions } from './content';
-import { highlights, platform, reasons, recentWork, roles, stats, uReport } from './copy';
+import { cop32, highlights, platform, reasons, recentWork, roles, stats, uReport, why } from './copy';
 import { HeroBackdrop } from './hero-backdrop';
 import { settleAfterPass } from './settle';
 import { VolunteerWeb } from './volunteer-web';
@@ -544,6 +544,7 @@ export function Landing() {
             <span>{platform.name}</span>
           </a>
           <ul className="nav-links">
+            <li><a href="#cop32">COP32</a></li>
             <li><a href="#roles">Roles</a></li>
             <li><a href="#how">How it works</a></li>
             <li><a href="#why">Why volunteer</a></li>
@@ -571,6 +572,7 @@ export function Landing() {
         <div className="menu" id="v05-menu" aria-hidden={!menuOpen} inert={!menuOpen} onClick={closeOnLink}>
           <ul>
             {[
+              ['#cop32', 'About COP32'],
               ['#roles', 'Roles'],
               ['#how', 'How it works'],
               ['#why', 'Why volunteer'],
@@ -646,6 +648,17 @@ export function Landing() {
                   ))}
                 </ul>
                 <span className="scroll-cue">Scroll <i></i></span>
+              </div>
+            </div>
+          </section>
+
+          <section className="cop32" id="cop32" aria-labelledby="v05-cop32-title">
+            <div className="wrap cop32-grid">
+              <h2 className="h2 reveal" id="v05-cop32-title">COP32 is <em>coming home</em>.</h2>
+              <div className="cop32-copy">
+                {cop32.paragraphs.map((text, i) => (
+                  <p key={i} className={`reveal d${i + 1}${i === 1 ? ' cop32-lead' : ''}`}>{text}</p>
+                ))}
               </div>
             </div>
           </section>
@@ -845,10 +858,13 @@ export function Landing() {
 
         <section className="why-stage" id="why" aria-labelledby="v05-why-title">
           <div className="wrap why-top">
-            <h2 className="h2 reveal" id="v05-why-title">Work you will <em>talk about</em> for years.</h2>
-            <p className="lede reveal d2">
-              Volunteers keep summits, conferences and community days running in Addis Ababa. Here is what you get back.
-            </p>
+            <h2 className="h2 reveal" id="v05-why-title">Why <em>volunteer</em>?</h2>
+            <p className="lede reveal d2">{why.lede}</p>
+            <blockquote className="why-face reveal d3">
+              <p className="why-face-title">{why.face}</p>
+              <p>{why.faceText}</p>
+            </blockquote>
+            <p className="why-intro reveal d4">{why.intro}</p>
           </div>
           <div className="why-cards" onPointerMove={followPointer}>
             {reasons.map(({ title, text }, i) => (
@@ -863,6 +879,7 @@ export function Landing() {
               </article>
             ))}
           </div>
+          <p className="wrap why-closing reveal">{why.closing}</p>
         </section>
       </div>
 
@@ -938,6 +955,7 @@ export function Landing() {
               <nav className="sf-col" aria-label="Volunteers">
                 <h3>Volunteers</h3>
                 <ul>
+                  <li><a href="#cop32">COP32</a></li>
                   <li><a href="#roles">Roles</a></li>
                   <li><a href="#how">How it works</a></li>
                   <li><a href="#why">Why volunteer</a></li>
