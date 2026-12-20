@@ -122,7 +122,7 @@ async function volunteer(i) {
   const row = first.json?.rows?.[0];
   if (!row) return note('setup', 0, 'no-shift');
   await call('share-start', '/api/tracking?view=portal', cookie, {
-    action: 'share', id: row.id, consent: true, foreground: false, check: row.pending?.id,
+    action: 'share', id: row.id, consent: true, foreground: !row.pending, check: row.pending?.id,
     fix: near(), shiftSharing: true, replay: false,
   });
   while (Date.now() < until) {
