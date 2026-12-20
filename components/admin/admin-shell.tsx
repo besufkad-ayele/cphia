@@ -11,6 +11,7 @@ import {
   CalendarCheck,
   CalendarRange,
   GraduationCap,
+  ClipboardCheck,
   ClipboardList,
   Clock3,
   LayoutDashboard,
@@ -58,6 +59,7 @@ function triggerDashboardGate(pathname: string, homePath: string) {
 const ICONS: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard,
   volunteers: Users,
+  interviews: ClipboardCheck,
   teams: UsersRound,
   attendance: CalendarCheck,
   shifts: Clock3,

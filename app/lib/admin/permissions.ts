@@ -1,6 +1,7 @@
 export const ADMIN_FEATURES = [
   { key: 'dashboard', label: 'Dashboard', detail: 'Cohort totals and who is on duty today', href: '/admin' },
   { key: 'volunteers', label: 'Volunteers', detail: 'Review registrations and export the cohort', href: '/admin/volunteers' },
+  { key: 'interviews', label: 'Interviews', detail: 'Score applicants out of 100 and write what you saw', href: '/admin/interviews' },
   { key: 'floor', label: 'Live floor', detail: 'Live present counts by team and shift', href: '/admin/floor' },
   { key: 'alerts', label: 'Alert Center', detail: 'Report incidents and coordinate responses', href: '/admin/alerts' },
   { key: 'attendance', label: 'Attendance', detail: 'Mark present, late, absent, or excused', href: '/admin/attendance' },
@@ -121,6 +122,10 @@ export const MODULE_CAPABILITIES = {
     { key: 'alerts.view', label: 'Alert Center', detail: 'Submit incidents and respond in assigned spaces' },
     { key: 'alerts.manage', label: 'Manage incidents', detail: 'Coordinate operational incidents across events' },
   ],
+  interviews: [
+    { key: 'interviews.conduct', label: 'Conduct interviews', detail: 'Interview, score and write up assigned or searched applicants' },
+    { key: 'interviews.assign', label: 'Assign interviews', detail: 'Give applicants to interviewers by hand or spread them evenly, and see every score' },
+  ],
   courses: [
     { key: 'courses.learn', label: 'My courses', detail: 'Take assigned training' },
     { key: 'courses.monitor', label: 'Team training', detail: 'View progress and send reminders in assigned spaces' },
@@ -173,6 +178,7 @@ export type ModuleCapabilityKey =
   | (typeof MODULE_CAPABILITIES.floor)[number]['key']
   | (typeof MODULE_CAPABILITIES.cohorts)[number]['key']
   | (typeof MODULE_CAPABILITIES.alerts)[number]['key']
+  | (typeof MODULE_CAPABILITIES.interviews)[number]['key']
   | (typeof MODULE_CAPABILITIES.courses)[number]['key']
   | (typeof MODULE_CAPABILITIES.forms)[number]['key']
   | (typeof MODULE_CAPABILITIES.lost_found)[number]['key']
