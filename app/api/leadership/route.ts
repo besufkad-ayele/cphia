@@ -364,6 +364,7 @@ async function handle(request: NextRequest) {
     coverRequests,
     alerts: hasFeature(s, 'alerts'),
     courses: hasFeature(s, 'courses'),
+    interviews: hasCapability(s, 'interviews.conduct'),
     live: hasFeature(s, 'floor') && process.env.TRACKING_MODE === 'live',
   });
   setAdminCookie(response, await signAdminJwt(s));

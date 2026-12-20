@@ -33,6 +33,7 @@ import { AlertCenter } from '@/components/alerts/center';
 import { Courses } from '@/components/courses/courses';
 import { TrackingDesk } from '@/components/tracking/desk';
 import AdminAttendancePage from '@/app/admin/(console)/attendance/page';
+import InterviewsPage from '@/app/admin/(console)/interviews/page';
 import { controlClass } from '@/components/admin/console';
 import { href } from '@/lib/app-href';
 import { cn } from '@/lib/utils';
@@ -64,7 +65,7 @@ type CoverRequest = {
 };
 type Desk = {
   name: string; role: string; adminId?: string; teams: Team[]; mark: boolean; submit: boolean;
-  attendance: boolean; alerts: boolean; courses: boolean; live: boolean;
+  attendance: boolean; alerts: boolean; courses: boolean; live: boolean; interviews?: boolean;
   handovers?: Handover[]; coverRequests?: CoverRequest[];
 };
 
@@ -358,6 +359,15 @@ function Workspace() {
       active: view === 'courses',
       show: desk?.courses,
     },
+    {
+      key: 'interviews',
+      label: 'Interviews',
+      detail: 'Score applicants and write what you saw',
+      icon: ClipboardCheck,
+      url: '/leadership?view=interviews',
+      active: view === 'interviews',
+      show: desk?.interviews,
+    },
   ];
   const visibleItems = items.filter((item) => item.show);
 
@@ -560,6 +570,8 @@ function Workspace() {
             <AlertCenter key={scopeKey} desk practice={false} />
           ) : view === 'courses' && desk.courses ? (
             <Courses key={scopeKey} desk />
+          ) : view === 'interviews' && desk.interviews ? (
+            <InterviewsPage />
           ) : params.has('tab') && desk.live ? (
             <TrackingDesk key={scopeKey} leadership>{null}</TrackingDesk>
           ) : !team ? (

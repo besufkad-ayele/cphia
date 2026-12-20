@@ -45,7 +45,8 @@ type InterviewRow = {
 };
 
 async function gate(request: NextRequest) {
-  const session = await verifyAdminSession(request);
+  // supervisors interview from the leadership portal, so leadership sessions count
+  const session = await verifyAdminSession(request, true);
   if (!session) return { error: NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 }) };
   const canConduct = hasCapability(session, 'interviews.conduct');
   const canAssign = hasCapability(session, 'interviews.assign');
@@ -155,7 +156,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       view,
       canAssign,
+      // waiting first, then finished ones, newest first
       items: interviews
+        .slice()
+        .sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done') || String(b.interviewed_at ?? '').localeCompare(String(a.interviewed_at ?? '')))
         .map((r) => {
           const profile = byProfile.get(r.registration_id);
           return profile ? shape(profile, r, names) : null;
