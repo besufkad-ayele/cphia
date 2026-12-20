@@ -40,6 +40,7 @@ const shape = z.object({
   team: z.string().min(1).max(128),
   points: z.array(point).max(100).refine((p) => p.length === 1 || p.length >= 3),
   radius: z.number().min(10).max(20000),
+  indoor: z.number().int().min(0).max(150).optional(),
 });
 const proposal = shape.extend({
   parent: z.string().min(1).max(128).optional(),
@@ -132,6 +133,7 @@ function decide(
         points: draft.points,
         radius: draft.radius,
         color: draft.color,
+        indoor: draft.indoor || undefined,
         id,
         version: (before?.version ?? 0) + 1,
         locked: false,
@@ -198,6 +200,7 @@ function decide(
       points: draft.points,
       radius: draft.radius,
       color: draft.color,
+      indoor: draft.indoor || undefined,
       proposer: who.person,
       created: now,
       version: 1,
@@ -284,6 +287,7 @@ function decide(
         points: before.points,
         radius: before.radius,
         color: before.color,
+        indoor: before.indoor,
         version: (target.version ?? 0) + 1,
       });
       record('Approved', before, { ...before, status: 'approved', reviews, closed: now, version });

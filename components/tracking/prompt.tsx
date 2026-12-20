@@ -32,14 +32,37 @@ function getPosition(): Promise<Fix> {
 export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
   const path = usePathname();
   const teamUrl = path?.startsWith('/leadership') ? '/leadership?tab=checks' : '/admin/floor?tab=checks';
-  const { data, send, busy, message, setMessage, refresh, error } = useBoard(view);
+  const { data, send, busy, message, setMessage, refresh, error, retryable } = useBoard(view);
   const [consent, setConsent] = useState(''),
     [sharing, share] = useState(''),
     [locating, setLocating] = useState(false);
   const [replay, setReplay] = useState('');
   const [mobile, setMobile] = useState<{ id: string; code: string; expires: number; replay: boolean }>();
   const [pair, setPair] = useState('');
-  const queue = useRef<{ id: string; fix: Fix; check: string } | null>(null);
+  // One unsent check answer. Kept across reloads and retried until the server's 5-minute
+  // limit, which stops an old position being sent later as if it were current.
+  type Unsent = { id: string; fix: Fix; check: string };
+  const queue = useRef<Unsent | null>(null);
+  const [sending, setSending] = useState('');
+  const keep = (item: Unsent | null) => {
+    queue.current = item;
+    setSending(item?.id ?? '');
+    try {
+      if (item) localStorage.setItem('cphia.unsent', JSON.stringify(item));
+      else localStorage.removeItem('cphia.unsent');
+    } catch {
+      // Private browsing: retry still works while the page stays open.
+    }
+  };
+  useEffect(() => {
+    try {
+      const item = JSON.parse(localStorage.getItem('cphia.unsent') || 'null') as Unsent | null;
+      if (item && Date.now() - item.fix.captured < 5 * minute) keep(item);
+      else localStorage.removeItem('cphia.unsent');
+    } catch {
+      /* nothing saved */
+    }
+  }, []);
   const row = data?.rows.find((r) => r.id === sharing);
   const due = useRef(0);
   const mounted = useRef(false);
@@ -74,8 +97,8 @@ export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
         return;
       }
       if (!foreground && !navigator.onLine) {
-        queue.current = { id: r.id, fix, check: check! };
-        setMessage('Offline. Keep this page open to retry within five minutes.');
+        keep({ id: r.id, fix, check: check! });
+        setMessage('Offline · sending when you reconnect');
         return;
       }
       const ok = await send({
@@ -93,12 +116,16 @@ export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
         if (start) {
           setReplay('');
           share(r.id);
-          queue.current = null;
+          keep(null);
         }
       }
       if (ok && !foreground) {
-        queue.current = null;
+        keep(null);
         setConsent('');
+      }
+      if (!ok && !foreground && check && retryable()) {
+        keep({ id: r.id, fix, check });
+        setMessage('Sending…');
       }
     } catch (e) {
       share('');
@@ -116,16 +143,24 @@ export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
     }
   }
   useEffect(() => {
-    function reconnect() {
+    async function reconnect() {
       const item = queue.current;
-      queue.current = null;
-      if (item && Date.now() - item.fix.captured < 5 * minute)
-        void send({ ...item, action: 'share', consent: true });
-      else void refresh();
+      if (!item) return void refresh();
+      if (Date.now() - item.fix.captured >= 5 * minute) {
+        keep(null);
+        setMessage('Not sent in time · share again');
+        return void refresh();
+      }
+      if (!navigator.onLine) return;
+      const ok = await send({ ...item, action: 'share', consent: true });
+      if (ok || !retryable()) keep(null);
     }
+    // Retry every 15 s while something is waiting, and at once when the connection returns.
+    const timer = queue.current ? setInterval(() => void reconnect(), 15000) : undefined;
     window.addEventListener('online', reconnect);
     window.addEventListener('tracking:check-in', refresh);
     return () => {
+      if (timer) clearInterval(timer);
       window.removeEventListener('online', reconnect);
       window.removeEventListener('tracking:check-in', refresh);
     };
@@ -163,6 +198,15 @@ export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
     };
   }, [live]);
   async function push() {
+    // iPhones only allow web notifications for apps added to the home screen (iOS 16.4+).
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const installed =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (ios && !installed) {
+      setMessage('iPhone: Share › Add to Home Screen, open CPHIA from there, then tap Reminders.');
+      return;
+    }
     try {
       const reg = await registerWorkspaceWorker(view === 'lead' ? 'admin' : 'portal');
       if ((await Notification.requestPermission()) !== 'granted') throw Error();
@@ -214,13 +258,14 @@ export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
             paused={paused}
             busy={busy}
             locating={locating}
+            sending={sending === r.id}
             onShare={() => void (active ? report(r, !c, false, true) : report(r, !c, true))}
             onStop={() => {
               share('');
               void send({ action: 'stream', id: r.id, on: false });
             }}
             onHelp={() => {
-              queue.current = null;
+              keep(null);
               share('');
               setConsent('');
               void send({ action: 'decline', id: r.id, check: c?.id, inPerson: true });
@@ -294,7 +339,7 @@ export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
                     <button
                       disabled={busy || locating}
                       onClick={() => {
-                        queue.current = null;
+                        keep(null);
                         share('');
                         void send({ action: 'withdraw', id: r.id });
                       }}
@@ -306,7 +351,7 @@ export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
                     disabled={busy || locating}
                     onClick={() => {
                       if (confirm('End location checks for this shift? Attendance stays the same.')) {
-                        queue.current = null;
+                        keep(null);
                         share('');
                         void send({ action: 'duty', id: r.id, duty: 'Checked out' });
                       }

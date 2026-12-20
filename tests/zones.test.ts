@@ -266,3 +266,19 @@ test('proposal limits and overlap warnings between sub-zones', () => {
     assert.equal(act(captain, 'proposeZone', { zone: { name: 'P' + i, team: 'gate', points: [at(-300 + i * 30, 300)], radius: 10, parent } }).status, 200);
   assert.equal(act(captain, 'proposeZone', { zone: { name: 'Too many', team: 'gate', points: [at(0, -300)], radius: 10, parent } }).status, 429);
 });
+
+test('indoor allowance turns a near-miss into Uncertain, never a far one', () => {
+  const now = Date.now();
+  const hall = circle('hall', 0, 0, 50, { indoor: 40 });
+  const open = circle('open', 0, 0, 50);
+  const fix = (east: number) => ({ ...at(east, 0), accuracy: 10, captured: now });
+  assert.equal(evaluate(fix(80), [hall], 100).result, 'Uncertain', '30 m outside an indoor hall');
+  assert.equal(evaluate(fix(80), [open], 100).result, 'Outside', 'same reading, outdoor zone');
+  assert.equal(evaluate(fix(120), [hall], 100).result, 'Outside', '70 m out is beyond the allowance');
+  assert.equal(evaluate(fix(10), [hall], 100).result, 'Inside');
+  const store = new Memory();
+  const r = zoneAction(store, admin, 'zone', { zone: { name: 'Hall', team: 'gate', points: [at(0, 0)], radius: 50, indoor: 40 } }, now, new Set(['gate']));
+  assert.equal(r.status, 200);
+  assert.equal(store.all<Zone>('zone')[0].indoor, 40);
+  assert.throws(() => zoneAction(store, admin, 'zone', { zone: { name: 'X', team: 'gate', points: [at(0, 0)], radius: 50, indoor: 500 } }, now, new Set(['gate'])), 'allowance is capped at 150 m');
+});

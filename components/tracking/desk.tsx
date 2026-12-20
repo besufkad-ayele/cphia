@@ -855,6 +855,22 @@ function Panel({ tab }: { tab: string }) {
                       value={draw.name}
                       onChange={(e) => setDraw({ ...draw, name: e.target.value })}
                     />
+                    {d.propose !== 'sub' && (
+                      <label className="flex items-center gap-2" title="Readings this close outside the edge count as Uncertain, not Outside. Use for halls with weak GPS.">
+                        Indoor allowance
+                        <input
+                          type="number"
+                          min={0}
+                          max={150}
+                          step={5}
+                          className={cn(controlClass, 'w-24')}
+                          aria-label="Indoor allowance in metres"
+                          value={draw.indoor ?? 0}
+                          onChange={(e) => setDraw({ ...draw, indoor: Math.max(0, Math.min(150, Number(e.target.value) || 0)) })}
+                        />
+                        m
+                      </label>
+                    )}
                     <select
                       className={cn(controlClass, 'w-auto max-w-full')}
                       aria-label="Shape"
@@ -909,6 +925,7 @@ function Panel({ tab }: { tab: string }) {
                         const zone = proposing
                           ? {
                               name: draw.name, team: draw.team, points: draw.points, radius: draw.radius, color: draw.color,
+                              indoor: d.propose === 'sub' ? undefined : draw.indoor,
                               parent: d.propose === 'sub' ? draw.parent : undefined,
                               day: d.propose === 'sub' ? draw.day : undefined,
                               replaces: draw.replaces,

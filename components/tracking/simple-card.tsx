@@ -20,6 +20,7 @@ export function SimpleCard({
   paused,
   busy,
   locating,
+  sending = false,
   onShare,
   onStop,
   onHelp,
@@ -31,6 +32,7 @@ export function SimpleCard({
   paused: boolean;
   busy: boolean;
   locating: boolean;
+  sending?: boolean;
   onShare: () => void;
   onStop: () => void;
   onHelp: () => void;
@@ -60,6 +62,13 @@ export function SimpleCard({
     title = level >= 3 ? 'Check missed' : c.kind === 'Manual' ? 'Your lead asked' : 'Location check';
     detail = level >= 3 ? 'Share now' : Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' left';
     tone = level >= 3 ? 'text-rose-300' : 'text-amber-200';
+  }
+  if (sending) {
+    title = 'Sending…';
+    detail = 'Retrying automatically';
+    tone = 'text-amber-200';
+  } else if (c) {
+    /* check state set above */
   } else if (paused) {
     icon = <Pause aria-hidden size={22} />;
     title = 'Paused';

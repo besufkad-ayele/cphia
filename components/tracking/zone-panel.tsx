@@ -90,6 +90,7 @@ export function ZonePanel({
               ? 'Changes ' + (byId.get(z.replaces)?.name ?? 'an existing zone')
               : 'Boundary'}{' '}
           · {dimensions(z)}
+          {z.indoor ? ' · indoor ' + z.indoor + ' m' : ''}
           {z.proposer && (pendingState(z) || closedState(z)) ? ' · Proposed by ' + who(z.proposer) : ''}
         </small>
         {(z.reviews ?? []).map((r, i) => (

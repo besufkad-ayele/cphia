@@ -10,6 +10,11 @@ export type Zone = {
   name: string;
   points: Point[];
   radius: number;
+  /**
+   * Indoor allowance in metres. Phone GPS drifts inside halls, so a reading this close
+   * outside the edge counts as Uncertain (no escalation) instead of Outside.
+   */
+  indoor?: number;
   /** Missing on zones saved before review support: those are active boundaries. */
   kind?: 'boundary' | 'sub';
   status?: 'active' | 'inactive' | 'proposed' | 'endorsed' | 'rejected' | 'withdrawn' | 'approved';
@@ -211,8 +216,10 @@ export function evaluate(f: Fix, zones: Zone[], limit: number): Pick<Check, 'res
   if (f.accuracy > limit) return { result: 'Uncertain' };
   if (!zones.length) return { result: 'No boundary' };
   const d = Math.min(...zones.map((z) => signedDistance(f, z)));
+  // Just outside an indoor zone, within its allowance: not proof of leaving.
+  const nearIndoor = d > 0 && zones.some((z) => (z.indoor ?? 0) > 0 && signedDistance(f, z) <= (z.indoor ?? 0));
   return {
-    result: Math.abs(d) <= f.accuracy ? 'Uncertain' : d > 0 ? 'Outside' : 'Inside',
+    result: Math.abs(d) <= f.accuracy || nearIndoor ? 'Uncertain' : d > 0 ? 'Outside' : 'Inside',
     distance: Math.round(d),
   };
 }
