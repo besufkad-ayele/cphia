@@ -346,7 +346,7 @@ function Panel({ tab }: { tab: string }) {
       {d.sample && (
         <Banner message="Demo mode · Simulated personnel and practice zones. GPS and notifications are off." />
       )}
-      {boardTab && d.lead && <LeadAttention d={d} send={send} busy={busy} select={focusRow} />}
+      {tab === 'Location checks' && d.lead && <LeadAttention d={d} send={send} busy={busy} select={focusRow} />}
       {tab === 'Map' && !d.scoped && <Health d={d} />}
       {boardTab && alertsOpen && (
         <Card>
@@ -555,6 +555,7 @@ function Panel({ tab }: { tab: string }) {
         </>
       ) : (
         <>
+          <LeadTools lead={!!d.lead} show={tab === 'Location checks'} label="Filters and bulk requests">
           <div className="grid grid-cols-3 gap-3 xl:grid-cols-6">
             {counts.map(([label, n], idx) => (
               <button
@@ -720,6 +721,7 @@ function Panel({ tab }: { tab: string }) {
               )}
             </CardContent>
           </Card>
+          </LeadTools>
           <Coverage data={d} send={send} busy={busy} />
           {tab === 'Map' && (
             <>
@@ -1035,6 +1037,7 @@ function Panel({ tab }: { tab: string }) {
             </p>
           )}
           {tab === 'Location checks' && (
+            <LeadTools lead={!!d.lead} show label="All check deadlines">
             <Card className="min-w-0 px-2">
               <Table>
                 <TableHeader>
@@ -1096,6 +1099,7 @@ function Panel({ tab }: { tab: string }) {
                 </TableBody>
               </Table>
             </Card>
+            </LeadTools>
           )}
           {chosen && (
             <Card id="live-person" className="grid gap-3 px-4" aria-live="polite">
@@ -1181,5 +1185,17 @@ function Panel({ tab }: { tab: string }) {
         </>
       )}
     </section>
+  );
+}
+
+/** Leads get the attention list first; the full desk tools stay one tap away. */
+function LeadTools({ lead, show, label, children }: { lead: boolean; show: boolean; label: string; children: ReactNode }) {
+  if (!lead) return <>{children}</>;
+  if (!show) return null;
+  return (
+    <details className="grid gap-4 rounded-2xl border border-white/10 p-3">
+      <summary className="cursor-pointer text-sm font-medium">{label}</summary>
+      <div className="mt-4 grid gap-4">{children}</div>
+    </details>
   );
 }

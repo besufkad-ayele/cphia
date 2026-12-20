@@ -98,7 +98,7 @@ function Workspace() {
     { label: 'Courses', icon: GraduationCap, url: '/leadership?view=courses', active: view === 'courses', show: desk?.courses },
   ];
   const members = team?.members.filter(m => [m.name,m.code,m.sector,m.captain].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
-  return <div className="portal-shell min-h-screen bg-[#101921] text-zinc-100 md:flex">
+  return <div className="admin-dark portal-shell min-h-screen bg-[#101921] text-zinc-100 md:flex">
     <nav aria-label="Leadership" className="fixed inset-x-2 bottom-[calc(.5rem+env(safe-area-inset-bottom))] z-30 flex gap-1 rounded-2xl border border-white/10 bg-zinc-950 p-2 md:sticky md:inset-auto md:top-0 md:h-dvh md:w-40 md:shrink-0 md:flex-col md:rounded-none md:pt-6">
       {items.map(({label,icon:Icon,url,active,show}) =>
         <Link key={url} href={href(url)} aria-current={active ? 'page' : undefined}
