@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ALL_BANKS } from '../constants/banks';
 import { EDUCATION_LEVELS, HEALTH_SUBSECTORS, SECOND_ID_TYPES, SECTORS } from '../constants/sectors';
+import { applicationSchema } from './application';
 
 export const proficiencySchema = z.enum(['Basic', 'Conversational', 'Fluent', 'Native']);
 
@@ -68,6 +69,7 @@ export const registrationSchema = z.object({
   bankAccountNumber: z.string().trim().min(5).max(30),
   bankAccountOtherOwner: z.boolean().default(false),
   ureportRegistered: z.boolean(),
+  application: applicationSchema,
   uiLanguage: z.enum(['en', 'am', 'om', 'ti']).default('en'),
   idempotencyKey: z.string().uuid(),
   deviceTokenHash: z.string().optional(),

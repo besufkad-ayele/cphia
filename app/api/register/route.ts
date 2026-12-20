@@ -92,6 +92,7 @@ function toRpcPayload(
     ureport_registered: parsed.ureportRegistered,
     ureport_screenshot_path: ureportPath,
     ui_language: parsed.uiLanguage,
+    application: parsed.application,
     idempotency_key: parsed.idempotencyKey,
     device_token_hash: parsed.deviceTokenHash || null,
     device_fingerprint_hash: parsed.deviceFingerprintHash || null,
@@ -158,7 +159,7 @@ export async function POST(request: NextRequest) {
         || key === 'secondIdPhotoPath'
         || key === 'bankOwnerIdPhotoPath'
       ) continue;
-      if (key === 'languages' || key === 'healthSubsectors') {
+      if (key === 'languages' || key === 'healthSubsectors' || key === 'application') {
         const parsedField = parseJsonField(value, key);
         if ('error' in parsedField) return parsedField.error;
         payload[key] = parsedField.value;
