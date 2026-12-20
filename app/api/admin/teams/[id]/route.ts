@@ -1,3 +1,8 @@
+import { readAll } from '@/app/lib/supabase/read-all';
+type TeamMemberRow = {
+  id?: string; role: string; assignment_role?: string | null; registration_id?: string;
+  registrations: Record<string, unknown> | Record<string, unknown>[] | null;
+};
 import { hasCapability } from '@/app/lib/admin/permissions';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
@@ -45,13 +50,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const [members, leads, admins, shifts] = await Promise.all([
-      supabase
-        .from('ops_team_members')
-        .select(
-          'id, role, assignment_role, registration_id, registrations(id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
-        )
-        .eq('team_id', id)
-        .order('created_at', { ascending: true }),
+      // Page by page: a team can have more than the API's 1,000 rows per request.
+      readAll<TeamMemberRow>((from, to) =>
+        supabase
+          .from('ops_team_members')
+          .select(
+            'id, role, assignment_role, registration_id, registrations(id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
+          )
+          .eq('team_id', id)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)),
       supabase
         .from('ops_team_leads')
         .select('id, role, admin_id, admins(id, full_name, email, role_key, status)')
@@ -64,7 +73,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         .eq('team_id', id)
         .order('shift_date', { ascending: true }),
     ]);
-    if (members.error) return dbError(members.error);
+    if (members.error) return dbError(members.error as never);
     if (leads.error) return dbError(leads.error);
 
     const isScoped = isTeamScopedLead(gate.session);

@@ -39,26 +39,53 @@ What matters is the trend between 300, 650 and 1000, and whether failures appear
 
 ## AICC walk test (real phones, no code)
 
-Goal: measure real GPS accuracy inside and around AICC, then set zone sizes and indoor
-allowances from evidence.
+Goal: measure real GPS accuracy inside and around AICC with the final zones, then set each
+zone's size and Indoor allowance from evidence, not guesses.
 
-Setup
-- Phone GPS needs HTTPS. Use the agreed staging environment with test accounts, or a
-  temporary HTTPS tunnel to the local test app, stopped right after the test.
-- Five phones (mix iPhone and Android), each signed in as a test volunteer, location allowed,
-  screen awake, sharing on.
-- Draw the real zones first (halls, entrances, outdoor areas) as an admin.
+### Before the day (decide and prepare)
 
-Walk (about 30 minutes)
-- Pick 10–15 spots: inside each main hall (centre and walls), each entrance, outdoor areas,
-  and 20–50 m outside the boundary. Stand 2 minutes at each spot.
-- For each spot note: spot name, inside or outside (truth), each phone's verdict and the
-  accuracy shown on the desk (person details).
+- [ ] HTTPS address for the phones (browsers only share GPS over HTTPS). Not decided yet:
+      a staging server with test accounts, or a temporary tunnel to the local test app that
+      is stopped right after the walk. Use test accounts and test data only.
+- [ ] Final zones drawn as an admin: each hall, each entrance, outdoor areas. Indoor
+      allowance 0 for now; the walk decides it.
+- [ ] Permission from AICC to walk the halls; a time when the venue is quiet.
+- [ ] Five phones: at least two iPhones and two Android, charged, latest browser.
+      On iPhone add CPHIA to the Home Screen first (needed for reminders).
+- [ ] Each phone signed in as a different test volunteer, on a shift running that day,
+      location allowed, live sharing on. Screen kept awake.
+- [ ] One laptop with the admin desk open on the map, to read verdicts and accuracy.
+- [ ] Printed copy of the record sheet below; a pen; a watch.
 
-Decide
-- Halls where phones that are truly inside show Outside or large accuracy: set that zone's
-  Indoor allowance to about the typical error seen (for example 30–60 m).
-- If accuracy is often above 100 m indoors, raise Settings › accuracy only after agreeing
-  that weaker readings are acceptable.
-- Zones that overlap a lot or miss walkways: redraw them.
-- Keep the notes with the test date; repeat before the event with the final zones.
+### The walk (about 45 minutes)
+
+1. Pick 12–15 spots and mark them on a floor plan:
+   - centre of each main hall, and 2 m from a wall of each hall;
+   - each entrance (inside the doors and just outside);
+   - outdoor areas that belong to a zone;
+   - 3 spots outside every zone: 20 m, 50 m and 100 m from a boundary.
+2. At each spot all phones stand together for 2 minutes, screens on, not in pockets.
+3. Read on the admin desk, for each phone: verdict (Inside / Outside / Uncertain) and the
+   accuracy in metres from the person's details. Write both on the sheet.
+4. Note anything unusual: a phone that stopped sending, a verdict that changed, a phone
+   that showed a different zone.
+
+### Record sheet
+
+| Spot | Truly inside? (zone) | Phone | iPhone / Android | Verdict | Accuracy (m) | Notes |
+|---|---|---|---|---|---|---|
+| Hall A centre | Yes (Hall A) | 1 | iPhone |  |  |  |
+| Hall A centre | Yes (Hall A) | 2 | Android |  |  |  |
+| … | … | … | … |  |  |  |
+
+### Decide from the results
+
+- **Indoor allowance:** for each hall, look at the readings that were truly inside but
+  showed Outside or a large accuracy. Set the hall's Indoor allowance to about the
+  typical error seen there (often 30–60 m), at most 150 m.
+- **Accuracy limit:** if phones are often above 100 m indoors, raise Settings › accuracy only
+  if everyone agrees weaker readings are acceptable; otherwise use the indoor allowance.
+- **Zone shape:** zones that miss walkways or overlap a lot: redraw them.
+- **Outside spots:** readings 50 m and 100 m out must show Outside. If they show Inside or
+  Uncertain, the allowance or zone is too generous.
+- Keep the filled-in sheet with the date. Repeat once with the final zones before the event.

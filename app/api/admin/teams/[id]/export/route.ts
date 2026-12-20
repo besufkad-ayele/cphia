@@ -1,3 +1,8 @@
+import { readAll } from '@/app/lib/supabase/read-all';
+type TeamMemberRow = {
+  id?: string; role: string; assignment_role?: string | null; registration_id?: string;
+  registrations: Record<string, unknown> | Record<string, unknown>[] | null;
+};
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import ExcelJS from 'exceljs';
@@ -42,13 +47,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     const adminIds = [team.supervisor_admin_id, team.co_supervisor_admin_id].filter(Boolean) as string[];
     const [members, leads, admins, shifts] = await Promise.all([
-      supabase
-        .from('ops_team_members')
-        .select(
-          'role, registrations(registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
-        )
-        .eq('team_id', id)
-        .order('created_at', { ascending: true }),
+      // Page by page: an export must never stop at the API's 1,000 rows per request.
+      readAll<TeamMemberRow>((from, to) =>
+        supabase
+          .from('ops_team_members')
+          .select(
+            'role, registrations(registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
+          )
+          .eq('team_id', id)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)),
       supabase
         .from('ops_team_leads')
         .select('role, admins(full_name, email, role_key)')
@@ -63,7 +72,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         .eq('team_id', id)
         .order('shift_date', { ascending: true }),
     ]);
-    if (members.error) return dbError(members.error);
+    if (members.error) return dbError(members.error as never);
     if (leads.error) return dbError(leads.error);
     if (admins.error) return dbError(admins.error);
     if (shifts.error) return dbError(shifts.error);

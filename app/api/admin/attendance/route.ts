@@ -1,3 +1,4 @@
+import { readAll } from '@/app/lib/supabase/read-all';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
@@ -149,12 +150,21 @@ export async function GET(request: NextRequest) {
         seeded = seed.seeded;
       }
 
-      const attendance = await supabase
-        .from('ops_attendance')
-        .select('id, status, notes, checked_in_at, marked_by, registration_id, updated_at, registrations(id, registration_id, first_name, middle_name, last_name, sector, email, phone, review_status)')
-        .eq('shift_id', shiftId)
-        .order('updated_at', { ascending: false });
-      if (attendance.error) return dbError(attendance.error);
+      // Page by page: a shift can have more than the API's 1,000 rows per request.
+      type SheetRow = {
+        id: string; status: string; notes: string | null; checked_in_at: string | null; marked_by: string | null;
+        registration_id: string; updated_at: string;
+        registrations: { review_status?: string } & Record<string, unknown> | Array<{ review_status?: string } & Record<string, unknown>> | null;
+      };
+      const attendance = await readAll<SheetRow>((from, to) =>
+        supabase
+          .from('ops_attendance')
+          .select('id, status, notes, checked_in_at, marked_by, registration_id, updated_at, registrations(id, registration_id, first_name, middle_name, last_name, sector, email, phone, review_status)')
+          .eq('shift_id', shiftId)
+          .order('updated_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to));
+      if (attendance.error) return dbError(attendance.error as never);
 
       const approvedRows = (attendance.data ?? []).filter((row) => {
         const person = Array.isArray(row.registrations) ? row.registrations[0] : row.registrations;
@@ -257,13 +267,21 @@ export async function GET(request: NextRequest) {
 
       if (scopedTeamIds) {
         if (scopedTeamIds.length) {
-          const { data: memberRows, error: memberError } = await supabase
-            .from('ops_team_members')
-            .select(
-              'registration_id, registrations(id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
-            )
-            .in('team_id', scopedTeamIds);
-          if (memberError) return dbError(memberError);
+          type MemberRow = {
+            registration_id: string;
+            registrations: { id?: string; review_status?: string } & Record<string, unknown>
+              | Array<{ id?: string; review_status?: string } & Record<string, unknown>> | null;
+          };
+          const { data: memberRows, error: memberError } = await readAll<MemberRow>((from, to) =>
+            supabase
+              .from('ops_team_members')
+              .select(
+                'registration_id, registrations(id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
+              )
+              .in('team_id', scopedTeamIds)
+              .order('id', { ascending: true })
+              .range(from, to));
+          if (memberError) return dbError(memberError as never);
           const seen = new Set<string>();
           for (const row of memberRows ?? []) {
             const person = Array.isArray(row.registrations) ? row.registrations[0] : row.registrations;
@@ -274,14 +292,17 @@ export async function GET(request: NextRequest) {
           }
         }
       } else {
-        const people = await supabase
-          .from('registrations')
-          .select('id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone')
-          .eq('review_status', 'approved')
-          .order('first_name', { ascending: true })
-          .order('middle_name', { ascending: true })
-          .order('last_name', { ascending: true })
-          .limit(2000);
+        // Every approved volunteer is searchable. `.limit(2000)` returned only 1,000.
+        const people = await readAll<Record<string, unknown>>((from, to) =>
+          supabase
+            .from('registrations')
+            .select('id, registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone')
+            .eq('review_status', 'approved')
+            .order('first_name', { ascending: true })
+            .order('middle_name', { ascending: true })
+            .order('last_name', { ascending: true })
+            .order('id', { ascending: true })
+            .range(from, to));
         if (people.error) return NextResponse.json({ error: 'FETCH_FAILED' }, { status: 500 });
         pool = (people.data ?? []) as Array<Record<string, unknown>>;
       }

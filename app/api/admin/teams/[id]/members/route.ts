@@ -1,3 +1,4 @@
+import { chunks, readAll } from '@/app/lib/supabase/read-all';
 import { trainingGate, trainingReason } from '@/app/lib/courses/deployment';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
@@ -56,20 +57,31 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // Exclusive: one active team membership per cohort.
     const { data: peers, error: peersError } = await supabase
       .from('ops_teams')
-      .select('id, name, ops_team_members(registration_id)')
+      .select('id, name')
       .eq('cohort_id', team.cohort_id)
       .eq('status', 'active')
       .neq('id', teamId);
     if (peersError) return dbError(peersError);
+    // Only the volunteers being added matter. Embedding every peer team's members was cut
+    // at 1,000 rows, so the one-team-per-event check could miss someone.
+    const peerName = new Map((peers ?? []).map((p) => [p.id as string, p.name as string]));
+    const taken = { data: [] as Array<{ team_id: string; registration_id: string }> };
+    for (const group of peerName.size ? chunks(candidateIds) : []) {
+      const page = await readAll<{ team_id: string; registration_id: string }>((from, to) =>
+        supabase
+          .from('ops_team_members')
+          .select('id, team_id, registration_id')
+          .in('team_id', [...peerName.keys()])
+          .in('registration_id', group)
+          .order('id', { ascending: true })
+          .range(from, to));
+      if (page.error) return dbError(page.error as never);
+      taken.data.push(...page.data);
+    }
 
     const elsewhere = new Map<string, string>();
-    for (const peer of peers ?? []) {
-      const members = Array.isArray(peer.ops_team_members) ? peer.ops_team_members : [];
-      for (const member of members) {
-        const regId = (member as { registration_id?: string }).registration_id;
-        if (regId) elsewhere.set(regId, peer.name as string);
-      }
-    }
+    for (const member of taken.data)
+      if (member.registration_id) elsewhere.set(member.registration_id, peerName.get(member.team_id) || 'another space');
 
     const blocked = candidateIds.filter((id) => elsewhere.has(id));
     if (blocked.length) {

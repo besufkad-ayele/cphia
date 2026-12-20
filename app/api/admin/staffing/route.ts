@@ -1,3 +1,4 @@
+import { readAll } from '@/app/lib/supabase/read-all';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { localDateParam } from '@/app/lib/admin/floor-board';
@@ -27,13 +28,20 @@ export async function GET(request: NextRequest) {
     if (shiftsError) return dbError(shiftsError);
 
     const shiftIds = (shifts ?? []).map((shift) => shift.id as string);
-    const { data: marks } = shiftIds.length
-      ? await supabase
+    // Read page by page: a busy day has far more than the API's 1,000 rows per request.
+    const marks: Array<Record<string, unknown>> = [];
+    for (let i = 0; i < shiftIds.length; i += 100) {
+      const page = await readAll<Record<string, unknown>>((from, to) =>
+        supabase
           .from('ops_attendance')
-          .select('shift_id, registration_id, status, registrations(sector)')
-          .in('shift_id', shiftIds)
+          .select('id, shift_id, registration_id, status, registrations(sector)')
+          .in('shift_id', shiftIds.slice(i, i + 100))
           .in('status', ['present', 'late'])
-      : { data: [] as Array<Record<string, unknown>> };
+          .order('id', { ascending: true })
+          .range(from, to));
+      if (page.error) return dbError(page.error as never);
+      marks.push(...page.data);
+    }
 
     const demand = new Map<string, number>();
     for (const shift of shifts ?? []) {
@@ -43,7 +51,7 @@ export async function GET(request: NextRequest) {
     }
 
     const present = new Map<string, Set<string>>();
-    for (const mark of marks ?? []) {
+    for (const mark of marks) {
       const person = Array.isArray(mark.registrations) ? mark.registrations[0] : mark.registrations;
       const sector = String((person as { sector?: string } | null)?.sector || '').trim();
       if (!sector || !mark.registration_id) continue;
@@ -51,15 +59,18 @@ export async function GET(request: NextRequest) {
       present.get(sector)!.add(mark.registration_id as string);
     }
 
-    let poolQuery = supabase
-      .from('registrations')
-      .select('sector')
-      .eq('review_status', 'approved');
+    let cohortCode = '';
     if (cohortId) {
       const { data: cohort } = await supabase.from('ops_cohorts').select('code').eq('id', cohortId).maybeSingle();
-      if (cohort?.code) poolQuery = poolQuery.eq('cohort', cohort.code);
+      cohortCode = cohort?.code || '';
     }
-    const { data: poolRows } = await poolQuery;
+    const pool = await readAll<{ sector: string | null }>((from, to) => {
+      let q = supabase.from('registrations').select('id, sector').eq('review_status', 'approved');
+      if (cohortCode) q = q.eq('cohort', cohortCode);
+      return q.order('id', { ascending: true }).range(from, to);
+    });
+    if (pool.error) return dbError(pool.error as never);
+    const poolRows = pool.data;
     const approvedPool = new Map<string, number>();
     for (const row of poolRows ?? []) {
       const sector = String(row.sector || '').trim();

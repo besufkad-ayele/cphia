@@ -1,3 +1,4 @@
+import { withAttendance } from '@/app/lib/admin/shift-attendance';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { parseSector } from '@/app/lib/admin/registration-filters';
@@ -84,7 +85,7 @@ export async function GET(request: NextRequest) {
     let shiftsQuery = supabase
       .from('ops_shifts')
       .select(
-        'id, name, shift_date, start_time, end_time, location, capacity, kind, team_id, sheet_status, cohort_id, sector, sectors, ops_cohorts(name, code), ops_teams(id, name, code), ops_attendance(status, registration_id, registrations(first_name, middle_name, last_name, registration_id))',
+        'id, name, shift_date, start_time, end_time, location, capacity, kind, team_id, sheet_status, cohort_id, sector, sectors, ops_cohorts(name, code), ops_teams(id, name, code)',
       )
       .eq('shift_date', date)
       .order('start_time', { ascending: true });
@@ -114,12 +115,16 @@ export async function GET(request: NextRequest) {
       supabase.from('ops_teams').select('id, name, code, cohort_id, status').eq('status', 'active').order('name'),
     ]);
     if (shiftsResult.error) return dbError(shiftsResult.error);
+    // Attendance is read page by page: embedded in the shift query it stopped at 1,000 per shift.
+    const withMarks = await withAttendance(supabase, shiftsResult.data ?? [],
+      'status, registration_id, registrations(first_name, middle_name, last_name, registration_id)');
+    if (withMarks.error) return dbError(withMarks.error as never);
 
     const allMarks: FloorMark[] = [];
     const marksByTeam = new Map<string, { teamId: string; teamName: string; marks: FloorMark[]; gap: number; shifts: number }>();
 
     const shifts = sortFloorShifts(
-      (shiftsResult.data ?? [])
+      (withMarks.data ?? [])
         .filter((shift) => shiftMatchesSectorFilter(shift, sector))
         .map((shift) => {
           const marks = (Array.isArray(shift.ops_attendance) ? shift.ops_attendance : []) as FloorMark[];
