@@ -5,37 +5,18 @@ import { InstallProvider } from '@/components/pwa/use-pwa-install';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { AlertProvider, AlertIndicator } from '@/components/alerts/indicator';
 import type { Metadata, Viewport } from 'next';
+import { appMetadata, appViewport } from '@/app/lib/pwa-metadata';
 import type { ReactNode } from 'react';
 import { PortalTabs } from '@/components/courses/portal-tabs';
 import { InstallAppButton } from '@/components/pwa/install-app-button';
 
 export const metadata: Metadata = {
-  title: 'CPHIA Volunteer Portal',
+  title: 'CPHIA Volunteer',
   description: 'Volunteer portal for forms, deployment, and check-in.',
-  applicationName: 'CPHIA Volunteer',
-  manifest: '/manifests/portal.webmanifest',
-  appleWebApp: {
-    capable: true,
-    title: 'CPHIA Volunteer',
-    statusBarStyle: 'black-translucent',
-  },
-  icons: {
-    icon: [
-      { url: '/icons/portal-192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icons/portal-512.png', sizes: '512x512', type: 'image/png' },
-    ],
-    apple: [
-      { url: '/icons/portal-180.png', sizes: '180x180', type: 'image/png' },
-      { url: '/icons/portal-192.png', sizes: '192x192', type: 'image/png' },
-    ],
-  },
+  ...appMetadata('portal'),
 };
 
-export const viewport: Viewport = {
-  themeColor: '#edf5f4',
-  width: 'device-width',
-  initialScale: 1,
-};
+export const viewport: Viewport = appViewport('portal');
 
 export default function PortalLayout({ children }: { children: ReactNode }) {
   return (

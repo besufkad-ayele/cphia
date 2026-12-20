@@ -1,8 +1,12 @@
-/* CPHIA volunteer desk — installability + light offline shell */
-const CACHE = 'cphia-admin-v3';
+/* CPHIA Admin app — installability, offline screen and a light asset cache */
+const CACHE = 'cphia-admin-v4';
+// Shown instead of the browser's error page when the app is opened without a connection.
+const OFFLINE = '/offline/admin.html';
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.add(OFFLINE)).catch(() => {}).then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -15,9 +19,16 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  const url = new URL(request.url);
+  // Pages always come from the network (they hold the signed-in person's data); only when
+  // there is no connection does the app show its own offline screen.
+  if (request.mode === 'navigate' && request.method === 'GET' && url.origin === self.location.origin &&
+      (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname === '/leadership')) {
+    event.respondWith(fetch(request).catch(async () => (await caches.match(OFFLINE)) || Response.error()));
+    return;
+  }
   // Only public build assets belong in a device-wide cache. Pages and
   // server component responses can include the previous user's data.
-  const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin ||
       !url.pathname.startsWith('/_next/static/') ||
       !['script', 'style', 'font', 'image'].includes(request.destination)) return;

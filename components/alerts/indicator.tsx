@@ -26,6 +26,18 @@ export function AlertProvider({
   portal?: boolean;
 }) {
   const state = useAlertState(practice, portal);
+  const pending = state.summary?.pending;
+  // The number of alerts awaiting a response, on the installed app's icon where the phone
+  // supports it (Android, and iPhone 16.4+ once notifications are allowed).
+  useEffect(() => {
+    if (state.demo || pending === undefined) return;
+    const nav = navigator as Navigator & {
+      setAppBadge?: (count: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    const done = pending > 0 ? nav.setAppBadge?.(pending) : nav.clearAppBadge?.();
+    done?.catch(() => {});
+  }, [pending, state.demo]);
   return <AlertContext.Provider value={state}>{children}</AlertContext.Provider>;
 }
 export function AlertButton({

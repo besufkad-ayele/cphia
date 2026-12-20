@@ -1,32 +1,57 @@
 {
   "id": "/portal",
-  "name": "CPHIA Volunteer Portal",
+  "name": "CPHIA Volunteer",
   "short_name": "CPHIA Volunteer",
-  "description": "Volunteer portal for check-in, forms, and deployment.",
+  "description": "Your CPHIA volunteer app: shifts, location checks, alerts, forms and courses.",
   "start_url": "/portal",
   "scope": "/portal",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#edf5f4",
-  "theme_color": "#edf5f4",
+  "background_color": "#186059",
+  "theme_color": "#186059",
   "icons": [
     {
-      "src": "/icons/portal-192.png",
+      "src": "/app-icons/volunteer-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/portal-512.png",
+      "src": "/app-icons/volunteer-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/portal-512.png",
+      "src": "/app-icons/volunteer-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Share location",
+      "short_name": "Share",
+      "url": "/portal",
+      "icons": [
+        {
+          "src": "/app-icons/volunteer-share-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Alerts",
+      "url": "/portal/alerts",
+      "icons": [
+        {
+          "src": "/app-icons/volunteer-alerts-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
