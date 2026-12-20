@@ -1,4 +1,5 @@
 import { canVolunteerManage } from '@/app/lib/admin/permissions';
+import type { ApplicationInput } from '@cphia/shared/schemas';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import ExcelJS from 'exceljs';
@@ -110,6 +111,33 @@ function formatLanguages(value: unknown): string {
     })
     .filter(Boolean)
     .join('; ');
+}
+
+const AVAILABILITY_TEXT: Record<string, string> = { all: 'All days', some: 'Some days', none: 'Not available' };
+
+/** One application answer as a cell; empty for volunteers who registered before these questions. */
+function applicationCell(value: unknown, column: string): string {
+  const a = (value && typeof value === 'object' ? value : {}) as Partial<ApplicationInput>;
+  switch (column) {
+    case 'app_training':
+      return AVAILABILITY_TEXT[a.trainingAvailability ?? ''] ?? '';
+    case 'app_event':
+      return AVAILABILITY_TEXT[a.eventAvailability ?? ''] ?? '';
+    case 'app_roles':
+      return (a.rolePreferences ?? []).map((role, i) => `${i + 1}. ${role === 'Other' ? `Other: ${a.roleOther ?? ''}` : role}`).join('; ');
+    case 'app_skills':
+      return (a.skills ?? []).join('; ');
+    case 'app_experience':
+      return a.volunteeredBefore == null ? '' : a.volunteeredBefore ? `Yes${a.experience ? `: ${a.experience}` : ''}` : 'No';
+    case 'app_uniform':
+      return a.uniformSize ?? '';
+    case 'app_support':
+      return a.accessibilityNeeds ?? '';
+    case 'app_media':
+      return a.trainingAvailability ? (a.mediaConsent ? 'Yes' : 'No') : '';
+    default:
+      return '';
+  }
 }
 
 function chunkIds<T>(items: T[], size: number) {
@@ -242,6 +270,10 @@ export async function GET(request: NextRequest) {
     for (const col of selected) {
       if (col === 'languages') {
         cells.push(formatLanguages(row.registration_languages));
+        continue;
+      }
+      if (col.startsWith('app_')) {
+        cells.push(applicationCell(row.application, col));
         continue;
       }
       if (assetAllowed.has(col)) {

@@ -39,6 +39,8 @@ import type { UploadSlot } from '@/app/lib/storage/volunteer-photos';
 import { ExportColumnsDialog } from '@/components/admin/export-columns-dialog';
 import { ImageLightbox } from '@/components/admin/image-lightbox';
 import { ReviewCommentsCard } from '@/components/admin/review-comments-card';
+import type { ApplicationInput } from '@cphia/shared/schemas';
+import { ApplicationCard } from '@/components/admin/application-card';
 import { ReviewStatusActions } from '@/components/admin/review-status-actions';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { SubsectorMultiSelect } from '@/components/admin/subsector-multi-select';
@@ -88,6 +90,7 @@ type Detail = Record<string, unknown> & {
   bankOwnerIdPhotoUrl?: string | null;
   cohortDetail?: CohortDetail | null;
   registration_languages?: Array<{ language: string; proficiency: string; language_group?: string }>;
+  application?: Partial<ApplicationInput> | null;
 };
 
 type FieldKind = 'text' | 'number' | 'select' | 'multiselect' | 'boolean' | 'textarea' | 'readonly';
@@ -759,6 +762,8 @@ function VolunteerDetailPageInner() {
           </CardContent>
         </Card>
       ) : null}
+
+      <ApplicationCard application={detail.application} />
 
       <VolunteerAttendanceHistory volunteerId={detail.id} canEdit={canMarkAttendance} />
 
