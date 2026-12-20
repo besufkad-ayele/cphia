@@ -17,7 +17,7 @@ function forbiddenOwner() {
   return NextResponse.json(
     {
       error: 'FORBIDDEN',
-      message: 'Only the designated superadmin desk owner can open or close registration.',
+      message: 'Only super admins can open or close registration.',
     },
     { status: 403 },
   );

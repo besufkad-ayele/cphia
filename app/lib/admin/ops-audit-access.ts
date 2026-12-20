@@ -1,4 +1,4 @@
-/** Desk-owner-only controls (ops audit, registration open/close). */
+/** Desk-owner-only controls (ops audit). */
 export const DESK_OWNER_EMAILS = ['ayebesufkad@gmail.com'] as const;
 
 /** @deprecated Use DESK_OWNER_EMAILS */
@@ -14,9 +14,9 @@ export function canViewOpsAudit(session: { role?: string; email?: string } | nul
   return isDeskOwner(session);
 }
 
-/** Open/close public /register — same desk owner only. */
+/** Open or close public /register: any super admin. */
 export function canControlRegistrationGate(
   session: { role?: string; email?: string } | null | undefined,
 ) {
-  return isDeskOwner(session);
+  return session?.role === 'super_admin';
 }
