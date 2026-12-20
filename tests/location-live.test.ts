@@ -117,6 +117,10 @@ test('isolated live-mode flow with synthetic Supabase, browser GPS and Telegram'
     }
     assert.equal(init?.method || 'GET', 'GET');
     if (table === 'ops_shifts') return Response.json([shift]);
+    if (table === 'ops_team_members')
+      return Response.json(shift.ops_teams.ops_team_members.map((m) => ({ team_id: shift.team_id, ...m })));
+    if (table === 'ops_attendance')
+      return Response.json(shift.ops_attendance.map((m) => ({ shift_id: shift.id, checked_in_at: null, ...m })));
     if (table === 'leadership_scope') return Response.json([captain,supervisor]
       .filter(id => id !== captain || captainAssigned)
       .filter(id => !url.searchParams.has('admin_id') || url.searchParams.get('admin_id') === 'eq.' + id)

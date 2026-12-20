@@ -66,6 +66,10 @@ test('live API enforces zone proposals, reviews, spaces, notices and the posting
     }
     assert.equal(init?.method || 'GET', 'GET', 'zone work never writes outside the tracking store');
     if (table === 'ops_shifts') return Response.json([shift]);
+    if (table === 'ops_team_members')
+      return Response.json(shift.ops_teams.ops_team_members.map((m) => ({ team_id: shift.team_id, ...m })));
+    if (table === 'ops_attendance')
+      return Response.json(shift.ops_attendance.map((m) => ({ shift_id: shift.id, checked_in_at: null, ...m })));
     if (table === 'leadership_scope') {
       const rows = [captain, supervisor].map((admin_id) => ({ admin_id, team_id: 'team', registration_id: person, captain_id: captain, captain_name: 'Lead 203' }));
       const scoped = rows.filter((r) => !url.searchParams.has('admin_id') || url.searchParams.get('admin_id') === 'eq.' + r.admin_id);
