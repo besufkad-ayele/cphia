@@ -1,5 +1,13 @@
 import type { AppLocale } from './i18n';
-import type { EDUCATION_LEVELS, SECOND_ID_TYPES, SECTORS } from '@cphia/shared/constants';
+import type {
+  Availability,
+  EDUCATION_LEVELS,
+  SECOND_ID_TYPES,
+  SECTORS,
+  UniformSize,
+  VolunteerRole,
+  VolunteerSkill,
+} from '@cphia/shared/constants';
 
 export type Proficiency = 'Basic' | 'Conversational' | 'Fluent' | 'Native';
 
@@ -49,7 +57,24 @@ export type RegisterFormValues = {
   bankAccountNumber: string;
   bankAccountOtherOwner: boolean;
   ureportRegistered: boolean | null;
+  application: ApplicationValues;
   uiLanguage: AppLocale;
+};
+
+/** The step's answers before validation: choices may still be empty. */
+export type ApplicationValues = {
+  trainingAvailability: Availability | '';
+  eventAvailability: Availability | '';
+  rolePreferences: VolunteerRole[];
+  roleOther: string;
+  volunteeredBefore: boolean | null;
+  experience: string;
+  skills: VolunteerSkill[];
+  accessibilityNeeds: string;
+  uniformSize: UniformSize | '';
+  motivation: string;
+  dataConsent: boolean;
+  mediaConsent: boolean;
 };
 
 export type StoredPhoto = {

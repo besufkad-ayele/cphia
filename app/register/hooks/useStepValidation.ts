@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import type { FieldErrors, UseFormReturn } from 'react-hook-form';
 import type { ZodIssue } from 'zod';
-import { backgroundStepSchema, personalStepSchema, reviewStepSchema } from '../schema';
+import { applicationStepSchema, backgroundStepSchema, personalStepSchema, reviewStepSchema } from '../schema';
 import type { RegisterFormValues } from '../types';
 
 const stepFieldMap: Record<number, Array<keyof RegisterFormValues>> = {
@@ -30,6 +30,7 @@ const stepFieldMap: Record<number, Array<keyof RegisterFormValues>> = {
   ],
   2: ['profession', 'educationLevel', 'emergencyName', 'emergencyPhone', 'emergencyRelationship', 'languages'],
   3: ['sector', 'healthSubsectors', 'bankName', 'bankAccountName', 'bankAccountNumber', 'bankAccountOtherOwner', 'ureportRegistered'],
+  4: ['application'],
 };
 
 export type SummaryError = { field: string; message: string };
@@ -100,6 +101,17 @@ export function useStepValidation(form: UseFormReturn<RegisterFormValues>) {
       if (!parsed.success) {
         parsed.error.issues.forEach((issue: ZodIssue) => {
           const fieldName = issue.path[0] as keyof RegisterFormValues;
+          form.setError(fieldName, { message: issue.message });
+        });
+        return false;
+      }
+    }
+
+    if (step === 4) {
+      const parsed = applicationStepSchema.safeParse(values.application);
+      if (!parsed.success) {
+        parsed.error.issues.forEach((issue: ZodIssue) => {
+          const fieldName = `application.${String(issue.path[0])}` as keyof RegisterFormValues;
           form.setError(fieldName, { message: issue.message });
         });
         return false;

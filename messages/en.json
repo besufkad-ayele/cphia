@@ -12,6 +12,7 @@
     "step1": "Personal",
     "step2": "Background & Languages",
     "step3": "Sector",
+    "stepApplication": "Availability & roles",
     "step4": "Review",
     "back": "Back",
     "continue": "Continue",
@@ -118,6 +119,31 @@
       "languageRequired": "Select at least one language",
       "healthRequired": "Select one health sub-sector"
     },
-    "todoReview": "TODO: review by native speaker"
+    "todoReview": "TODO: review by native speaker",
+    "reviewApplication": "Availability & roles",
+    "application": {
+      "intro": "This helps us plan interviews, training and shifts around you.",
+      "trainingAvailability": "Can you attend the training days?",
+      "eventAvailability": "Can you attend the event days?",
+      "availabilityAll": "Yes, all of them",
+      "availabilitySome": "Some of them",
+      "availabilityNone": "No",
+      "roles": "Which roles would you like? Pick up to three, in order",
+      "rolesHint": "Tap in order of preference: your first tap is your first choice.",
+      "roleOther": "Which other role?",
+      "volunteeredBefore": "Have you volunteered before?",
+      "yes": "Yes",
+      "no": "No",
+      "experience": "Tell us briefly where (optional)",
+      "skills": "Anything you can already do? (optional)",
+      "uniformSize": "Uniform size",
+      "accessibilityNeeds": "Anything we should know to support you? (optional)",
+      "accessibilityHint": "For example a disability, a health condition, or anything that affects which tasks suit you.",
+      "motivation": "Why do you want to volunteer? (optional)",
+      "dataConsent": "I agree that my details can be used to organise my interview, training and volunteering.",
+      "mediaConsent": "I am happy to appear in event photos and videos. (optional)",
+      "reviewRoles": "Preferred roles",
+      "reviewSkills": "Skills"
+    }
   }
 }

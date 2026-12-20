@@ -22,7 +22,7 @@ import { downloadIdAsImage } from './lib/canvasDownload';
 import { buildRegistrationFormData } from './lib/formData';
 import { readStoredBadge, storeBadge } from './lib/badge';
 import { registerFormSchema, toSubmissionPayload } from './schema';
-import { BackgroundStep, ConsentStep, PersonalStep, ReviewStep, SectorStep } from './steps';
+import { ApplicationStep, BackgroundStep, ConsentStep, PersonalStep, ReviewStep, SectorStep } from './steps';
 import { badgeFromForm } from './steps/ReviewStep';
 import { useDraft, SESSION_KEY, STORAGE_KEY, SUBMITTED_KEY } from './hooks/useDraft';
 import { useStepValidation } from './hooks/useStepValidation';
@@ -47,7 +47,7 @@ function createLanguageRows(): LanguageRow[] {
   ];
 }
 
-const STEPS = [ConsentStep, PersonalStep, BackgroundStep, SectorStep, ReviewStep] as const;
+const STEPS = [ConsentStep, PersonalStep, BackgroundStep, SectorStep, ApplicationStep, ReviewStep] as const;
 
 const defaultValues: RegisterFormValues = {
   agree: false,
@@ -87,6 +87,20 @@ const defaultValues: RegisterFormValues = {
   bankAccountNumber: '',
   bankAccountOtherOwner: false,
   ureportRegistered: null,
+  application: {
+    trainingAvailability: '',
+    eventAvailability: '',
+    rolePreferences: [],
+    roleOther: '',
+    volunteeredBefore: null,
+    experience: '',
+    skills: [],
+    accessibilityNeeds: '',
+    uniformSize: '',
+    motivation: '',
+    dataConsent: false,
+    mediaConsent: false,
+  },
   uiLanguage: 'en',
 };
 
@@ -153,7 +167,7 @@ function RegisterScreen() {
   } = useDraft(form);
   const { triggerStep, errorSummary } = useStepValidation(form);
   const t = getRegisterTranslations(locale);
-  const formStepTitles = [t('consentTitle'), t('step1'), t('step2'), t('step3'), t('step4')];
+  const formStepTitles = [t('consentTitle'), t('step1'), t('step2'), t('step3'), t('stepApplication'), t('step4')];
   const values = form.watch();
   const StepComponent = STEPS[Math.max(step, 0)];
 
@@ -624,6 +638,7 @@ function RegisterScreen() {
               />
             ) : null}
 
+            {StepComponent === ApplicationStep ? <ApplicationStep form={form} /> : null}
             {StepComponent === ReviewStep ? (
               <ReviewStep
                 form={form}
@@ -641,9 +656,9 @@ function RegisterScreen() {
           canBack={step > 0}
           backLabel={t('back')}
           onBack={() => setStep((prev) => Math.max(0, prev - 1))}
-          nextLabel={step >= 4 ? t('submit') : step === 3 ? t('review') : step === 0 ? t('agreeCta') : t('continue')}
+          nextLabel={step >= 5 ? t('submit') : step === 4 ? t('review') : step === 0 ? t('agreeCta') : t('continue')}
           onNext={() => {
-            if (step >= 4) {
+            if (step >= 5) {
               setShowConfirm(true);
               return;
             }

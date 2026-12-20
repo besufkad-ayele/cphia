@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ALL_BANKS, EDUCATION_LEVELS, HEALTH_SUBSECTORS, SECOND_ID_TYPES, SECTORS } from '@cphia/shared/constants';
-import { phoneSchema } from '@cphia/shared/schemas';
+import { applicationSchema, phoneSchema } from '@cphia/shared/schemas';
 import { organizePhone } from './lib/phone';
 import type { RegisterFormValues } from './types';
 
@@ -59,6 +59,7 @@ export const registerFormSchema = z.object({
   bankAccountNumber: z.string().max(30).default(''),
   bankAccountOtherOwner: z.boolean().default(false),
   ureportRegistered: z.boolean().nullable().default(null),
+  application: z.any(),
   uiLanguage: z.enum(['en', 'am', 'om', 'ti']).default('en'),
 })
   .refine((data) => data.email === data.confirmEmail, {
@@ -152,6 +153,9 @@ export const reviewStepSchema = z.object({
   },
 );
 
+/** Availability, roles and the rest: the same rules the server checks. */
+export const applicationStepSchema = applicationSchema;
+
 export function toSubmissionPayload(values: RegisterFormValues, idempotencyKey: string) {
   return {
     agree: values.agree,
@@ -191,6 +195,7 @@ export function toSubmissionPayload(values: RegisterFormValues, idempotencyKey: 
     bankAccountNumber: values.bankAccountNumber,
     bankAccountOtherOwner: Boolean(values.bankAccountOtherOwner),
     ureportRegistered: Boolean(values.ureportRegistered),
+    application: applicationSchema.parse(values.application),
     uiLanguage: values.uiLanguage,
     idempotencyKey,
   };

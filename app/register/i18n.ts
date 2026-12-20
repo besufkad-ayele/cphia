@@ -23,9 +23,7 @@ export const localeShortLabels: Record<AppLocale, string> = {
 
 const localeMessages = { en, am, om, ti } as const;
 
-type RegisterMessages = typeof en.register;
-
-function getPathValue(messages: RegisterMessages, path: string): string {
+function getPathValue(messages: object, path: string): string {
   const keys = path.split('.');
   let current: unknown = messages;
 
@@ -41,7 +39,11 @@ function getPathValue(messages: RegisterMessages, path: string): string {
 
 export function getRegisterTranslations(locale: AppLocale = 'en') {
   const messages = localeMessages[locale]?.register ?? localeMessages.en.register;
-  return (key: string) => getPathValue(messages, key);
+  // a string not yet translated shows in English, not as its key
+  return (key: string) => {
+    const value = getPathValue(messages, key);
+    return value === key ? getPathValue(localeMessages.en.register, key) : value;
+  };
 }
 
 export function RegisterIntlProvider({ children }: { locale: AppLocale; children: ReactNode }) {

@@ -70,6 +70,7 @@ export async function buildRegistrationFormData(
   formData.append('bankAccountOtherOwner', String(payload.bankAccountOtherOwner));
   formData.append('ureportRegistered', String(payload.ureportRegistered));
   formData.append('languages', JSON.stringify(payload.languages));
+  formData.append('application', JSON.stringify(payload.application));
   formData.append('uiLanguage', payload.uiLanguage);
   formData.append('idempotencyKey', payload.idempotencyKey);
 

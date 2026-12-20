@@ -4,6 +4,7 @@ import type { UseFormReturn } from 'react-hook-form';
 import { VolunteerIdCard } from '@/components/register/volunteer-id-card';
 import { ReviewSection } from '../components/ui';
 import { getRegisterTranslations } from '../i18n';
+import { AVAILABILITY_LABEL } from './ApplicationStep';
 import type { VolunteerBadge } from '../lib/badge';
 import { downloadIdAsImage } from '../lib/canvasDownload';
 import type { RegisterFormValues } from '../types';
@@ -52,6 +53,7 @@ export function ReviewStep({
 }) {
   const values = form.watch();
   const t = getRegisterTranslations(values.uiLanguage);
+  const application = values.application;
   const badge = badgeFromForm(values);
   const fullName = `${values.firstName} ${values.middleName} ${values.lastName}`.replace(/\s+/g, ' ').trim();
   const languages = values.languages
@@ -114,6 +116,19 @@ export function ReviewStep({
           <Row label={t('form.bankAccountName')} value={values.bankAccountName} />
           <Row label={t('form.bankAccountNumber')} value={values.bankAccountNumber} />
           <Row label={t('form.ureport')} value={values.ureportRegistered ? t('form.yes') : t('form.no')} />
+        </dl>
+      </ReviewSection>
+
+      <ReviewSection title={t('reviewApplication')} editLabel={t('editSection')} onEdit={() => onEdit(4)}>
+        <dl className="m-0">
+          <Row label={t('application.trainingAvailability')} value={t(AVAILABILITY_LABEL[application.trainingAvailability || 'none'])} />
+          <Row label={t('application.eventAvailability')} value={t(AVAILABILITY_LABEL[application.eventAvailability || 'none'])} />
+          <Row
+            label={t('application.reviewRoles')}
+            value={application.rolePreferences.map((role, i) => `${i + 1}. ${role === 'Other' ? application.roleOther || role : role}`).join('  ')}
+          />
+          <Row label={t('application.reviewSkills')} value={application.skills.join(', ') || 'None'} />
+          <Row label={t('application.uniformSize')} value={application.uniformSize} />
         </dl>
       </ReviewSection>
 
