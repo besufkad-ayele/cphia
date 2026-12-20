@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CRITERIA, ratingTotal, type Ratings } from '@/app/lib/evaluations/points';
+import type { Score } from '@/app/lib/evaluations/score';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 type Record = {
@@ -12,12 +13,18 @@ type Record = {
 /** Days on duty, points and every daily evaluation, for the desk. */
 export function ServiceCard({ registrationId }: { registrationId: string }) {
   const [record, setRecord] = useState<Record | null>(null);
+  const [score, setScore] = useState<Score | null>(null);
 
   useEffect(() => {
     fetch(`/api/admin/evaluations?registration=${registrationId}`)
       .then((r) => (r.ok ? r.json() : null))
       .then(setRecord)
       .catch(() => setRecord(null));
+    // private score: only desk roles that can update volunteers get it
+    fetch(`/api/admin/scores?registration=${registrationId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p) => setScore(p?.score ?? null))
+      .catch(() => setScore(null));
   }, [registrationId]);
 
   if (!record) return null;
@@ -34,6 +41,18 @@ export function ServiceCard({ registrationId }: { registrationId: string }) {
           {summary.average != null ? ` · average rating ${summary.average}/4 over ${summary.rated} evaluation${summary.rated === 1 ? '' : 's'}` : ' · not rated yet'}
         </CardDescription>
       </CardHeader>
+      {score?.score != null ? (
+        <CardContent className="pb-0">
+          <p className="m-0 text-sm">
+            <span className="text-2xl font-semibold tabular-nums">{score.score}</span>
+            <span className="text-muted-foreground">/100 private score · {score.confidence}</span>
+          </p>
+          <p className="m-0 text-xs text-muted-foreground">
+            Interview {score.parts.interview ?? '–'} · attendance {score.parts.reliability ?? '–'} · ratings {score.parts.rating ?? '–'} · training{' '}
+            {score.parts.training ?? '–'} · the event counts for {Math.round(score.performanceShare * 100)}% so far
+          </p>
+        </CardContent>
+      ) : null}
       {evaluations.length ? (
         <CardContent className="grid gap-2">
           {evaluations.map((e, i) => (

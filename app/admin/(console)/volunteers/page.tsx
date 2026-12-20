@@ -699,6 +699,11 @@ function VolunteersTable() {
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-start">
           {canManage ? <RegistrationGateToggle className="col-span-2 sm:col-span-1" /> : null}
+          {canUpdate ? (
+            <Link href={href('/admin/volunteers/scores')} className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}>
+              Scores
+            </Link>
+          ) : null}
           {canManage ? (
             <Link href={href('/admin/volunteers/new')} className={cn(buttonVariants(), 'h-11')}>
               <Plus className="size-4" />
