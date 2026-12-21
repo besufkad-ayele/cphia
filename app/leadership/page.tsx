@@ -37,6 +37,7 @@ import { AlertIndicator, AlertProvider } from '@/components/alerts/indicator';
 import { LocationPrompt } from '@/components/tracking/prompt';
 import { AlertCenter } from '@/components/alerts/center';
 import { Courses } from '@/components/courses/courses';
+import { LeadPractice } from '@/components/tracking/lead-practice';
 import { TrackingDesk } from '@/components/tracking/desk';
 import AdminAttendancePage from '@/app/admin/(console)/attendance/page';
 import InterviewsPage from '@/app/admin/(console)/interviews/page';
@@ -71,6 +72,7 @@ type CoverRequest = {
   untilAt: string; reason: string; status: 'pending' | 'approved' | 'declined'; createdAt: string;
 };
 type Desk = {
+  practiceRole?: 'captain' | 'supervisor' | null;
   captains?: Record<string, { name: string; role: string; assigned: number }[]>;
   liveReason?: string | null; alertReason?: string | null;
   name: string; role: string; adminId?: string; teams: Team[]; mark: boolean; submit: boolean;
@@ -327,7 +329,7 @@ function Workspace() {
   const scopeKey = desk?.teams.map((t) => [t.id, ...t.members.map((m) => m.id + ':' + m.captain)].join(',')).join('|');
   const liveTab = !view && params.has('tab');
   const locked = !desk ? null
-    : liveTab && !desk.live ? desk.liveReason || 'Live tracking unavailable.'
+    : liveTab && !desk.live && !desk.practiceRole ? desk.liveReason || 'Live tracking unavailable.'
     : view === 'alerts' && !desk.alerts ? desk.alertReason || 'Alerts unavailable.'
     : view === 'courses' && !desk.courses ? 'Ask your administrator for course access.' : null;
   const items: NavItem[] = [
@@ -351,7 +353,7 @@ function Workspace() {
     },
     {
       key: 'live',
-      label: 'Live tracking',
+      label: desk?.practiceRole ? 'Live tracking · Practice' : 'Live tracking',
       detail: 'Live locations and boundary checks',
       icon: MapPinned,
       url: '/leadership?tab=map',
@@ -580,7 +582,7 @@ function Workspace() {
         </header>
 
         <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 pt-5 pb-28 sm:px-6 md:pb-12 print:pb-6">
-          {desk && <LeadDrill />}
+          {desk && !(liveTab && desk.practiceRole) && <LeadDrill />}
           {desk?.live && <div className="mb-4 print:hidden"><LocationPrompt view="lead" /></div>}
           {(loadError || error) && (
             <p role="alert" className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
@@ -612,6 +614,9 @@ function Workspace() {
             <EvaluationPage />
           ) : view === 'interviews' && desk.interviews ? (
             <InterviewsPage />
+          ) : liveTab && desk.practiceRole ? (
+            <LeadPractice key={desk.adminId + ':' + desk.practiceRole} role={desk.practiceRole}
+              checks={params.get('tab') === 'checks'} />
           ) : liveTab && desk.live ? (
             <TrackingDesk key={scopeKey} leadership>{null}</TrackingDesk>
           ) : !team ? (

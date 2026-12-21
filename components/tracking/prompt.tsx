@@ -1,4 +1,5 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { registerWorkspaceWorker } from '@/components/pwa/workers';
 import { nextReading } from '@/app/lib/tracking/automation';
@@ -8,6 +9,22 @@ import { TeamAlert } from './check-card';
 import { InstallHint, SimpleCard } from './simple-card';
 import { minute, type Row, type Fix } from '@/app/lib/tracking/model';
 import './tracking.css';
+
+const PersonalMap = dynamic(() => import('./map').then(module => module.PersonalMap), {
+  ssr: false, loading: () => <p>Preparing map…</p>,
+});
+
+function MyPosition({ row }: { row: Row }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="min-w-0">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? 'Hide map' : 'View my last shared location'}
+      </button>
+      {open && <PersonalMap row={row} />}
+    </div>
+  );
+}
 
 export function PortalTracking() {
   const path = usePathname();
@@ -271,6 +288,7 @@ export function LocationPrompt({ view }: { view: 'portal' | 'lead' }) {
               void send({ action: 'decline', id: r.id, check: c?.id, inPerson: true });
             }}
           >
+            {view === 'portal' && r.last?.fix && r.consent !== false && r.duty !== 'Break' && <MyPosition row={r} />}
             {r.monitor === 'Break overdue' && <p role="status" className="text-amber-200">Break over · tell your lead</p>}
             {r.monitor === 'Stale' && !c && <p role="status" className="text-amber-200">Location out of date</p>}
             <details>

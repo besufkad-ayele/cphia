@@ -33,7 +33,7 @@ export function ZoneEditor({
         group.remove();
       };
       if (!pts.length) return cleanup;
-      const opts = { color: zoneColor(draft), weight: 3, fillOpacity: 0.2, interactive: false };
+      const opts = { className: 'tracking-zone', color: zoneColor(draft), weight: 3, fillOpacity: 0.2, interactive: false };
       const circle = !polygon
         ? L.circle(pts[0], { ...opts, radius: Math.max(0, draft.radius) }).addTo(group)
         : null;

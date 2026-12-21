@@ -375,6 +375,10 @@ async function handle(request: NextRequest) {
   }
   const floor = hasFeature(s, 'floor');
   const alerts = hasFeature(s, 'alerts');
+  // Practice never grants access to the desk simulator or the live tracking API.
+  const practiceRole = floor && process.env.NODE_ENV === 'development' && process.env.TRACKING_MODE === 'sample'
+    ? supervisor ? 'supervisor' : 'captain'
+    : null;
   const live = process.env.TRACKING_MODE === 'live';
   const inbox = process.env.ALERT_CENTER === 'live' && process.env.TRACKING_MODE !== 'sample';
   const response = reply({
@@ -391,9 +395,10 @@ async function handle(request: NextRequest) {
     alerts: alerts && inbox,
     courses: hasFeature(s, 'courses'),
     interviews: hasCapability(s, 'interviews.conduct'),
+    practiceRole,
     live: floor && live,
     liveReason: !floor ? 'Ask your administrator for Live Floor access on your leadership account.'
-      : !live ? 'Live tracking is off on this server. Ask your administrator to enable live tracking for this event.' : null,
+      : !live && !practiceRole ? 'Live tracking is off on this server. Ask your administrator to enable live tracking for this event.' : null,
     alertReason: !alerts ? 'Ask your administrator for Alert Center access on your leadership account.'
       : !inbox ? 'Live alerts are off on this server. Use the event’s designated contact channel for assistance.' : null,
   });

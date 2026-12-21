@@ -98,3 +98,68 @@
   color: white;
   padding: 5px 8px;
 }
+
+.live-desk .tracking-base {
+  display: grid;
+  justify-items: end;
+  flex-basis: 100%;
+  gap: 4px;
+  pointer-events: none;
+}
+.live-desk .tracking-base-switch {
+  pointer-events: auto;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #8daba866;
+  border-radius: 12px;
+  background: var(--card, #182724);
+  color: var(--foreground, #edf7f4);
+  box-shadow: 0 4px 16px #0f373622;
+}
+.live-desk [data-imagery] .map-tools .tracking-base-switch button,
+.live-desk .tracking-base-switch label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 9px;
+  cursor: pointer;
+  border: none;
+  border-radius: 9px;
+  font: 600 13px/1.2 system-ui;
+  color: inherit;
+  background: transparent;
+}
+.live-desk [data-imagery] .map-tools .tracking-base-switch button[aria-pressed="true"] {
+  background: #27665f;
+  color: #f1fbf9;
+}
+.live-desk .tracking-base [role=status] {
+  background: #162b2af2;
+  color: #f1fbf9;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.live-desk [data-imagery=true] .tracking-zone {
+  filter: brightness(1.4) saturate(1.2) drop-shadow(0 0 1px #f2fffb) drop-shadow(0 1px 2px #102225);
+}
+.live-desk [data-imagery=true] .person-pin {
+  box-shadow: 0 0 0 2px #152829, 0 2px 6px #162222aa;
+}
+.live-desk [data-imagery=true] .leaflet-control-attribution {
+  background: #f3faf8ee;
+  color: #193a37;
+  font-size: 10px;
+  max-width: min(70vw, 360px);
+}
+.live-desk .map-tools.absolute {
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  pointer-events: none;
+}
+.live-desk .map-tools.absolute > :not(.tracking-base) { pointer-events: auto; }

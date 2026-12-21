@@ -2,6 +2,8 @@
 import { useState, useRef, useEffect } from 'react';
 import type { Map as LeafMap, Marker, LayerGroup, Circle } from 'leaflet';
 import { IncidentLayer } from '@/components/alerts/floor';
+import 'leaflet/dist/leaflet.css';
+import { useBasemap } from './basemap';
 import { ZoneEditor } from './zone-editor';
 import { zoneColor } from '@/app/lib/tracking/geometry';
 import { buttonVariants } from '@/components/ui/button';
@@ -16,6 +18,8 @@ const mapButton = cn(
   'cursor-pointer border-white/15 bg-zinc-950 text-white shadow-md hover:bg-zinc-800 hover:text-white aria-pressed:border-[#e7c15a] aria-pressed:bg-[#352c14] aria-pressed:text-[#e7c15a]',
 );
 export default function MapView({
+  personal = false,
+  practiceOnly = false,
   groups: staffing,
   rows,
   zones,
@@ -27,6 +31,8 @@ export default function MapView({
   sample,
   onRequest,
 }: {
+  personal?: boolean;
+  practiceOnly?: boolean;
   groups: ReturnType<typeof import('@/app/lib/tracking/automation').coverage>;
   rows: Row[];
   zones: Zone[];
@@ -41,8 +47,14 @@ export default function MapView({
   const [heat, setHeat] = useState(false);
   const node = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<LeafMap>();
-  const [full, setFull] = useState(false),
-    [error, setError] = useState(false);
+  const [full, setFull] = useState(false);
+  const { satellite, controls } = useBasemap(map);
+  useEffect(() => {
+    if (!full) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [full]);
   const [zoom, setZoom] = useState(17),
     [showZones, setZones] = useState(true),
     [playing, setPlaying] = useState(true);
@@ -64,14 +76,6 @@ export default function MapView({
     import('leaflet').then((L) => {
       if (!active || !node.current) return;
       const m = (instance = L.map(node.current, { zoomControl: true }).setView(AICC, 17));
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      })
-        .on('tileerror', () => setError(true))
-        .on('tileload', () => setError(false))
-        .addTo(m);
       L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(m);
       L.circleMarker(AICC, {
         radius: 5,
@@ -117,6 +121,7 @@ export default function MapView({
           g.gap ? '#ba4f4b' : g.inside < g.required ? '#ba8525' : '#318274';
         const review = ['proposed', 'endorsed'].includes((z as BoardZone).state ?? '');
         const options = {
+          className: 'tracking-zone',
           color: tint ?? zoneColor(z),
           weight: z.kind === 'sub' ? 1.5 : 2,
           fillOpacity: tint ? 0.32 : review ? 0.04 : z.kind === 'sub' ? 0.07 : 0.11,
@@ -246,6 +251,7 @@ export default function MapView({
   };
   return (
     <div
+      data-imagery={satellite}
       className={
         full
           ? 'fixed inset-0 z-[9999]'
@@ -258,64 +264,76 @@ export default function MapView({
         style={{ backgroundColor: '#d9e6e1', cursor: draw ? 'crosshair' : undefined }}
       />
       <div className="map-tools absolute right-2 top-2 z-[1000] flex max-w-[calc(100%-65px)] flex-wrap justify-end gap-1">
-        {!draw && staffing.length > 0 && <button className={mapButton} aria-pressed={heat}
-          onClick={() => { setHeat(!heat); setZones(true); }}>Coverage</button>}
-        <button
-          className={mapButton}
-          title={'Center on ' + venueName}
-          onClick={() => {
-            setFollow(false);
-            map?.setView(AICC, 17);
-          }}
-        >
-          AICC
-        </button>
-        {!draw && <IncidentLayer map={map} className={mapButton} />}
-        <button className={mapButton} title="Fit locations" onClick={fit}>
+        {controls}
+        {practiceOnly && <span className="rounded-lg bg-amber-200 px-2 py-1 text-sm font-semibold text-zinc-950">Practice</span>}
+        {!personal && (
+          <>
+            {!draw && staffing.length > 0 && <button className={mapButton} aria-pressed={heat}
+              onClick={() => { setHeat(!heat); setZones(true); }}>Coverage</button>}
+            <button
+              className={mapButton}
+              title={'Center on ' + venueName}
+              onClick={() => {
+                setFollow(false);
+                map?.setView(AICC, 17);
+              }}
+            >
+              AICC
+            </button>
+            {!draw && !practiceOnly && <IncidentLayer map={map} className={mapButton} />}
+          </>
+        )}
+        <button type="button" className={mapButton} aria-label={personal ? 'Center on my last shared location' : 'Fit locations'} title="Fit locations" onClick={fit}>
           <LocateFixed size={16} />
         </button>
+        {!personal && (
+          <>
+            <button
+              className={mapButton}
+              title="Toggle team boundaries"
+              aria-pressed={showZones}
+              onClick={() => setZones(!showZones)}
+            >
+              <Layers size={16} />
+            </button>
+            <button className={mapButton} aria-pressed={showNames} onClick={() => names(!showNames)}>
+              Names
+            </button>
+            {!draw && (
+              <button className={mapButton} aria-pressed={problems} onClick={() => setProblems(!problems)}>
+                Problems
+              </button>
+            )}
+            {!draw && captains.length > 1 && (
+              <select
+                className={cn(mapButton, 'max-w-40')}
+                aria-label="Show one captain's volunteers"
+                value={captain}
+                onChange={(e) => setCaptain(e.target.value)}
+              >
+                <option value="">All captains</option>
+                {captains.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            )}
+            {sample && (
+              <button
+                className={mapButton}
+                title={playing ? 'Pause demo movement' : 'Resume demo movement'}
+                onClick={() => setPlaying(!playing)}
+              >
+                {playing ? <Pause size={15} /> : <Play size={15} />} Demo
+              </button>
+            )}
+          </>
+        )}
         <button
+          type="button"
           className={mapButton}
-          title="Toggle team boundaries"
-          aria-pressed={showZones}
-          onClick={() => setZones(!showZones)}
-        >
-          <Layers size={16} />
-        </button>
-        <button className={mapButton} aria-pressed={showNames} onClick={() => names(!showNames)}>
-          Names
-        </button>
-        {!draw && (
-          <button className={mapButton} aria-pressed={problems} onClick={() => setProblems(!problems)}>
-            Problems
-          </button>
-        )}
-        {!draw && captains.length > 1 && (
-          <select
-            className={cn(mapButton, 'max-w-40')}
-            aria-label="Show one captain's volunteers"
-            value={captain}
-            onChange={(e) => setCaptain(e.target.value)}
-          >
-            <option value="">All captains</option>
-            {captains.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        )}
-        {sample && (
-          <button
-            className={mapButton}
-            title={playing ? 'Pause demo movement' : 'Resume demo movement'}
-            onClick={() => setPlaying(!playing)}
-          >
-            {playing ? <Pause size={15} /> : <Play size={15} />} Demo
-          </button>
-        )}
-        <button
-          className={mapButton}
+          aria-label={full ? 'Exit full screen' : 'Full screen'}
           title={full ? 'Exit full screen' : 'Full screen'}
           onClick={() => setFull(!full)}
         >
@@ -323,11 +341,6 @@ export default function MapView({
         </button>
       </div>
       {map && draw && <ZoneEditor map={map} draft={draw} polygon={polygon} change={change} />}
-      {error && (
-        <span className="absolute top-24 left-3 z-[1000] rounded bg-black/80 p-2 text-white">
-          Map tiles unavailable. Check connectivity.
-        </span>
-      )}
       {chosen && !draw && (
         <div className="absolute bottom-7 left-2 right-2 z-[1001] max-w-sm rounded-xl border border-white/20 bg-zinc-950/95 p-3 text-white shadow-xl">
           <div className="flex items-center justify-between gap-1">
@@ -370,10 +383,10 @@ export default function MapView({
             {onRequest && chosen.consent !== false && chosen.duty !== 'Break' && (
               <button
                 className={mapButton}
-                disabled={!!chosen.pending && chosen.pending.escalate > Date.now()}
+                disabled={!practiceOnly && !!chosen.pending && chosen.pending.escalate > Date.now()}
                 onClick={() => onRequest(chosen)}
               >
-                {chosen.pending && chosen.pending.escalate > Date.now()
+                {practiceOnly && chosen.pending ? 'Simulate reply' : chosen.pending && chosen.pending.escalate > Date.now()
                   ? 'Check pending'
                   : 'Request location'}
               </button>
@@ -381,6 +394,16 @@ export default function MapView({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+export function PersonalMap({ row }: { row: Row }) {
+  const [selected, select] = useState('');
+  return (
+    <div className="live-desk min-w-0">
+      <MapView personal groups={[]} rows={[row]} zones={[]} selected={selected}
+        onSelect={select} draw={null} polygon={false} change={() => {}} sample={false} />
     </div>
   );
 }
