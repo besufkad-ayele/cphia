@@ -109,6 +109,10 @@ const db = {
         matches = matches.filter((r) => vs.includes(r[k]));
         return q;
       },
+      overlaps(k, vs) {
+        matches = matches.filter((r) => r[k].some((v) => vs.includes(v)));
+        return q;
+      },
       range(start, end) {
         matches = matches.slice(start, end + 1);
         return q;
@@ -398,6 +402,40 @@ test('Leaderboard is opt-in, hides identity and prevents opting others in', asyn
   ]);
   await call(student, { ...opt, ranked: false });
   assert.deepEqual((await call(student)).boards, {});
+});
+test('A lead sees their true course-wide rank, not a rank among their own team', async () => {
+  tables.training_courses[0].content = { ...content, leaderboard: true };
+  const rows = await enroll();
+  const mine = rows.find((r) => r.learner === 'a:' + captain);
+  const outside = rows.find((r) => r.learner === 'v:' + outsider);
+  await call(zone, { action: 'rank', id: mine.id, ranked: true });
+  await call({ registrationUuid: outsider }, { action: 'rank', id: outside.id, ranked: true });
+  await call({ registrationUuid: outsider }, { action: 'accept', id: outside.id, lesson });
+  // The outsider is in another team, so the captain cannot see their record, but they outrank them.
+  const view = await call(zone);
+  assert.ok(!view.rows.some((r) => r.learner === 'v:' + outsider));
+  assert.deepEqual(view.boards[courseId], [
+    { rank: 1, self: false, points: 10 },
+    { rank: 2, self: true, points: 0 },
+  ]);
+});
+test('A lead reads only the directory of their own teams', async () => {
+  await enroll();
+  const seen = [];
+  const from = db.from;
+  db.from = (table) => {
+    const q = from(table);
+    if (table !== 'training_directory') return q;
+    const overlaps = q.overlaps;
+    q.overlaps = (k, vs) => (seen.push(vs), overlaps(k, vs));
+    return q;
+  };
+  try {
+    await call(zone);
+  } finally {
+    db.from = from;
+  }
+  assert.deepEqual(seen, [[team]]);
 });
 test('Private media upload intent, streaming and download checks use local storage double', async () => {
   let key;

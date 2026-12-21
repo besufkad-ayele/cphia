@@ -51,7 +51,7 @@ export default function BroadcastsPage() {
           body,
         }),
       });
-      toast.success('Broadcast queued');
+      toast.success("Sending now. Each recipient's status is recorded as it goes.");
       setBody('');
       await load();
     } catch (reason) {
@@ -65,7 +65,7 @@ export default function BroadcastsPage() {
     <div className="grid gap-6 p-4 text-white">
       <div>
         <h1 className="text-2xl font-semibold">Broadcasts</h1>
-        <p className="text-sm text-zinc-400">Email approved volunteers in a cohort. SMS stays queued until a provider is connected.</p>
+        <p className="text-sm text-zinc-400">Email every approved volunteer in a cohort. They receive your subject and message exactly as written. SMS is not connected yet.</p>
       </div>
       <section className="grid max-w-xl gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
         <select

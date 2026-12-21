@@ -23,6 +23,7 @@ import {
   configSchema,
   defaultSettings,
   management,
+  isLead,
   type Actor,
   type Board,
   type View,
@@ -372,7 +373,15 @@ export async function alertsRequest(request: NextRequest, desk: boolean) {
       else if (actor.role === 'Safeguarding') q = q.eq('record->>officer', actor.id);
       else if (actor.role === 'Medical' || actor.role === 'Security')
         q = q.eq('record->owner->>id', actor.id);
-      else q = q.or('record->>confidential.eq.false,record->>reporter.eq."' + actor.id + '"');
+      else {
+        q = q.or('record->>confidential.eq.false,record->>reporter.eq."' + actor.id + '"');
+        // Leads only ever work alerts from their own teams, so only those rows are read.
+        if (isLead(actor.role)) {
+          const own = 'record->>reporter.eq."' + actor.id + '"';
+          const teams = actor.areas.map((t) => '"' + t.id + '"');
+          q = q.or(teams.length ? 'record->area->>id.in.(' + teams.join(',') + '),' + own : own);
+        }
+      }
       const rows = read(await q.range(offset, offset + 249)) ?? [];
       for (const row of rows) {
         const item = present(row.record as Incident, actor, now);

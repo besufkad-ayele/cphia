@@ -108,9 +108,12 @@ async function pages<T>(build: (offset: number) => PromiseLike<{ data: unknown[]
 async function directory(a: Access, event?: string) {
   if (!a.manage && !a.monitor && !a.mark) return [];
   const db = getSupabaseAdmin();
+  // Leads read only the people in their own teams instead of every event's directory.
+  if (!a.manage && !a.scope?.length) return [];
   const people = await pages<Person>((i) => {
     let q = db.from('training_directory').select('*');
     if (event) q = q.eq('cohort_id', event);
+    if (!a.manage) q = q.overlaps('teams', a.scope!);
     return q
       .order('cohort_id')
       .order('learner')
@@ -130,13 +133,15 @@ async function workspace(a: Access) {
   const report = a.manage || a.monitor || a.mark;
   const [people, all, catalog, events, teams] = await Promise.all([
     directory(a),
-    pages<Enrollment>((i) => {
-      let q = db
-        .from('training_enrollments')
-        .select('id,course_id,learner,revision,progress,assigned_at,reminded_at,completed_at,certificate');
-      if (!report) q = q.eq('learner', a.me);
-      return q.order('id').range(i, i + 499);
-    }),
+    a.manage
+      ? pages<Enrollment>((i) =>
+          db
+            .from('training_enrollments')
+            .select('id,course_id,learner,revision,progress,assigned_at,reminded_at,completed_at,certificate')
+            .order('id')
+            .range(i, i + 499),
+        )
+      : Promise.resolve([] as Enrollment[]),
     report || a.author
       ? pages<Course>((i) =>
           db
@@ -152,6 +157,22 @@ async function workspace(a: Access) {
       ? db.from('ops_teams').select('id,name,cohort_id').eq('status', 'active').order('name')
       : null,
   ]);
+  if (!a.manage) {
+    // Their own records plus those of the people they lead, read in small groups.
+    const learners = [...new Set([a.me, ...people.map((p) => p.learner)])];
+    for (let i = 0; i < learners.length; i += 150) {
+      all.push(
+        ...(await pages<Enrollment>((offset) =>
+          db
+            .from('training_enrollments')
+            .select('id,course_id,learner,revision,progress,assigned_at,reminded_at,completed_at,certificate')
+            .in('learner', learners.slice(i, i + 150))
+            .order('id')
+            .range(offset, offset + 499),
+        )),
+      );
+    }
+  }
   if (!report && !a.author) {
     const ids = all.map((r) => r.course_id);
     for (let i = 0; i < ids.length; i += 100) {
@@ -220,7 +241,8 @@ async function workspace(a: Access) {
       !rows.some((r) => r.course_id === item.id && r.learner === a.me && r.progress.ranked)
     )
       continue;
-    const pool = report
+    // Everyone except managers ranks against the whole course, not only the rows they can see.
+    const pool = a.manage
       ? all
       : await pages<Enrollment>((offset) =>
           db
@@ -231,7 +253,7 @@ async function workspace(a: Access) {
             .order('id')
             .range(offset, offset + 499),
         );
-    boards[item.id] = standings(item, a.assigned ? rows : pool, a.me);
+    boards[item.id] = standings(item, pool, a.me);
   }
   const result: Workspace = {
     boards,
