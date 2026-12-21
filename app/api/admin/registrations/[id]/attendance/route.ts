@@ -221,6 +221,14 @@ export async function GET(
     if (blocksError) return dbError(blocksError);
 
     const blockIds = (allBlocks ?? []).map((block) => block.id);
+    // a team's ops shifts are only theirs to attend if they are on that team
+    const { data: memberRows, error: memberError } = await supabase
+      .from('ops_team_members')
+      .select('team_id')
+      .eq('registration_id', id);
+    if (memberError) return dbError(memberError);
+    const memberTeamIds = new Set((memberRows ?? []).map((row) => row.team_id as string));
+    const onTeam = (teamId: string | null | undefined) => !teamId || memberTeamIds.has(teamId);
     type BlockSectorInfo = {
       openToAll: boolean;
       sectors: string[];
@@ -231,7 +239,7 @@ export async function GET(
     if (blockIds.length) {
       const { data: blockShifts, error: shiftError } = await supabase
         .from('ops_shifts')
-        .select('id, block_id, sector, sectors, sheet_status')
+        .select('id, block_id, team_id, sector, sectors, sheet_status')
         .in('block_id', blockIds);
       if (shiftError) return dbError(shiftError);
       for (const shift of blockShifts ?? []) {
@@ -255,7 +263,7 @@ export async function GET(
           }
         }
         if (
-          shiftAppliesToSector(shift, volunteerSector)
+          (onTeam(shift.team_id) && shiftAppliesToSector(shift, volunteerSector))
           || markedShiftIds.has(shift.id)
         ) {
           current.applicableShiftCount += 1;
@@ -273,9 +281,10 @@ export async function GET(
       const info = sectorByBlock.get(block.id);
       const sectors = info?.sectors ?? [];
       const sectorMatch =
-        Boolean(info?.openToAll)
+        (onTeam(block.team_id) || markBlockIds.has(block.id))
+        && (Boolean(info?.openToAll)
         || (!volunteerSector && Boolean(info?.totalShiftCount))
-        || sectors.some((sector) => sectorsMatch(sector, volunteerSector));
+        || sectors.some((sector) => sectorsMatch(sector, volunteerSector)));
       const hasMarks = markBlockIds.has(block.id);
       const isDefault = block.id === defaultBlockId || Boolean(block.is_floor_default);
       const applicableShiftCount = info?.applicableShiftCount ?? 0;

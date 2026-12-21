@@ -16,7 +16,8 @@ export async function GET() {
   const cacheControl =
     source === 'env'
       ? 'public, s-maxage=86400, stale-while-revalidate=604800'
-      : 'public, s-maxage=60, stale-while-revalidate=300';
+      : // a super admin's switch shows on the public pages within seconds, not minutes
+        'public, s-maxage=5, stale-while-revalidate=10';
 
   return NextResponse.json(
     {
