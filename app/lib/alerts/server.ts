@@ -152,7 +152,8 @@ async function context(request: NextRequest, desk: boolean, now: number) {
     }
     const ids = [...new Set(teams.flatMap(assigned))];
     const leads = new Map<string, string>();
-    if (actor.role === 'Volunteer' && ids.length) {
+    // Volunteers need to know which of their leads exist; captains, whether a supervisor does.
+    if ((actor.role === 'Volunteer' || actor.role === 'Zone captain') && ids.length) {
       const rows =
         read(
           await db.from('admins').select('id,role,role_key,permissions').eq('status', 'active').in('id', ids),

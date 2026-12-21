@@ -4,7 +4,7 @@ import { assignments, assignmentIndex } from '../admin/leadership';
 import { isTeamScopedLead } from '@/app/lib/admin/team-scope';
 import { withTracking } from '@/app/lib/tracking/persistence';
 import { deliver } from '@/app/lib/tracking/notify';
-import { overdue, canWork, type Incident, type Actor, type Role } from './model';
+import { overdue, canWork, reporterNotice, type Incident, type Actor, type Role } from './model';
 
 export function deliveryEnabled() {
   return (
@@ -29,11 +29,12 @@ export async function dispatchAlerts() {
   if (running || !deliveryEnabled()) return;
   running = true;
   try {
+    const db = getSupabaseAdmin();
+    await tellReporters(db, Date.now());
     const people = await withTracking({ view: 'subscribers' }, (store) =>
       store.all<string>('incident-opt-in'),
     );
     if (!people.length) return;
-    const db = getSupabaseAdmin();
     const pending: Incident[] = [];
     for (let offset = 0; ; offset += 200) {
       const { data, error } = await db
@@ -99,5 +100,22 @@ export async function dispatchAlerts() {
     }
   } finally {
     running = false;
+  }
+}
+
+async function tellReporters(db: ReturnType<typeof getSupabaseAdmin>, now: number) {
+  for (let offset = 0; ; offset += 200) {
+    const { data, error } = await db
+      .from('alert_incidents')
+      .select('record')
+      .in('record->>status', ['Acknowledged', 'Responding', 'Resolved'])
+      .order('id')
+      .range(offset, offset + 199);
+    if (error) throw error;
+    for (const row of data ?? []) {
+      const task = reporterNotice(row.record as Incident, now);
+      if (task) await deliver(task, task.person.startsWith('v:') ? '/portal/alerts' : '/admin/alerts');
+    }
+    if (!data || data.length < 200) break;
   }
 }

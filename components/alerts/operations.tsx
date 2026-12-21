@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Siren, Timer, Volume2, VolumeX, Radio } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { availability, deadline, management, type Board, type View } from '@/app/lib/alerts/model';
+import { availability, deadline, ladder, management, type Board, type View } from '@/app/lib/alerts/model';
 import type { Send } from './compose';
 
 export function Countdown({ item, now }: { item: View; now: number }) {
@@ -28,6 +28,45 @@ export function Countdown({ item, now }: { item: View; now: number }) {
       {item.resolved ? 'Confirmation' : 'Response'} {left <= 0 ? 'overdue by' : 'due in'}{' '}
       {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}
     </span>
+  );
+}
+
+/** Who has the alert now, and who joins next if nobody responds. */
+export function Ladder({ item, now }: { item: View; now: number }) {
+  const [elapsed, tick] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    tick(0);
+    const timer = setInterval(() => tick(Date.now() - start), 1000);
+    return () => clearInterval(timer);
+  }, [now]);
+  const at = now + elapsed;
+  const rungs = ladder(item, at);
+  if (!rungs.length) return null;
+  return (
+    <section className="alert-ladder" aria-label="Who has this alert">
+      <span className="alert-kicker">Who has this alert</span>
+      <ol>
+        {rungs.map((r) => {
+          const secs = r.at ? Math.max(0, Math.ceil((r.at - at) / 1000)) : 0;
+          return (
+            <li key={r.role} data-state={r.state}>
+              <span className="alert-ladder-dot" aria-hidden />
+              <span className="font-medium">{r.label}</span>
+              <span className="tabular-nums">
+                {r.state === 'now'
+                  ? 'Have it now'
+                  : (r.state === 'next' ? 'Next, in ' : 'Join in ') +
+                    Math.floor(secs / 60) +
+                    ':' +
+                    String(secs % 60).padStart(2, '0') +
+                    ' if nobody responds'}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 

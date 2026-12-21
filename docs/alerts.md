@@ -12,9 +12,20 @@ Use development mode with TRACKING_MODE=sample. Open /alert-preview, /admin/aler
 
 ## Routing
 
-The server derives identity and scope from the signed-in account. Approved volunteers can report from an active team even off shift. Approved cohort membership without an active team falls back to the event desk. Captains and supervisors report to management. Operational reports require a landmark or a one-time GPS fix. Sexual harassment and sexual assault are always confidential. Other categories can be marked confidential. Confidential cases have no automatic escalation, map, operational totals or export. No volunteer scores or shift records are changed. Staffing allocation records a count only.
+The server derives identity and scope from the signed-in account. Approved volunteers can report from an active team even off shift. Approved cohort membership without an active team falls back to the event desk. Zone captains report to their own supervisor first; a critical captain report also reaches management at once, and a captain whose team has no supervisor reports to management as before. Supervisors report to management. Operational reports require a landmark or a one-time GPS fix. Sexual harassment and sexual assault are always confidential. Other categories can be marked confidential. Confidential cases have no automatic escalation, map, operational totals or export. No volunteer scores or shift records are changed. Staffing allocation records a count only.
 
 Critical reports go to assigned leads and, for medical emergencies, security threats and physical violence, the first active designated specialist of the matching type in admin ID order. Managers can reassign. Designations are global. No availability or duty rotation is inferred. If a space has no leads, management gets immediate access. Volunteers can explicitly include management on critical reports. Backup and manual escalation include management.
+
+An unanswered volunteer alert sent to zone captains climbs the chain: zone captains, then the team's supervisors, then admins and incident managers, then super admins. Critical alerts always go to captains and supervisors together. A supervisor who has joined an alert stays on it. Each open alert shows the ladder: who has it now, and who joins next and when. The ladder uses the same rule as the inbox.
+
+| Priority | Supervisor joins |
+| --- | --- |
+| Critical | At once |
+| High | 30 seconds |
+| Medium | 2 minutes |
+| Normal | 5 minutes |
+
+A captain's own alert reaches the supervisor at once and admins on the timers below.
 
 | Priority | Admin and incident manager | Super admin |
 | --- | --- | --- |
@@ -29,7 +40,7 @@ After acknowledgment, unresolved reports use the same intervals plus four minute
 
 Live use is disabled by default. Apply migrations 033 and 034 only in an approved environment with the existing operational schema. Review data retention and on-call coverage first. Grant alerts.view to assigned team leads and dedicated responders. Management needs alerts.manage or super admin access. Configure alert_responders with active admin IDs and one responsibility each. Dedicated duty overrides ordinary desk access in this module. Medical and Security see only their assigned reports. Incident manager handles escalations. Safeguarding handles only selected confidential reports. Designate trusted safeguarding officers who are also incident managers with critical_closer=true to handle critical confidential reports. Ensure each route has coverage before enabling.
 
-Set ALERT_CENTER=live outside sample mode only after integration testing. Optional external notices require ALERT_NOTIFICATIONS=live, TRACKING_MODE=live, the existing linked push or Telegram setup, an always-running Node process and staff opt-in under Alert Center. The scheduler checks submitted reports every 10 seconds and sends generic text only. Notifications use Supabase device registrations from migration 035. Run a single always-on scheduler during the pilot. Verify end-to-end delivery, permission revocation, responder coverage and fallback channels before event use.
+Set ALERT_CENTER=live outside sample mode only after integration testing. With external notices on, the reporter is also pushed when their alert is acknowledged, when a responder is on the way and when it is marked fixed and needs their confirmation. These pushes carry a name and the alert reference only, never the details; a confidential report gets a generic update notice. Only changes from the last 10 minutes are sent, so turning notices on does not replay old alerts. Optional external notices require ALERT_NOTIFICATIONS=live, TRACKING_MODE=live, the existing linked push or Telegram setup, an always-running Node process and staff opt-in under Alert Center. The scheduler checks reports every 10 seconds. Staff notices use generic text only. Notifications use Supabase device registrations from migration 035. Run a single always-on scheduler during the pilot. Verify end-to-end delivery, permission revocation, responder coverage and fallback channels before event use.
 
 Run node --test tests/alerts.test.mjs tests/alerts-api.test.cjs with Node 24. The separate tests/alerts-db.cjs integration test needs @electric-sql/pglite on NODE_PATH and runs entirely in memory.
 

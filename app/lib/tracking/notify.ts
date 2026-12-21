@@ -73,7 +73,7 @@ export function notices(rows: Row[], now: number, allowed?: Set<string>) {
 }
 export async function deliver(
   task: ReturnType<typeof notices>[number],
-  destination?: '/admin/alerts' | '/leadership?tab=map' | '/admin/floor?tab=map',
+  destination?: '/admin/alerts' | '/portal/alerts' | '/leadership?tab=map' | '/admin/floor?tab=map',
 ) {
   const env = process.env,
     path = destination ?? (task.person.startsWith('a:') ? '/admin/floor?tab=checks' : '/portal');
