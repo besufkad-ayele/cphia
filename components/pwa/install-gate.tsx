@@ -1,0 +1,152 @@
+'use client';
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { isStandalone, usePwaInstall, type PwaApp } from './use-pwa-install';
+import { installNeed, type InstallNeed } from './install-rules';
+
+const look = {
+  portal: {
+    name: 'CPHIA Volunteer',
+    color: '#186059',
+    why: 'Location checks, alerts and shift reminders work only in the app.',
+    glyph: <><path d="M20 22l30 58 30-58" stroke="#ffffff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" fill="none" /><circle cx="50" cy="30" r="8" fill="#f2a93b" /></>,
+  },
+  admin: {
+    name: 'CPHIA Admin',
+    color: '#111827',
+    why: 'The live map, alerts and your team screens work only in the app.',
+    glyph: <><path d="M20 80l30-58 30 58" stroke="#ffffff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" fill="none" /><circle cx="50" cy="62" r="8" fill="#f2a93b" /></>,
+  },
+} as const;
+
+function ShareIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline -mt-1">
+      <path d="M12 3v12M8 7l4-4 4 4" /><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />
+    </svg>
+  );
+}
+
+/**
+ * On phones and tablets, the volunteer and staff pages are used only inside the installed
+ * app. In a browser tab they are covered by this screen, which shows how to install it
+ * (or, in a browser built into another app, how to open the page in Chrome or Safari).
+ * Computers keep working in the browser. NEXT_PUBLIC_REQUIRE_INSTALL=off turns it off.
+ */
+export function InstallGate({ app, children }: { app: PwaApp; children: ReactNode }) {
+  const { canPrompt, install, secure } = usePwaInstall();
+  const [need, setNeed] = useState<InstallNeed | null>(null);
+  const [done, setDone] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    setNeed(
+      installNeed({
+        userAgent: navigator.userAgent,
+        platform: navigator.platform,
+        maxTouchPoints: navigator.maxTouchPoints,
+        standalone: isStandalone(),
+      }),
+    );
+  }, []);
+
+  const gated = process.env.NEXT_PUBLIC_REQUIRE_INSTALL !== 'off' && !!need && need.kind !== 'none';
+  useEffect(() => {
+    if (gated) heading.current?.focus();
+  }, [gated, done]);
+
+  const { name, color, why, glyph } = look[app];
+  // Colours are inline on purpose: the site's light and dark themes recolour Tailwind's
+  // white text and background classes, which made this screen unreadable.
+  const step = 'flex gap-3 rounded-2xl p-4 text-left';
+  const stepStyle = { background: 'rgba(255,255,255,0.12)', color: '#ffffff' };
+  const num = 'flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold';
+  const numStyle = { background: '#f2a93b', color: '#111827' };
+  const white = { color: '#ffffff' };
+  const soft = { color: 'rgba(255,255,255,0.86)' };
+  const button = { background: '#f2a93b', color: '#111827' };
+
+  return (
+    <>
+      <div inert={gated || undefined} className="contents">
+        {children}
+      </div>
+      {gated && need ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="install-gate-title"
+          className="fixed inset-0 z-[1000] overflow-y-auto"
+          style={{ background: color, color: '#ffffff', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}
+        >
+          <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center gap-5 px-6 py-10 text-center">
+            <svg width="88" height="88" viewBox="0 0 100 100" aria-hidden="true">{glyph}</svg>
+            {need.kind === 'switch' ? (
+              <>
+                <h1 id="install-gate-title" ref={heading} tabIndex={-1} className="text-2xl font-semibold leading-tight outline-none" style={white}>
+                  Open this page in {need.ios ? 'Safari' : 'Chrome'}
+                </h1>
+                <p style={soft}>
+                  You opened the link inside another app. Its built-in browser can&apos;t install {name}.
+                </p>
+                <ol className="grid w-full gap-3">
+                  <li className={step} style={stepStyle}><span className={num} style={numStyle}>1</span><span>{need.ios
+                    ? <>Tap <strong>⋯</strong> or the compass icon, then <strong>Open in Safari</strong>.</>
+                    : <>Tap <strong>⋮</strong> in the top corner, then <strong>Open in Chrome</strong> or <strong>Open in browser</strong>.</>}</span></li>
+                  <li className={step} style={stepStyle}><span className={num} style={numStyle}>2</span><span>No such option? Copy the link and paste it into {need.ios ? 'Safari' : 'Chrome'}.</span></li>
+                </ol>
+                <button
+                  type="button"
+                  className="min-h-12 w-full rounded-full px-6 font-semibold" style={button}
+                  onClick={() => void navigator.clipboard?.writeText(location.href).then(() => setCopied(true), () => setCopied(false))}
+                >
+                  {copied ? 'Link copied' : 'Copy link'}
+                </button>
+              </>
+            ) : done ? (
+              <>
+                <h1 id="install-gate-title" ref={heading} tabIndex={-1} className="text-2xl font-semibold leading-tight outline-none" style={white}>
+                  {name} is installed
+                </h1>
+                <p style={soft}>Open it from your home screen to sign in and continue. You can close this browser tab.</p>
+              </>
+            ) : (
+              <>
+                <h1 id="install-gate-title" ref={heading} tabIndex={-1} className="text-2xl font-semibold leading-tight outline-none" style={white}>
+                  Install {name} to continue
+                </h1>
+                <p style={soft}>{why} It takes a few seconds.</p>
+                {!secure ? (
+                  <p className="rounded-2xl p-4 text-sm" style={stepStyle}>Open the https:// address of this site: phones only install apps from a secure address.</p>
+                ) : null}
+                {need.ios ? (
+                  <ol className="grid w-full gap-3">
+                    <li className={step} style={stepStyle}><span className={num} style={numStyle}>1</span><span>Tap <strong>Share</strong> <ShareIcon /> at the bottom of Safari (in Chrome, at the top right).</span></li>
+                    <li className={step} style={stepStyle}><span className={num} style={numStyle}>2</span><span>Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</span></li>
+                    <li className={step} style={stepStyle}><span className={num} style={numStyle}>3</span><span>Open <strong>{name}</strong> from your home screen and sign in there. Signing in here doesn&apos;t carry over.</span></li>
+                  </ol>
+                ) : canPrompt ? (
+                  <button
+                    type="button"
+                    className="min-h-12 w-full rounded-full px-6 text-lg font-semibold" style={button}
+                    onClick={() => void install().then((r) => setDone(r.ok))}
+                  >
+                    Install {name}
+                  </button>
+                ) : (
+                  <ol className="grid w-full gap-3">
+                    <li className={step} style={stepStyle}><span className={num} style={numStyle}>1</span><span>Tap <strong>⋮</strong> in the top corner of the browser.</span></li>
+                    <li className={step} style={stepStyle}><span className={num} style={numStyle}>2</span><span>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</span></li>
+                    <li className={step} style={stepStyle}><span className={num} style={numStyle}>3</span><span>Open <strong>{name}</strong> from your home screen.</span></li>
+                  </ol>
+                )}
+              </>
+            )}
+            <p className="text-xs" style={{ color: 'rgba(255,255,255,0.72)' }}>On a computer you can keep using this site in the browser.</p>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

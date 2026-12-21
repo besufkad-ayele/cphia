@@ -9,6 +9,7 @@ import { CphiaLogo } from '@/components/brand/cphia-logo';
 import { SpaceEditor } from '@/components/leadership/space-editor';
 import { Button } from '@/components/ui/button';
 import { AlertIndicator, AlertProvider } from '@/components/alerts/indicator';
+import { InstallAppButton } from '@/components/pwa/install-app-button';
 import { LocationPrompt } from '@/components/tracking/prompt';
 import { AlertCenter } from '@/components/alerts/center';
 import { Courses } from '@/components/courses/courses';
@@ -116,6 +117,7 @@ function Workspace() {
           <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">{desk?.role.replaceAll('_',' ') || 'Leadership'}</p>
           <h1 className="text-xl font-semibold">{desk?.name}</h1>
         </div>
+        <InstallAppButton app="admin" label="Install CPHIA Admin" detailed={false} variant="ghost" className="text-zinc-300" />
         <ThemeToggle />
         {desk?.alerts && <AlertIndicator leadership inboxOpen={view === 'alerts'} />}
         <a href="/api/admin/logout" className="flex min-h-11 items-center gap-2 text-sm" aria-label="Sign out"><LogOut size={18} /><span className="hidden sm:inline">Sign out</span></a>

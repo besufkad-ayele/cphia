@@ -554,6 +554,11 @@ function RegisterScreen() {
             onShare={() => void shareId()}
           />
           <p className="mt-3 text-center text-sm text-muted-foreground">{submittedEmailSent ? t('emailSent') : t('emailNotSent')}</p>
+          <GlassCard className="mt-5 flex flex-col items-center gap-3 p-5 text-center">
+            <h2 className="text-lg font-semibold">{t('installNextTitle')}</h2>
+            <p className="text-sm text-muted-foreground">{t('installNextBody')}</p>
+            <a href="/portal" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#186059] px-6 font-semibold text-white">{t('installNextButton')}</a>
+          </GlassCard>
         </div>
         {serverError ? <p className="mx-auto mt-3 max-w-xl text-center text-sm text-destructive">{serverError}</p> : null}
       </AppShell>

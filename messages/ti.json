@@ -118,6 +118,9 @@
       "languageRequired": "ቢያንስ ሓደ ቋንቋ ምረጽ",
       "healthRequired": "ቢያንስ ሓደ ንኡስ ዘርፊ ጥዕና ምረጽ"
     },
-    "todoReview": "TODO: review by native speaker"
+    "todoReview": "TODO: review by native speaker",
+    "installNextTitle": "Next: install the CPHIA Volunteer app",
+    "installNextBody": "On your phone, volunteers use the app for shifts, location checks and alerts. Install it now, then sign in inside the app with your registration ID, email and phone.",
+    "installNextButton": "Install the app"
   }
 }

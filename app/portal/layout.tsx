@@ -9,6 +9,7 @@ import { appMetadata, appViewport } from '@/app/lib/pwa-metadata';
 import type { ReactNode } from 'react';
 import { PortalTabs } from '@/components/courses/portal-tabs';
 import { InstallAppButton } from '@/components/pwa/install-app-button';
+import { InstallGate } from '@/components/pwa/install-gate';
 
 export const metadata: Metadata = {
   title: 'CPHIA Volunteer',
@@ -21,6 +22,7 @@ export const viewport: Viewport = appViewport('portal');
 export default function PortalLayout({ children }: { children: ReactNode }) {
   return (
     <InstallProvider app="portal">
+    <InstallGate app="portal">
     <AlertProvider portal practice={process.env.NODE_ENV==='development' && process.env.TRACKING_MODE==='sample'}>
     <div className="portal-shell flex min-h-screen bg-[radial-gradient(circle_at_top,_#1a2332,_#0b0f14_55%)] text-zinc-100">
       <PortalTabs />
@@ -43,6 +45,7 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
       </div>
     </div>
     </AlertProvider>
+    </InstallGate>
     </InstallProvider>
   );
 }
