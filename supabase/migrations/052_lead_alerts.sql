@@ -1,4 +1,4 @@
--- Numbered 048 so it does not clash with 040-047 on the dev/teddy branch.
+-- Numbered 052, after the merged dev/teddy migrations (045-051).
 -- Team leads receive their volunteers' alerts. Without the Alert Center permission a
 -- volunteer's alert skips the team's supervisor and captain and goes straight to management.
 -- Accounts keep their own copy of a role's permissions, so update both.
