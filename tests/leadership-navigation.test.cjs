@@ -6,18 +6,20 @@ const react = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
 // Render the actual workspace with a synthetic API result and stub the heavy panels.
-function render(query, role, enabled) {
+function render(query, role, enabled, practiceRole = null) {
   const source = readFileSync('app/leadership/page.tsx', 'utf8');
   const js = ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX,
   }}).outputText;
-  const desk = { role, name: 'Practice', teams: [], live: enabled, courses: enabled, alerts: enabled,
+  const desk = { role, practiceRole, name: 'Practice', teams: [], live: enabled, courses: enabled, alerts: enabled,
     liveReason: 'Map disabled', alertReason: 'Inbox disabled' };
   const ui = {
     ...react, ...require('react/jsx-runtime'),
     useState: value => [value === undefined ? desk : value, () => {}],
     useSearchParams: () => new URLSearchParams(query),
     default: 'a', href: path => path, AlertProvider: ({children}) => children,
+    LeadPractice: ({role, checks}) => role + (checks ? ' practice checks' : ' practice map'),
+    LocationPrompt: () => 'GPS prompt',
     TrackingDesk: () => 'Map panel', AlertCenter: () => 'Inbox panel', Courses: () => 'Course panel',
     AlertIndicator: () => 'Siren', Button: 'button',
   };
@@ -51,3 +53,13 @@ for (const role of ['supervisor','zone_captain']) {
     }
   });
 }
+
+test('practice opens the selected panel without mounting live tracking or GPS prompts', () => {
+  for (const [role, practice] of [['zone_captain','captain'], ['supervisor','supervisor']]) {
+    for (const tab of ['map','checks']) {
+      const page = render('tab=' + tab, role, false, practice);
+      assert.ok(page.includes(practice + ' practice ' + tab));
+      assert.doesNotMatch(page, /Map disabled|Map panel|GPS prompt/);
+    }
+  }
+});

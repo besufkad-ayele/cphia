@@ -77,17 +77,21 @@ test('Leadership login, roster, role gates and revocation use fresh assignments 
     assert.deepEqual(board.captains, {}, 'captains never receive the captain list');
     assert.equal(board.submit, false);
     assert.equal(board.live, false);
+    assert.equal(board.practiceRole, null);
     assert.match(board.alertReason, /access/);
     admin.permissions.push('floor.view', 'alerts.view', 'courses.monitor');
     const sample = await (await GET(read())).json();
     assert.equal(sample.alerts, false);
     assert.equal(sample.live, false);
-    assert.match(sample.liveReason, /off/);
+    assert.equal(sample.practiceRole, process.env.NODE_ENV === 'development' ? 'captain' : null);
+    if (sample.practiceRole) assert.equal(sample.liveReason, null);
+    else assert.match(sample.liveReason, /off/);
     assert.match(sample.alertReason, /off/);
     process.env.TRACKING_MODE = 'live';
     const enabled = await (await GET(read())).json();
     assert.ok(enabled.live && enabled.alerts && enabled.courses);
     assert.equal(enabled.liveReason, null);
+    assert.equal(enabled.practiceRole, null);
     assert.equal(enabled.alertReason, null);
     process.env.ALERT_CENTER = 'off';
     assert.equal((await (await GET(read())).json()).alerts, false);
@@ -101,6 +105,11 @@ test('Leadership login, roster, role gates and revocation use fresh assignments 
     assert.equal((await GET(read())).status, 401);
     assigned = true;
     cookie = await signIn();
+    process.env.TRACKING_MODE = 'sample';
+    const practice = await (await GET(read())).json();
+    assert.equal(practice.practiceRole, process.env.NODE_ENV === 'development' ? 'supervisor' : null);
+    assert.equal(practice.live, false);
+    process.env.TRACKING_MODE = 'live';
     const supervisor = await (await GET(read())).json();
     assert.ok(supervisor.alerts && supervisor.courses && supervisor.live);
     assert.deepEqual(supervisor.captains[team], [
