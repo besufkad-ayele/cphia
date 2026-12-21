@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ClipboardList, IdCard, Settings2 } from 'lucide-react';
@@ -407,6 +407,7 @@ function AttendanceDesk() {
   const [shiftId, setShiftId] = useState(searchParams.get('shiftId') || '');
   const [rows, setRows] = useState<Row[]>([]);
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const loadSeq = useRef(0);
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<SheetTab>('waiting');
   const [statusFilter, setStatusFilter] = useState<AttendanceStatus | 'all'>('all');
@@ -472,6 +473,8 @@ function AttendanceDesk() {
   );
 
   async function loadShift(nextShiftId: string, nextBlockId = blockId, retried = false) {
+    // switching shift starts a second load; only the newest one may fill the page
+    const seq = ++loadSeq.current;
     const params = new URLSearchParams();
     if (nextShiftId) params.set('shiftId', nextShiftId);
     let payload: {
@@ -499,6 +502,7 @@ function AttendanceDesk() {
       throw err;
     }
 
+    if (seq !== loadSeq.current) return;
     const nextShifts = payload.shifts ?? [];
     const nextBlocks = payload.blocks ?? [];
     setAllShifts(nextShifts);
