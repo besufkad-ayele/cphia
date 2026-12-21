@@ -1,11 +1,12 @@
-/* COP 32 Admin app — installability, offline screen and a light asset cache */
-const CACHE = 'cphia-admin-v5';
+/* COP 32 Admin and COP 32 Leads apps — installability, offline screens and a light asset cache */
+const CACHE = 'cphia-admin-v6';
 // Shown instead of the browser's error page when the app is opened without a connection.
 const OFFLINE = '/offline/admin.html';
+const OFFLINE_LEADS = '/offline/leads.html';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.add(OFFLINE)).catch(() => {}).then(() => self.skipWaiting()),
+    caches.open(CACHE).then((cache) => cache.addAll([OFFLINE, OFFLINE_LEADS])).catch(() => {}).then(() => self.skipWaiting()),
   );
 });
 
@@ -24,7 +25,8 @@ self.addEventListener('fetch', (event) => {
   // there is no connection does the app show its own offline screen.
   if (request.mode === 'navigate' && request.method === 'GET' && url.origin === self.location.origin &&
       (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname === '/leadership')) {
-    event.respondWith(fetch(request).catch(async () => (await caches.match(OFFLINE)) || Response.error()));
+    const page = url.pathname === '/leadership' ? OFFLINE_LEADS : OFFLINE;
+    event.respondWith(fetch(request).catch(async () => (await caches.match(page)) || Response.error()));
     return;
   }
   // Only public build assets belong in a device-wide cache. Pages and

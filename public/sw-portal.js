@@ -1,5 +1,5 @@
 /* COP 32 Volunteer app — installability, offline screen and a light asset cache */
-const CACHE = 'cphia-portal-v5';
+const CACHE = 'cphia-portal-v6';
 // Shown instead of the browser's error page when the app is opened without a connection.
 const OFFLINE = '/offline/volunteer.html';
 

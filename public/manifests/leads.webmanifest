@@ -1,0 +1,67 @@
+{
+  "id": "/leadership",
+  "name": "COP 32 Leads",
+  "short_name": "COP 32 Leads",
+  "description": "COP 32 app for supervisors and zone captains: your team, live map, alerts, messages and courses.",
+  "start_url": "/leadership",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#c8a24a",
+  "theme_color": "#c8a24a",
+  "icons": [
+    {
+      "src": "/app-icons/leads-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app-icons/leads-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app-icons/leads-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "My team",
+      "url": "/leadership",
+      "icons": [
+        {
+          "src": "/app-icons/leads-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Live map",
+      "url": "/leadership?tab=map",
+      "icons": [
+        {
+          "src": "/app-icons/leads-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Alerts",
+      "url": "/leadership?view=alerts",
+      "icons": [
+        {
+          "src": "/app-icons/leads-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

@@ -4,18 +4,18 @@ import { appMetadata, appViewport } from '@/app/lib/pwa-metadata';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 
-// Captains and supervisors use the COP 32 Admin app: same name, icon and offline screen.
+// Captains and supervisors have their own app, COP 32 Leads (gold icon).
 export const metadata: Metadata = {
-  title: 'COP 32 Admin · My team',
-  ...appMetadata('admin'),
+  title: 'COP 32 Leads · My team',
+  ...appMetadata('leads'),
 };
 
-export const viewport: Viewport = appViewport('admin');
+export const viewport: Viewport = appViewport('leads');
 
 export default function LeadershipLayout({ children }: { children: ReactNode }) {
   return (
-    <InstallProvider app="admin">
-      <InstallGate app="admin">{children}</InstallGate>
+    <InstallProvider app="leads">
+      <InstallGate app="leads">{children}</InstallGate>
     </InstallProvider>
   );
 }
