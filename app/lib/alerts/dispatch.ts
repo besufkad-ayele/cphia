@@ -96,7 +96,7 @@ export async function dispatchAlerts() {
             id: 'incident:' + i.id + ':' + i.status + ':' + i.cycle + ':' + person,
             text: 'A new update needs your attention. Open the Alert Center.',
           },
-          '/admin/alerts',
+          isTeamScopedLead(session) ? '/leadership?view=alerts' : '/admin/alerts',
         );
       }
     }

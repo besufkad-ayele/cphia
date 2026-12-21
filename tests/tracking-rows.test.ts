@@ -1,4 +1,4 @@
-// Row-level tracking commits (migration 043) on an in-memory Postgres. No network, no .env.local.
+// Row-level tracking commits (migration 050) on an in-memory Postgres. No network, no .env.local.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -123,7 +123,7 @@ test('readings from different people never collide; the same row is never lost',
   }
 });
 
-test('without migration 043 the store falls back to the original whole-board commits', { skip }, async () => {
+test('without migration 050 the store falls back to the original whole-board commits', { skip }, async () => {
   const original = global.fetch;
   const { sql, calls, withTracking } = await setup(true);
   try {

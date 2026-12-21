@@ -30,7 +30,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { CphiaLoader } from '@/components/brand/cphia-loader';
+import { BrandLoader } from '@/components/brand/brand-loader';
 import { href } from '@/lib/app-href';
 import { cn } from '@/lib/utils';
 
@@ -132,7 +132,7 @@ function PersonRowActions({
   onOpenDetails: () => void;
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-1.5">
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
       <Button
         type="button"
         size="sm"
@@ -437,6 +437,7 @@ function AttendanceDesk() {
     ? session.role === 'super_admin' && hasCapability(session, 'attendance.default')
     : false;
   const canReports = session ? hasCapability(session, 'attendance.reports') : false;
+  const canRate = session ? hasCapability(session, 'attendance.mark') : false;
   const canViewVolunteerLink = session ? volunteerAccess(session) !== 'none' : false;
   const isSuperAdmin = session?.role === 'super_admin';
   const hasSheetActions = canSeed || canSubmit || canVerify || canReopen || canSetDefault;
@@ -469,10 +470,10 @@ function AttendanceDesk() {
     [allShifts],
   );
 
-  async function loadShift(nextShiftId: string, nextBlockId = blockId) {
+  async function loadShift(nextShiftId: string, nextBlockId = blockId, retried = false) {
     const params = new URLSearchParams();
     if (nextShiftId) params.set('shiftId', nextShiftId);
-    const payload = await adminFetch<{
+    let payload: {
       shifts: Shift[];
       blocks: Block[];
       rows: Row[];
@@ -482,7 +483,20 @@ function AttendanceDesk() {
       defaultBlockId?: string | null;
       lastPresentByPerson?: Record<string, string>;
       leadAccess?: { scoped: boolean; canMark: boolean; canSubmit: boolean };
-    }>(`/api/admin/attendance?${params}`);
+    };
+    try {
+      payload = await adminFetch(`/api/admin/attendance?${params}`);
+    } catch (err) {
+      if (nextShiftId && !retried) {
+        writeStoredShiftId('');
+        writeStoredBlockId('');
+        setShiftId('');
+        setBlockId('');
+        syncShiftInUrl('', '');
+        return loadShift('', '', true);
+      }
+      throw err;
+    }
 
     const nextShifts = payload.shifts ?? [];
     const nextBlocks = payload.blocks ?? [];
@@ -845,11 +859,18 @@ function AttendanceDesk() {
           title="Attendance"
           description="Select statuses for people on this shift, then Submit attendance once. Waiting stays on absents until you submit. Reports and export use verified sheets only."
         />
-        {canReports ? (
-          <Link href={href('/admin/attendance/reports')} className={cn(buttonVariants({ variant: 'outline' }), 'h-11 shrink-0')}>
-            Reports & export
-          </Link>
-        ) : null}
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {canRate ? (
+            <Link href={href('/admin/attendance/evaluation')} className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}>
+              Daily evaluation
+            </Link>
+          ) : null}
+          {canReports ? (
+            <Link href={href('/admin/attendance/reports')} className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}>
+              Reports & export
+            </Link>
+          ) : null}
+        </div>
       </div>
       <Banner message={error} />
 
@@ -861,7 +882,7 @@ function AttendanceDesk() {
                 1 · Bulk sheet
               </label>
               <select
-                className={cn(controlClass, 'mt-1 h-11 border-white/15 bg-black/40')}
+                className={cn(controlClass, 'mt-1 h-11 w-full min-w-0 truncate border-white/15 bg-black/40 pr-8')}
                 value={blockId}
                 onChange={(event) => selectBlock(event.target.value)}
                 disabled={allBlocks.length === 0 && !hasUngrouped}
@@ -891,7 +912,7 @@ function AttendanceDesk() {
                 {attendanceOnly ? '2 · Open floor shift' : '2 · Specific shift'}
               </label>
               <select
-                className={cn(controlClass, 'mt-1 h-11 border-white/15 bg-black/40')}
+                className={cn(controlClass, 'mt-1 h-11 w-full min-w-0 truncate border-white/15 bg-black/40 pr-8')}
                 value={shiftId}
                 onChange={(event) => selectShift(event.target.value)}
                 disabled={shifts.length === 0}
@@ -1111,7 +1132,7 @@ function AttendanceDesk() {
                     <div
                       key={person.id}
                       className={cn(
-                        'grid gap-2 rounded-2xl border px-3 py-3',
+                        'grid min-w-0 gap-2 overflow-hidden rounded-2xl border px-3 py-3',
                         alreadyPresent
                           ? 'border-emerald-500/40 bg-emerald-500/10'
                           : isLate
@@ -1121,8 +1142,8 @@ function AttendanceDesk() {
                               : 'border-[#e7c15a]/30 bg-[#e7c15a]/5',
                       )}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="truncate text-sm text-white">{formatVolunteerName(person)}</p>
                             {alreadyPresent ? <PresentBadge checkedInAt={checkIn} /> : null}
@@ -1185,7 +1206,7 @@ function AttendanceDesk() {
                 <p className="text-xs uppercase tracking-wide text-zinc-500">
                   {tab === 'waiting' ? 'Still absent' : 'Present · late · excused'}
                 </p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
                   {visibleRows.map((row) => {
                     const person = one(row.registrations);
                     const selectedPerson = Boolean(person && identityId === person.id);
@@ -1201,7 +1222,7 @@ function AttendanceDesk() {
                       <div
                         key={row.id}
                         className={cn(
-                          'grid gap-2 rounded-2xl border px-3 py-3',
+                          'grid min-w-0 gap-2 overflow-hidden rounded-2xl border px-3 py-3',
                           alreadyPresent
                             ? 'border-emerald-500/40 bg-emerald-500/10'
                             : isLate
@@ -1211,8 +1232,8 @@ function AttendanceDesk() {
                                 : 'border-white/10 bg-black/25',
                         )}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <p className="truncate text-sm font-medium text-white">{person ? formatVolunteerName(person) : 'Volunteer'}</p>
                               {alreadyPresent ? <PresentBadge checkedInAt={checkIn} /> : null}
@@ -1351,7 +1372,7 @@ function AttendanceDesk() {
 
 export default function AttendancePage() {
   return (
-    <Suspense fallback={<CphiaLoader fullscreen size="lg" label="Loading attendance" />}>
+    <Suspense fallback={<BrandLoader fullscreen size="lg" label="Loading attendance" />}>
       <AttendanceDesk />
     </Suspense>
   );

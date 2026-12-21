@@ -96,5 +96,5 @@ test('A supervisor who opted in is pushed when an unanswered alert reaches them'
     scope: [{ team_id: team.id, registration_id: 'vol-1', admin_id: 'sup-1' }],
   });
   await dispatch.dispatchAlerts();
-  assert.deepEqual(sent.map((t) => [t.person, t.path]), [['a:sup-1', '/admin/alerts']]);
+  assert.deepEqual(sent.map((t) => [t.person, t.path]), [['a:sup-1', '/leadership?view=alerts']]);
 });

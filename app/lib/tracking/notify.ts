@@ -73,15 +73,15 @@ export function notices(rows: Row[], now: number, allowed?: Set<string>) {
 }
 export async function deliver(
   task: ReturnType<typeof notices>[number],
-  destination?: '/admin/alerts' | '/portal/alerts' | '/portal' | '/leadership' | '/leadership?view=messages' | '/leadership?tab=map' | '/admin/floor?tab=map',
+  destination?: '/leadership?view=alerts' | '/leadership?tab=checks' | '/admin/alerts' | '/portal/alerts' | '/portal' | '/leadership' | '/leadership?view=messages' | '/leadership?tab=map' | '/admin/floor?tab=map',
 ) {
   const env = process.env,
-    path = destination ?? (task.person.startsWith('a:') ? '/admin/floor?tab=checks' : '/portal');
+    path = destination ?? (task.person.startsWith('a:') ? '/leadership?tab=checks' : '/portal');
   const scope = { view: 'device' as const, key: task.person, sent: ['tg' + task.id, 'push' + task.id] };
   // Reserve delivery before contacting providers. A retried transaction never sends twice.
   const { tm, sub } = await withTracking(scope, (store) => {
     // Incident notices need an explicit opt-in. Other destinations follow the linked channels.
-    const allowed = destination !== '/admin/alerts' || !!store.get('incident-opt-in', task.person);
+    const allowed = (destination !== '/admin/alerts' && destination !== '/leadership?view=alerts') || !!store.get('incident-opt-in', task.person);
     const tm =
       allowed &&
       env.TRACKING_BOT_TOKEN &&

@@ -7,13 +7,13 @@ import { installNeed, type InstallNeed } from './install-rules';
 
 const look = {
   portal: {
-    name: 'CPHIA Volunteer',
+    name: 'COP 32 Volunteer',
     color: '#186059',
     why: 'Location checks, alerts and shift reminders work only in the app.',
     glyph: <><path d="M20 22l30 58 30-58" stroke="#ffffff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" fill="none" /><circle cx="50" cy="30" r="8" fill="#f2a93b" /></>,
   },
   admin: {
-    name: 'CPHIA Admin',
+    name: 'COP 32 Admin',
     color: '#111827',
     why: 'The live map, alerts and your team screens work only in the app.',
     glyph: <><path d="M20 80l30-58 30 58" stroke="#ffffff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" fill="none" /><circle cx="50" cy="62" r="8" fill="#f2a93b" /></>,
@@ -135,7 +135,7 @@ export function InstallGate({ app, children }: { app: PwaApp; children: ReactNod
                     className="min-h-12 w-full rounded-full px-6 text-lg font-semibold" style={button}
                     onClick={() => void install().then((r) => setDone(r.ok))}
                   >
-                    Install {name}
+                    {app === 'admin' ? 'Install Admin app' : 'Install Volunteer app'}
                   </button>
                 ) : (
                   <ol className="grid w-full gap-3">

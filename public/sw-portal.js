@@ -1,5 +1,5 @@
-/* CPHIA Volunteer app — installability, offline screen and a light asset cache */
-const CACHE = 'cphia-portal-v4';
+/* COP 32 Volunteer app — installability, offline screen and a light asset cache */
+const CACHE = 'cphia-portal-v5';
 // Shown instead of the browser's error page when the app is opened without a connection.
 const OFFLINE = '/offline/volunteer.html';
 
@@ -51,15 +51,23 @@ self.addEventListener('fetch', (event) => {
   })());
 });
 
+const destinations = new Set([
+  '/portal/courses',
+  '/portal/alerts',
+]);
 self.addEventListener('push', event => {
   if (!event.data) return;
   const notice = event.data.json();
-  event.waitUntil(self.registration.showNotification(notice.course ? 'CPHIA · Courses' : 'CPHIA · Location checks', {
-    body: notice.text, data: notice.path, tag: notice.course ? 'course-reminder' : 'location-check'
+  const path = destinations.has(notice.path) ? notice.path : '/portal';
+  const alert = path.endsWith('/alerts') || path.endsWith('view=alerts');
+  const message = path.endsWith('view=messages');
+  const title = alert ? 'Alert Center' : message ? 'Messages' : notice.course ? 'Courses' : 'Location checks';
+  event.waitUntil(self.registration.showNotification('COP 32 · ' + title, {
+    body: notice.text, data: path, tag: alert ? 'incident' : message ? 'messages' : notice.course ? 'course-reminder' : 'location-check'
   }));
 });
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const path = event.notification.data === '/portal/courses' ? '/portal/courses' : event.notification.data === '/admin/floor' ? '/admin/floor' : '/portal';
-  event.waitUntil(self.clients.openWindow(path));
+  const path = event.notification.data;
+  event.waitUntil(self.clients.openWindow(destinations.has(path) ? path : '/portal'));
 });

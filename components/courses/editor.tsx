@@ -11,7 +11,7 @@ import {
   MapPin,
   Settings2,
 } from 'lucide-react';
-import { mediaTypes, curriculum } from '@/app/lib/courses/model';
+import { mediaTypes, curriculum, youtubeId } from '@/app/lib/courses/model';
 import type { Course, Curriculum, Lesson, Workspace } from '@/app/lib/courses/model';
 import type { Send } from './courses';
 
@@ -377,8 +377,8 @@ export function Editor({
             <p>
               {video
                 ? practice
-                  ? 'Practice mode supports direct HTTPS video links. Uploads are available in live courses.'
-                  : 'Upload an MP4 or WebM file, or paste a direct HTTPS video link.'
+                  ? 'Practice mode supports YouTube and direct HTTPS video links. Uploads are available in live courses.'
+                  : 'Upload an MP4 or WebM file, or paste a YouTube or direct HTTPS video link.'
                 : 'Add text, rules, PDFs, images, audio or links. Arrange the full course under Overview.'}
             </p>
             {c.lessons.map(
@@ -462,7 +462,7 @@ export function Editor({
                     )}
                     {!['Text', 'Rules'].includes(l.kind) && (
                       <label>
-                        {l.kind} URL · direct HTTPS link
+                        {l.kind} URL · {l.kind === 'Video' ? 'YouTube or direct HTTPS link' : 'direct HTTPS link'}
                         <input
                           type="url"
                           placeholder="https://"
@@ -471,7 +471,10 @@ export function Editor({
                         />
                       </label>
                     )}
-                    {l.kind === 'Video' && (
+                    {l.kind === 'Video' && !l.file && youtubeId(l.url) && (
+                      <p>Plays in YouTube's player. Viewing can't be tracked, so volunteers finish it with Mark lesson complete.</p>
+                    )}
+                    {l.kind === 'Video' && !(!l.file && youtubeId(l.url)) && (
                       <div className="pair">
                         <label>
                           Required viewing (%)

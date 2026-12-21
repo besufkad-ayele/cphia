@@ -2,11 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Volunteer for Ethiopia, with U-Report Volunteers, over the Addis Ababa skyline';
+export const alt = 'Volunteer for Ethiopia, with Ethiopia Volunteers, over the Addis Ababa skyline';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
-const KICKER = 'U-Report Volunteers';
+const KICKER = 'Ethiopia Volunteers';
 const TITLE = 'Volunteer for Ethiopia.';
 const LINE = 'Given freely. Done together. For the country.';
 
@@ -65,7 +65,7 @@ export default async function OpengraphImage() {
         >
           <div style={{ fontSize: 30, fontWeight: 500 }}>{KICKER}</div>
           <div style={{ display: 'flex', marginTop: 14, fontSize: 108, fontWeight: 700, lineHeight: 1, letterSpacing: -3 }}>
-            Volunteer for&nbsp;<span style={{ color: '#F5C518' }}>Ethiopia</span>.
+            Volunteer for&nbsp;<span style={{ color: '#c8a24a' }}>Ethiopia</span>.
           </div>
           <div style={{ marginTop: 22, fontSize: 32, fontWeight: 500, color: '#d4e6e2' }}>{LINE}</div>
         </div>

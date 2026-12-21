@@ -117,8 +117,8 @@
     border: 1px solid #bbb;
   }
   .incident-report .chart-bar {
-    border: 1px solid #235e52 !important;
-    background: #54b8a4 !important;
+    border: 1px solid #235e38 !important;
+    background: #54b879 !important;
     print-color-adjust: exact;
   }
   .incident-report .print\:hidden {
@@ -128,19 +128,19 @@
 
 @media screen {
   .alert-center {
-    --alert-ink: #9be1d4;
-    --alert-tint: #1d3537;
-    --alert-edge: #345254;
+    --alert-ink: #9be1b6;
+    --alert-tint: #1d372e;
+    --alert-edge: #345448;
     --alert-muted: #b5c2ca;
     --alert-line: #ffffff1c;
     container-type: inline-size;
   }
   html:not([data-workspace-theme='dark']) .alert-center {
-    --alert-ink: #275f5c;
-    --alert-tint: #dfeeed;
-    --alert-edge: #b4d3cf;
-    --alert-muted: #476269;
-    --alert-line: #d2e2e2;
+    --alert-ink: #275f44;
+    --alert-tint: #dfeee6;
+    --alert-edge: #b4d3c2;
+    --alert-muted: #476961;
+    --alert-line: #d2e2db;
   }
   .alert-heading,
   .alert-row,
@@ -298,14 +298,14 @@
     font-weight: 700;
   }
   .alert-center .alert-primary {
-    background: #25685f;
-    color: #f6fcfc;
+    background: #256842;
+    color: #f6fcf9;
     min-height: 46px;
     padding-inline: 1.25rem;
     width: fit-content;
   }
   .alert-center .alert-primary:hover {
-    background: #1c574f;
+    background: #1c5735;
   }
   .alert-next button,
   .alert-more summary {
@@ -358,8 +358,14 @@
       flex: 1;
       min-width: 0;
     }
+    /* two by two, so labels like "With management" stay on whole words */
     .alert-stats {
-      gap: 0.3rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem 0.3rem;
+    }
+    .alert-stats div:nth-child(3) {
+      padding-left: 0;
+      border-left: 0;
     }
     .alert-stats dt {
       font-size: 0.75rem;

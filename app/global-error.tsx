@@ -22,10 +22,10 @@ export default function GlobalError({
   return (
     <html lang="en">
       <body>
-        <title>Something went wrong · CPHIA Volunteer Registration</title>
+        <title>Something went wrong · Ethiopia Volunteers</title>
         <StatusScreen
           code="Application error"
-          title="CPHIA registration hit a problem"
+          title="Something went wrong."
           description="The site could not finish loading. Try again. Your registration draft stays in this browser if you already started the form."
           note={digest ? `Reference ${digest}` : undefined}
         >

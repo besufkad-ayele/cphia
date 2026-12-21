@@ -44,16 +44,16 @@ export async function downloadIdAsImage(
     if (!context) throw new Error('NO_CONTEXT');
 
     const gradient = context.createLinearGradient(0, 0, width, height);
-    gradient.addColorStop(0, '#0A3F3A');
-    gradient.addColorStop(1, '#186059');
+    gradient.addColorStop(0, '#0A3F23');
+    gradient.addColorStop(1, '#18603a');
     context.fillStyle = gradient;
     context.fillRect(0, 0, width, height);
-    context.fillStyle = '#F5C518';
+    context.fillStyle = '#c8a24a';
     context.fillRect(0, 0, 18, height);
 
     context.fillStyle = '#ffffff';
     context.font = 'bold 22px Arial';
-    context.fillText('CPHIA 2026  ·  FACILITY VOLUNTEER ID', 56, 58);
+    context.fillText('ETHIOPIA VOLUNTEERS  ·  CPHIA 2026 VOLUNTEER ID', 56, 58);
 
     if (photoUrl) {
       try {
@@ -75,11 +75,11 @@ export async function downloadIdAsImage(
     context.fillStyle = '#ffffff';
     context.font = 'bold 42px Arial';
     context.fillText(badge.name || 'Volunteer', 310, 140);
-    context.fillStyle = '#d9f4ef';
+    context.fillStyle = '#d9f4e3';
     context.font = '24px Arial';
     if (badge.amharicName) context.fillText(badge.amharicName, 310, 178);
 
-    context.fillStyle = '#F5C518';
+    context.fillStyle = '#c8a24a';
     context.font = 'bold 36px Arial';
     context.fillText(badge.registrationId, 310, 230);
 
@@ -87,7 +87,7 @@ export async function downloadIdAsImage(
     context.font = '22px Arial';
     const summary = [badge.sector, badge.sex, badge.age ? `${badge.age} yrs` : ''].filter(Boolean).join('  ·  ');
     context.fillText(summary, 310, 272);
-    context.fillStyle = '#d9f4ef';
+    context.fillStyle = '#d9f4e3';
     context.fillText(badge.profession || '', 310, 308);
 
     const lines = [
@@ -102,7 +102,7 @@ export async function downloadIdAsImage(
       context.fillText(line, 310, 360 + index * 32, 820);
     });
 
-    context.fillStyle = '#F5C518';
+    context.fillStyle = '#c8a24a';
     context.font = '18px Arial';
     context.fillText('Keep this ID for check-in and training days.', 56, height - 28);
 

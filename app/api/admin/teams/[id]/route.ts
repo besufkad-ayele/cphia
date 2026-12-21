@@ -1,6 +1,6 @@
 import { readAll } from '@/app/lib/supabase/read-all';
 type TeamMemberRow = {
-  id?: string; role: string; assignment_role?: string | null; registration_id?: string;
+  id?: string; role: string; assignment_role?: string | null; registration_id: string;
   registrations: Record<string, unknown> | Record<string, unknown>[] | null;
 };
 import { hasCapability } from '@/app/lib/admin/permissions';
@@ -79,9 +79,22 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const isScoped = isTeamScopedLead(gate.session);
     const isSuperAdmin = gate.session.role === 'super_admin';
 
+    let allowedRegistrationIds: Set<string> | null = null;
+    if (isScoped) {
+      const { data: scopedRows, error: scopedError } = await readAll<{ registration_id: string }>((from, to) => supabase
+        .from('leadership_scope')
+        .select('registration_id')
+        .eq('admin_id', gate.session.id)
+        .eq('team_id', id).order('registration_id').range(from, to));
+      if (scopedError) return dbError(scopedError as never);
+      allowedRegistrationIds = new Set((scopedRows ?? []).map((row) => row.registration_id));
+    }
+
     return NextResponse.json({
       team,
-      members: (members.data ?? []).map((row) => {
+      members: (members.data ?? [])
+        .filter((row) => !allowedRegistrationIds || allowedRegistrationIds.has(row.registration_id))
+        .map((row) => {
         const person = Array.isArray(row.registrations) ? row.registrations[0] : row.registrations;
         const assignmentRole = (row as { assignment_role?: string }).assignment_role || 'primary';
         if (!person) {

@@ -5,7 +5,7 @@ import { verifyAdminSession } from '@/app/lib/admin/session';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 // Supervisors manage only the spaces they supervise. Captain assignments apply at once;
-// everything else becomes a request that a super admin approves (migration 042).
+// everything else becomes a request that a super admin approves (migration 049).
 const reply = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 const uuid = z.string().uuid();
@@ -155,7 +155,7 @@ export async function GET(request: NextRequest) {
         role: l.role,
         name: (one(l.admins as never) as { full_name?: string } | null)?.full_name || 'Captain',
       })),
-      // Missing table means migration 042 is not applied yet: editing stays off, assignment works.
+      // Missing table means migration 049 is not applied yet: editing stays off, assignment works.
       requests: requests.error ? null : requests.data,
       captains: captains.data
         ? captains.data.filter((c) => !placed.has(c.id as string)).map((c) => ({ id: c.id, name: c.full_name || 'Captain' }))
@@ -258,6 +258,6 @@ export async function POST(request: NextRequest) {
     });
     return reply({ ok: true, message: 'Sent to an administrator for approval.' });
   } catch {
-    return reply({ message: 'Could not save. Check migration 042 is applied, then retry.' }, 503);
+    return reply({ message: 'Could not save. Check migration 049 is applied, then retry.' }, 503);
   }
 }

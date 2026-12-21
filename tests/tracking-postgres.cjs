@@ -11,10 +11,10 @@ exports.start = async function () {
   const history = readFileSync('supabase/migrations/036_tracking_history.sql','utf8');
   await db.exec(history);
   await db.exec(history);
-  const rows = readFileSync('supabase/migrations/043_tracking_row_commits.sql','utf8');
+  const rows = readFileSync('supabase/migrations/050_tracking_row_commits.sql','utf8');
   await db.exec(rows);
   await db.exec(rows);
-  const scale = readFileSync('supabase/migrations/044_tracking_scale.sql','utf8');
+  const scale = readFileSync('supabase/migrations/051_tracking_scale.sql','utf8');
   await db.exec(scale);
   await db.exec(scale);
   for (const role of ['anon', 'authenticated']) {

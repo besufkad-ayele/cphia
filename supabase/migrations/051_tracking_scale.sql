@@ -1,4 +1,4 @@
--- Live tracking for up to 10,000 volunteers at once. Builds on 043.
+-- Live tracking for up to 10,000 volunteers at once. Builds on 050.
 --
 -- 0. Volunteer and team reads go straight to their rows through indexes, and rows carry a
 --    version number, so a read no longer scans or hashes the whole table.
@@ -11,9 +11,9 @@
 -- 3. Saves no longer touch one shared row for the live update signal. Each save appends
 --    the teams it changed to tracking_signal; live screens reload only for their own teams.
 -- 4. tracking_load (the new read) adds a 'teams' view: captains and supervisors load only
---    their teams. tracking_read (043) is left unchanged for code from before this migration.
+--    their teams. tracking_read (050) is left unchanged for code from before this migration.
 --
--- tracking_snapshot/tracking_commit (035/036) and tracking_write (043) stay for code from
+-- tracking_snapshot/tracking_commit (035/036) and tracking_write (050) stay for code from
 -- before this migration. Do not run old and new application code side by side for long:
 -- the old functions do not see the new per-row locks.
 begin;

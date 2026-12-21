@@ -41,7 +41,13 @@ for (const role of ['supervisor','zone_captain']) {
       assert.ok(!locked.includes(panel) && !locked.includes('Siren'));
       const active = render(query, role, true);
       assert.ok(active.includes(panel) && active.includes('Siren'));
-      assert.equal(active.match(/aria-current="page"/g)?.length, 1);
+      const menus = active.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/g) ?? [];
+      assert.equal(menus.length, 2, 'sidebar and phone dock');
+      for (const menu of menus) {
+        assert.equal(menu.match(/aria-current="page"/g)?.length, 1);
+        const current = menu.match(/<a\b[^>]*aria-current="page"[^>]*>/)?.[0];
+        assert.ok(current?.includes('href="/leadership?' + query + '"'), current);
+      }
     }
   });
 }

@@ -87,7 +87,7 @@ export function SpaceEditor({ teamId, onChanged }: { teamId: string; onChanged: 
     <section className="mb-4 grid gap-4 rounded-2xl border border-white/10 p-4" aria-label="Manage space">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-lg font-semibold">Manage space</h3>
-        {!editing && <small className="text-zinc-400">Requests need migration 042</small>}
+        {!editing && <small className="text-zinc-400">Requests need migration 049</small>}
       </div>
 
       <details open>

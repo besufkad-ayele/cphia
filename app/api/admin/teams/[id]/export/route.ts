@@ -1,6 +1,7 @@
 import { readAll } from '@/app/lib/supabase/read-all';
 type TeamMemberRow = {
-  id?: string; role: string; assignment_role?: string | null; registration_id?: string;
+  captain_lead_id: string | null; cover_lead_id: string | null; cover_until: string | null;
+  id?: string; role: string; assignment_role?: string | null; registration_id: string;
   registrations: Record<string, unknown> | Record<string, unknown>[] | null;
 };
 import { NextResponse } from 'next/server';
@@ -52,7 +53,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         supabase
           .from('ops_team_members')
           .select(
-            'role, registrations(registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
+            'registration_id, role, captain_lead_id, cover_lead_id, cover_until, registrations(registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
           )
           .eq('team_id', id)
           .order('created_at', { ascending: true })
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           .range(from, to)),
       supabase
         .from('ops_team_leads')
-        .select('role, admins(full_name, email, role_key)')
+        .select('id, role, admins(full_name, email, role_key)')
         .eq('team_id', id)
         .order('created_at', { ascending: true }),
       adminIds.length
@@ -78,9 +79,26 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (shifts.error) return dbError(shifts.error);
 
     const adminById = new Map((admins.data ?? []).map((row) => [row.id, row]));
+    const leadNameById = new Map(
+      (leads.data ?? []).map((lead) => {
+        const admin = one(lead.admins as { full_name: string | null; email: string } | { full_name: string | null; email: string }[] | null);
+        return [lead.id, admin?.full_name || admin?.email || 'Captain'];
+      }),
+    );
+    const nowMs = Date.now();
+    if (scopedTeamIds) {
+      const scope = await readAll<{ registration_id: string }>((from, to) =>
+        supabase.from('leadership_scope').select('registration_id')
+          .eq('admin_id', gate.session.id).eq('team_id', id)
+          .order('registration_id').range(from, to));
+      if (scope.error) return dbError(scope.error as never);
+      const allowed = new Set(scope.data.map(row => row.registration_id));
+      members.data = members.data.filter(row => allowed.has(row.registration_id));
+    }
+    const unassignedCount = (members.data ?? []).filter((member) => !member.captain_lead_id && !(member.cover_lead_id && member.cover_until && Date.parse(member.cover_until) > nowMs)).length;
     const cohort = one(team.ops_cohorts as { name: string; code: string } | { name: string; code: string }[] | null);
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'CPHIA Volunteer Desk';
+    workbook.creator = 'Ethiopia Volunteers Desk';
     workbook.created = new Date();
 
     const summary = workbook.addWorksheet('Space');
@@ -109,6 +127,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           : '',
       ],
       ['Volunteers', String((members.data ?? []).length)],
+      ['Unassigned (no captain)', String(unassignedCount)],
       ['Zone leads', String((leads.data ?? []).length)],
       ['Ops shifts', String((shifts.data ?? []).length)],
     ]);
@@ -131,10 +150,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     const roster = workbook.addWorksheet('Volunteers');
     const rosterHeaders = isSuperAdmin
-      ? ['Registration ID', 'Name', 'Sector', 'Health subsectors', 'Role subsectors', 'Email', 'Phone', 'Status']
-      : ['Registration ID', 'Name', 'Sector', 'Health subsectors', 'Role subsectors', 'Status'];
+      ? ['Zone captain', 'Cover until', 'Registration ID', 'Name', 'Sector', 'Health subsectors', 'Role subsectors', 'Email', 'Phone', 'Status']
+      : ['Zone captain', 'Cover until', 'Registration ID', 'Name', 'Sector', 'Health subsectors', 'Role subsectors', 'Status'];
     roster.addRow(rosterHeaders);
-    for (const member of members.data ?? []) {
+    const sortedMembers = [...(members.data ?? [])].sort((a, b) => {
+      const aName = a.captain_lead_id ? (leadNameById.get(a.captain_lead_id) || 'ZZZ') : 'ZZZ Unassigned';
+      const bName = b.captain_lead_id ? (leadNameById.get(b.captain_lead_id) || 'ZZZ') : 'ZZZ Unassigned';
+      return aName.localeCompare(bName);
+    });
+    for (const member of sortedMembers) {
       const person = one(member.registrations as unknown as {
         registration_id: string;
         first_name: string;
@@ -159,7 +183,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         review_status?: string | null;
       }> | null);
       if (!person) continue;
+      const activeCover = member.cover_lead_id && member.cover_until && Date.parse(member.cover_until) > nowMs;
+      const captainLabel = activeCover
+        ? `${leadNameById.get(member.cover_lead_id!) || 'Cover captain'} (cover)`
+        : (member.captain_lead_id ? (leadNameById.get(member.captain_lead_id) || 'Former captain') : 'Unassigned');
+      const coverUntilLabel = activeCover && member.cover_until ? member.cover_until : '';
       const base = [
+        captainLabel,
+        coverUntilLabel,
         person.registration_id,
         formatVolunteerName(person),
         person.sector || '',

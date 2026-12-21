@@ -7,7 +7,7 @@ import { POST as addMembers, DELETE as removeMember } from '../teams/[id]/member
 import { POST as addLead, DELETE as removeLead } from '../teams/[id]/leads/route';
 import { PATCH as editTeam } from '../teams/[id]/route';
 
-// Super admins decide supervisor requests (migration 042). Approval runs the same admin
+// Super admins decide supervisor requests (migration 049). Approval runs the same admin
 // routes the Teams screen uses, as the approving admin, so every existing rule applies.
 const reply = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
     .eq('id', id)
     .eq('status', 'pending')
     .maybeSingle();
-  if (error) return reply({ message: 'Requests unavailable. Check migration 042.' }, 503);
+  if (error) return reply({ message: 'Requests unavailable. Check migration 049.' }, 503);
   if (!r) return reply({ message: 'This request was already decided.' }, 409);
   if (decision === 'approve') {
     const result = await apply(request, r as Request);

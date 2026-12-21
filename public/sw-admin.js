@@ -1,5 +1,5 @@
-/* CPHIA Admin app — installability, offline screen and a light asset cache */
-const CACHE = 'cphia-admin-v4';
+/* COP 32 Admin app — installability, offline screen and a light asset cache */
+const CACHE = 'cphia-admin-v5';
 // Shown instead of the browser's error page when the app is opened without a connection.
 const OFFLINE = '/offline/admin.html';
 
@@ -51,15 +51,31 @@ self.addEventListener('fetch', (event) => {
   })());
 });
 
+const destinations = new Set([
+  '/admin/alerts',
+  '/admin/courses',
+  '/admin/floor?tab=checks',
+  '/admin/floor?tab=map',
+  '/leadership',
+  '/leadership?tab=map',
+  '/leadership?tab=checks',
+  '/leadership?view=alerts',
+  '/leadership?view=messages',
+  '/leadership?view=courses',
+]);
 self.addEventListener('push', event => {
   if (!event.data) return;
   const notice = event.data.json();
-  event.waitUntil(self.registration.showNotification(notice.path === '/admin/alerts' ? 'CPHIA · Alert Center' : notice.course ? 'CPHIA · Courses' : 'CPHIA · Location checks', {
-    body: notice.text, data: notice.path, tag: notice.path === '/admin/alerts' ? 'incident' : notice.course ? 'course-reminder' : 'location-check'
+  const path = destinations.has(notice.path) ? notice.path : '/admin/floor';
+  const alert = path.endsWith('/alerts') || path.endsWith('view=alerts');
+  const message = path.endsWith('view=messages');
+  const title = alert ? 'Alert Center' : message ? 'Messages' : notice.course ? 'Courses' : 'Location checks';
+  event.waitUntil(self.registration.showNotification('COP 32 · ' + title, {
+    body: notice.text, data: path, tag: alert ? 'incident' : message ? 'messages' : notice.course ? 'course-reminder' : 'location-check'
   }));
 });
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const path = event.notification.data === '/admin/alerts' ? '/admin/alerts' : event.notification.data === '/admin/courses' ? '/admin/courses' : event.notification.data === '/admin/floor?tab=checks' ? '/admin/floor?tab=checks' : '/admin/floor';
-  event.waitUntil(self.clients.openWindow(path));
+  const path = event.notification.data;
+  event.waitUntil(self.clients.openWindow(destinations.has(path) ? path : '/admin/floor'));
 });

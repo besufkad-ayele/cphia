@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
 
     // Emails go out after the reply, so a large event does not hold the page open.
     if (channel === 'email' && rows.length) {
-      const title = subject || 'CPHIA volunteer notice';
+      const title = subject || 'Ethiopia Volunteers notice';
       after(() =>
         deliverBroadcast(
           broadcast.id,

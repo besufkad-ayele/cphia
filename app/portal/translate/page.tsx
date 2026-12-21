@@ -16,17 +16,41 @@ type Recognition = {
   lang: string;
   interimResults: boolean;
   continuous: boolean;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onresult: ((e: { results: ArrayLike<{ isFinal?: boolean; 0: { transcript: string } }> }) => void) | null;
   onend: (() => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   start: () => void;
   stop: () => void;
+  abort?: () => void;
 };
 type RecognitionCtor = new () => Recognition;
 
 function recognitionCtor(): RecognitionCtor | null {
   const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+function speechErrorMessage(code: string, languageName: string): string | null {
+  switch (code) {
+    case 'aborted':
+      return null;
+    case 'no-speech':
+      return 'No speech detected. Tap the mic and speak clearly.';
+    case 'not-allowed':
+      return window.isSecureContext
+        ? 'Microphone access was blocked. Allow microphone permission in your browser settings and try again.'
+        : 'Voice input requires HTTPS (or localhost).';
+    case 'service-not-allowed':
+      return 'Speech recognition is disabled in this browser. On Safari enable Dictation in system settings; on Brave or Arc try Chrome or Edge.';
+    case 'network':
+      return 'Could not reach the browser speech service. Check your connection, or try Chrome/Edge (Brave and some browsers block it).';
+    case 'audio-capture':
+      return 'No working microphone was found. Check that a mic is connected and not in use by another app.';
+    case 'language-not-supported':
+      return `Your browser does not support voice input for ${languageName}. Type instead.`;
+    default:
+      return `Voice input failed (${code || 'unknown'}). Try again or type instead.`;
+  }
 }
 
 const byCode = (code: string) => LANGUAGES.find((l) => l.code === code) as Language;
@@ -42,6 +66,7 @@ export default function PortalTranslatePage() {
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [canListen, setCanListen] = useState(false);
+  const [isSecure, setIsSecure] = useState(true);
   const recognition = useRef<Recognition | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
@@ -49,12 +74,40 @@ export default function PortalTranslatePage() {
   const from = byCode(speaker === 'you' ? yourLang : guestLang);
   const to = byCode(speaker === 'you' ? guestLang : yourLang);
 
+  function stopListening(discard = false) {
+    const rec = recognition.current;
+    if (!rec) {
+      setListening(false);
+      return;
+    }
+    if (discard) {
+      recognition.current = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      setListening(false);
+      try {
+        (rec.abort ?? rec.stop).call(rec);
+      } catch {
+        // Already stopped.
+      }
+      return;
+    }
+    try {
+      rec.stop();
+    } catch {
+      recognition.current = null;
+      setListening(false);
+    }
+  }
+
   useEffect(() => {
+    setIsSecure(window.isSecureContext);
     setCanListen(Boolean(recognitionCtor()));
     fetch('/api/portal/me').then((r) => {
       if (r.status === 401) router.replace(href('/portal/login'));
     });
-    return () => recognition.current?.stop();
+    return () => stopListening(true);
   }, [router]);
 
   useEffect(() => {
@@ -65,7 +118,7 @@ export default function PortalTranslatePage() {
     event?.preventDefault();
     const text = draft.trim();
     if (!text || busy) return;
-    recognition.current?.stop();
+    stopListening(true);
     setBusy(true);
     setError(null);
     try {
@@ -103,32 +156,66 @@ export default function PortalTranslatePage() {
 
   function toggleListening() {
     if (listening) {
-      recognition.current?.stop();
+      stopListening(false);
+      return;
+    }
+    if (!window.isSecureContext) {
+      setIsSecure(false);
+      setError('Voice input requires HTTPS (or localhost).');
       return;
     }
     const Ctor = recognitionCtor();
     if (!Ctor || !from.speech) return;
+    stopListening(true);
     const rec = new Ctor();
+    const spokenLangName = from.name;
     rec.lang = from.speech;
     rec.interimResults = true;
     rec.continuous = false;
     const before = draft ? draft.trimEnd() + ' ' : '';
     rec.onresult = (e) => {
+      if (recognition.current !== rec) return;
       const heard = Array.from(e.results, (r) => r[0].transcript).join('');
       setDraft(before + heard);
     };
     rec.onerror = (e) => {
-      if (e.error !== 'aborted' && e.error !== 'no-speech') setError('Could not hear that. Check the microphone permission and try again.');
+      if (recognition.current !== rec) return;
+      const message = speechErrorMessage(e.error, spokenLangName);
+      if (message) setError(message);
+      if (e.error !== 'no-speech') {
+        recognition.current = null;
+        rec.onresult = null;
+        rec.onerror = null;
+        rec.onend = null;
+        setListening(false);
+      }
     };
-    rec.onend = () => setListening(false);
+    rec.onend = () => {
+      if (recognition.current === rec) recognition.current = null;
+      setListening(false);
+    };
     recognition.current = rec;
     setError(null);
     setListening(true);
-    rec.start();
+    try {
+      rec.start();
+    } catch (reason) {
+      recognition.current = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      setListening(false);
+      const name = reason instanceof Error ? reason.name : '';
+      setError(
+        name === 'NotAllowedError'
+          ? speechErrorMessage('not-allowed', spokenLangName)
+          : 'Could not start the microphone. Try tapping again.',
+      );
+    }
   }
 
   function clearConversation() {
-    recognition.current?.stop();
+    stopListening(true);
     setMessages([]);
     setDraft('');
     setError(null);
@@ -136,15 +223,18 @@ export default function PortalTranslatePage() {
   }
 
   function swapLanguages() {
+    stopListening(true);
     setYourLang(guestLang);
     setGuestLang(yourLang);
   }
 
-  const voiceNote = !canListen
-    ? 'Voice input needs Chrome or Edge.'
-    : !from.speech
-      ? `Voice input is not available for ${from.name} yet. Type instead.`
-      : null;
+  const voiceNote = !isSecure
+    ? 'Voice input requires HTTPS (or localhost).'
+    : !canListen
+      ? 'Voice input needs Chrome, Edge, or Safari.'
+      : !from.speech
+        ? `Voice input is not available for ${from.name} yet. Type instead.`
+        : null;
 
   return (
     <main className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -160,7 +250,10 @@ export default function PortalTranslatePage() {
           <span className="text-zinc-400">You speak</span>
           <select
             value={yourLang}
-            onChange={(e) => setYourLang(e.target.value)}
+            onChange={(e) => {
+              stopListening(true);
+              setYourLang(e.target.value);
+            }}
             className="h-11 w-full min-w-0 rounded-lg border border-white/15 bg-zinc-900 px-3 text-white"
           >
             {LANGUAGES.map((l) => (
@@ -180,7 +273,10 @@ export default function PortalTranslatePage() {
           <span className="text-zinc-400">Guest speaks</span>
           <select
             value={guestLang}
-            onChange={(e) => setGuestLang(e.target.value)}
+            onChange={(e) => {
+              stopListening(true);
+              setGuestLang(e.target.value);
+            }}
             className="h-11 w-full min-w-0 rounded-lg border border-white/15 bg-zinc-900 px-3 text-white"
           >
             {LANGUAGES.map((l) => (
@@ -232,7 +328,10 @@ export default function PortalTranslatePage() {
               type="button"
               role="radio"
               aria-checked={speaker === side}
-              onClick={() => setSpeaker(side)}
+              onClick={() => {
+                stopListening(true);
+                setSpeaker(side);
+              }}
               className="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-sm text-zinc-300 aria-checked:bg-amber-200 aria-checked:font-semibold aria-checked:text-black"
             >
               {side === 'you' ? `You (${byCode(yourLang).name})` : `Guest (${byCode(guestLang).name})`}

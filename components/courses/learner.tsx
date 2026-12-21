@@ -2,11 +2,12 @@ import { Exam } from './exam';
 import { booked, sessions, needsBooking, mergePlayback } from '@/app/lib/courses/model';
 import { useState, useRef } from 'react';
 import { Code, Certificate } from './certificate';
-import { CheckCircle2, Circle, MapPin } from 'lucide-react';
+import { CheckCircle2, Circle, MapPin, Printer } from 'lucide-react';
 import {
   watchedPercent,
   type Interval,
   mediaUrl,
+  youtubeId,
   online,
   percent,
   type Course,
@@ -121,7 +122,16 @@ export function Learner({
             Lesson {index + 1} of {c.lessons.length} · {lesson.kind}
           </small>
           <h2>{lesson.title}</h2>
-          {lesson.kind === 'Video' && (
+          {lesson.kind === 'Video' && !lesson.file && youtubeId(lesson.url) && (
+            <iframe
+              className="aspect-video w-full rounded-xl"
+              src={`https://www.youtube-nocookie.com/embed/${youtubeId(lesson.url)}?rel=0`}
+              title={lesson.title}
+              allow="encrypted-media; picture-in-picture; fullscreen"
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          )}
+          {lesson.kind === 'Video' && !(!lesson.file && youtubeId(lesson.url)) && (
             <>
               <video
                 className="w-full rounded-xl"
@@ -330,7 +340,9 @@ export function Learner({
         row.completed_at && (
           <>
             <Certificate row={row} c={c} name={name} />
-            <button onClick={() => window.print()}>Print or save PDF</button>
+            <button className="gold cert-print" onClick={() => window.print()}>
+              <Printer size={18} aria-hidden /> Print or save as PDF
+            </button>
           </>
         )
       )}

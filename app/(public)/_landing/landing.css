@@ -14,8 +14,8 @@
   --lab-ink: #151a17;
   --lab-ink-2: #454c48;
   --lab-line: #e3e5e0;
-  --lab-display: "Fraunces", Georgia, serif;
-  --lab-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --lab-display: "Fraunces", var(--font-ethiopic-serif), Georgia, serif;
+  --lab-body: "Plus Jakarta Sans", var(--font-ethiopic-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
   --lab-radius-btn: 10px;
 
   background: var(--lab-paper);
@@ -536,15 +536,96 @@
   background: var(--cream);
 }
 .v-05 .why-top {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+  align-items: end;
   gap: 1.5rem 3rem;
   margin-bottom: clamp(2rem, 4vw, 3rem);
 }
 .v-05 .why-top .lede {
-  max-width: 26rem;
+  margin: 0;
+}
+/* the one line the article leans on: a gold rule, a serif line, then the why */
+.v-05 .why-face {
+  grid-column: 1 / -1;
+  margin: clamp(.5rem, 2vw, 1.5rem) 0 0;
+  padding-left: clamp(1rem, 2vw, 1.5rem);
+  border-left: 3px solid var(--gold);
+  max-width: 46rem;
+}
+.v-05 .why-face p {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+.v-05 .why-face .why-face-title {
+  margin-bottom: .5rem;
+  font-family: var(--lab-display);
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  line-height: 1.15;
+  color: var(--forest);
+}
+.v-05 .why-intro {
+  grid-column: 1 / -1;
+  margin: 0;
+  max-width: 46rem;
+  color: var(--ink-2);
+}
+.v-05 .why-closing {
+  margin: clamp(1.5rem, 3vw, 2.5rem) auto 0;
+  max-width: 48rem;
+  font-family: var(--lab-display);
+  font-style: italic;
+  font-size: clamp(1.15rem, 2.2vw, 1.5rem);
+  line-height: 1.35;
+  text-align: center;
+  color: var(--forest);
+}
+@media (max-width: 760px) {
+  .v-05 .why-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- COP32 is coming home: the overview straight after the hero ---------- */
+
+.v-05 .cop32 {
+  padding: var(--band, clamp(4rem, 9vw, 7rem)) 0 clamp(1rem, 3vw, 2rem);
+}
+.v-05 .cop32-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(1.5rem, 5vw, 5rem);
+  align-items: start;
+}
+.v-05 .cop32 .h2 {
+  margin: 0;
+}
+.v-05 .cop32-copy {
+  display: grid;
+  gap: 1.1rem;
+}
+.v-05 .cop32-copy p {
+  margin: 0;
+  color: var(--ink-700);
+  line-height: 1.7;
+}
+.v-05 .cop32-copy .cop32-lead {
+  font-family: var(--lab-display);
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+  line-height: 1.35;
+  color: var(--forest);
+}
+@media (min-width: 900px) {
+  .v-05 .cop32 .h2 {
+    position: sticky;
+    top: 6rem;
+  }
+}
+@media (max-width: 899px) {
+  .v-05 .cop32-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 /* the cards run edge to edge, with only the page gutter at each side */
 .v-05 .why-cards {
@@ -711,11 +792,12 @@
 }
 
 @media (max-width: 899px) {
+  /* the screen's full width, so the whole continent shows at the Africa step */
   .v-05 .cw-svg {
-    left: 50%;
-    top: 62%;
-    width: 130vw;
-    height: 130vw;
+    left: 46%;
+    top: 61%;
+    width: 112vw;
+    height: 112vw;
   }
   .v-05 .cw-stick::before {
     background: linear-gradient(180deg, color-mix(in srgb, var(--forest-deep) 85%, transparent) 0%, color-mix(in srgb, var(--forest-deep) 40%, transparent) 55%, transparent 80%);
@@ -1194,4 +1276,87 @@ html:has(.v-05) {
 /* the nav's button is round like the pill it sits in */
 .v-05 .v-02 .nav .btn {
   border-radius: 999px;
+}
+
+/* ---------- the pinned scenes say which way to go: down, until the last step ---------- */
+.v-05 .keep-scrolling {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  margin-top: .75rem;
+  font-size: .875rem;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity .4s ease;
+}
+.v-05 .phone-col .keep-scrolling {
+  justify-content: center;
+  margin-top: .25rem;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+}
+.v-05 .cw .keep-scrolling {
+  color: color-mix(in srgb, var(--paper) 72%, transparent);
+}
+.v-05 .keep-scrolling[data-on="true"] {
+  opacity: 1;
+}
+.v-05 .keep-scrolling svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .v-05 .keep-scrolling[data-on="true"] svg {
+    animation: keep-scrolling-bob 1.6s ease-in-out infinite;
+  }
+}
+@keyframes keep-scrolling-bob {
+  0%, 100% { translate: 0 0 }
+  50% { translate: 0 4px }
+}
+
+/* room in the nav pill for the language switch, with each link on one line */
+.v-05 .v-02 .nav {
+  width: min(calc(100% - 2rem), 900px);
+}
+.v-05 .v-02 .nav-links {
+  gap: 1.15rem;
+}
+.v-05 .v-02 .nav-links a {
+  white-space: nowrap;
+}
+
+/* the language switch: plain text beside the call to action */
+.v-05 .nav-lang {
+  flex: none;
+  min-height: 44px;
+  padding: 0 .5rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: .8;
+  transition: opacity .2s;
+}
+.v-05 .nav-lang:hover {
+  opacity: 1;
+}
+
+/* Ge'ez letters crowd under Latin's tight tracking, and the wordmark's letters run wider */
+.v-05:lang(am) :is(h1, h2, h3, h4, .h2, .hero-head .wordmark, .hero-head .for, .job-name, .cw-title, .cw-lockup) {
+  letter-spacing: 0;
+}
+.v-05:lang(am) .hero-head .wordmark {
+  font-size: min(11rem, calc(100cqi / 5.8));
+  line-height: 1.02;
+}
+/* Ge'ez has no italic, and a slanted one runs into the next word; the colour carries the emphasis */
+.v-05:lang(am) :is(.h2, h2, p) em {
+  font-style: normal;
+}
+/* the mono face has no Ge'ez */
+.v-05:lang(am) .mono {
+  font-family: var(--lab-body);
 }

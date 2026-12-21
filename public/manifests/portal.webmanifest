@@ -1,8 +1,8 @@
 {
   "id": "/portal",
-  "name": "CPHIA Volunteer",
-  "short_name": "CPHIA Volunteer",
-  "description": "Your CPHIA volunteer app: shifts, location checks, alerts, forms and courses.",
+  "name": "COP 32 Volunteer",
+  "short_name": "COP 32 Volunteer",
+  "description": "Your COP 32 volunteer app: shifts, location checks, alerts, forms and courses.",
   "start_url": "/portal",
   "scope": "/portal",
   "display": "standalone",

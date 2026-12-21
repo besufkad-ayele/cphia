@@ -535,7 +535,7 @@ export default function OpsPulsePage() {
             <input
               className={cn(controlClass, 'mt-1')}
               value={draftPerson}
-              placeholder="Volunteer name or CPHIA ID"
+              placeholder="Volunteer name or registration ID"
               onChange={(event) => setDraftPerson(event.target.value)}
             />
           </label>

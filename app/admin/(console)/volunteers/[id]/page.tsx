@@ -39,6 +39,7 @@ import type { UploadSlot } from '@/app/lib/storage/volunteer-photos';
 import { ExportColumnsDialog } from '@/components/admin/export-columns-dialog';
 import { ImageLightbox } from '@/components/admin/image-lightbox';
 import { ReviewCommentsCard } from '@/components/admin/review-comments-card';
+import { ServiceCard } from '@/components/admin/service-card';
 import { ReviewStatusActions } from '@/components/admin/review-status-actions';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { SubsectorMultiSelect } from '@/components/admin/subsector-multi-select';
@@ -60,7 +61,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { CphiaLoader } from '@/components/brand/cphia-loader';
+import { BrandLoader } from '@/components/brand/brand-loader';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -760,6 +761,8 @@ function VolunteerDetailPageInner() {
         </Card>
       ) : null}
 
+      <ServiceCard registrationId={detail.id} />
+
       <VolunteerAttendanceHistory volunteerId={detail.id} canEdit={canMarkAttendance} />
 
       {cohort ? (
@@ -1014,7 +1017,7 @@ function VolunteerDetailPageInner() {
 
 export default function VolunteerDetailPage() {
   return (
-    <Suspense fallback={<CphiaLoader fullscreen size="lg" label="Loading volunteer" />}>
+    <Suspense fallback={<BrandLoader fullscreen size="lg" label="Loading volunteer" />}>
       <VolunteerDetailPageInner />
     </Suspense>
   );

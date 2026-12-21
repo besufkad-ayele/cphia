@@ -48,6 +48,12 @@ type IdentityDetail = {
   photoUrl?: string | null;
   fanPhotoUrl?: string | null;
   registration_languages?: LanguageRow[] | null;
+  assignment?: {
+    teamName?: string;
+    cohortCode?: string;
+    supervisorName?: string;
+    captainName?: string;
+  } | null;
 };
 
 function useIdentityDetail(volunteerId: string | null, active: boolean) {
@@ -111,6 +117,9 @@ function languagesLabel(rows: LanguageRow[] | null | undefined) {
 }
 
 function toBadge(detail: IdentityDetail): VolunteerBadge {
+  const subsectors = [...(detail.health_subsectors ?? []), ...(detail.role_subsectors ?? [])]
+    .filter(Boolean)
+    .join(', ');
   return {
     registrationId: detail.registration_id || '',
     name:
@@ -126,6 +135,11 @@ function toBadge(detail: IdentityDetail): VolunteerBadge {
     fanNumber: detail.fan_number || '',
     phone: detail.phone || '',
     sector: detail.sector || '',
+    subsector: subsectors || undefined,
+    cohortCode: detail.assignment?.cohortCode,
+    assignedSpace: detail.assignment?.teamName,
+    supervisorName: detail.assignment?.supervisorName,
+    captainName: detail.assignment?.captainName,
     profession: detail.profession || '',
     residence: [detail.residence_region, detail.residence_detail].filter(Boolean).join(' / '),
     languages: languagesLabel(detail.registration_languages),

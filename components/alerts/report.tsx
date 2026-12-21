@@ -151,7 +151,7 @@ export function Report({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-[#e7c15a]">
-            {practice ? 'AICC · Practice' : 'CPHIA · Operations'} · EAT
+            {practice ? 'AICC · Practice' : 'Ethiopia Volunteers · Operations'} · EAT
           </p>
           <h2 className="mt-1 text-xl font-semibold">Incident overview</h2>
           <p className="text-xs text-zinc-400">

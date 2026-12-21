@@ -1,8 +1,8 @@
 {
   "id": "/admin",
-  "name": "CPHIA Admin",
-  "short_name": "CPHIA Admin",
-  "description": "CPHIA staff app: live map, alerts, attendance, teams and volunteers. Captains and supervisors see their own teams.",
+  "name": "COP 32 Admin",
+  "short_name": "COP 32 Admin",
+  "description": "COP 32 staff app: live map, alerts, attendance, teams and volunteers. Captains and supervisors see their own teams.",
   "start_url": "/admin",
   "scope": "/",
   "display": "standalone",

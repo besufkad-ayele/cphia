@@ -8,6 +8,11 @@ export type VolunteerBadge = {
   fanNumber: string;
   phone: string;
   sector: string;
+  subsector?: string;
+  cohortCode?: string;
+  assignedSpace?: string;
+  supervisorName?: string;
+  captainName?: string;
   profession: string;
   residence: string;
   languages: string;

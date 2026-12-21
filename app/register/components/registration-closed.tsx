@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CphiaLogo } from '@/components/brand/cphia-logo';
+import { BrandLogo } from '@/components/brand/brand-logo';
 import { href } from '@/lib/app-href';
 import { cn } from '@/lib/utils';
 import type { AppLocale } from '../i18n';
@@ -40,8 +40,9 @@ export function RegistrationClosed({
             entered ? 'scale-100' : 'scale-95',
           )}
         >
-          <CphiaLogo
+          <BrandLogo
             href="/"
+            tone="light"
             priority
             className="mx-auto h-14 w-auto max-w-[min(88vw,280px)] object-contain object-center sm:h-16 sm:max-w-[320px]"
           />
@@ -77,7 +78,7 @@ export function RegistrationClosed({
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
           <Link
             href={href('/status')}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-[#F5C518] px-6 text-sm font-semibold text-[#1a1a1a] transition hover:bg-[#e6b70f]"
+            className="inline-flex h-11 items-center justify-center rounded-full bg-[#c8a24a] px-6 text-sm font-semibold text-[#1a1a1a] transition hover:bg-[#e6b70f]"
           >
             Check application status
           </Link>

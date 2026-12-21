@@ -1,4 +1,4 @@
-import { CphiaLogo } from '@/components/brand/cphia-logo';
+import { BrandLogo } from '@/components/brand/brand-logo';
 import './portal.css';
 import { PortalTracking } from '@/components/tracking/prompt';
 import { InstallProvider } from '@/components/pwa/use-pwa-install';
@@ -12,7 +12,7 @@ import { InstallAppButton } from '@/components/pwa/install-app-button';
 import { InstallGate } from '@/components/pwa/install-gate';
 
 export const metadata: Metadata = {
-  title: 'CPHIA Volunteer',
+  title: 'Ethiopia Volunteers Portal',
   description: 'Volunteer portal for forms, deployment, and check-in.',
   ...appMetadata('portal'),
 };
@@ -29,12 +29,11 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
       <div className="mx-auto w-full min-w-0 max-w-3xl has-[.volunteer-home]:max-w-5xl px-4 py-5 lg:px-7 max-md:not-first:pb-[calc(9rem+env(safe-area-inset-bottom))]">
         <div className="mb-5 flex items-center justify-end gap-2">
           <div className="mr-auto flex min-w-0 items-center gap-2">
-            <CphiaLogo variant="mark" alt="CPHIA" className="size-10 shrink-0 object-contain" />
+            <BrandLogo variant="mark" tone="auto" alt="Ethiopia Volunteers" className="size-10 shrink-0 object-contain" />
             <span className="hidden text-sm font-semibold min-[450px]:inline">Volunteer portal</span>
           </div>
           <InstallAppButton
             app="portal"
-            label="Install as app"
             className="w-auto border-white/15 bg-white/5 text-white"
           />
           <ThemeToggle />

@@ -11,6 +11,7 @@ import {
   CalendarCheck,
   CalendarRange,
   GraduationCap,
+  ClipboardCheck,
   ClipboardList,
   Clock3,
   LayoutDashboard,
@@ -38,13 +39,12 @@ import {
   hasFeature,
   type PermissionKey,
 } from '@/app/lib/admin/permissions';
-import { AttendanceFlag } from '@/components/admin/attendance-flag';
 import { ConnectionStatusProvider, useConnectionStatus } from '@/components/admin/connection-status';
 import { AlertProvider, AlertIndicator, AlertMenuBadge } from '@/components/alerts/indicator';
 import { DeviceSessionsButton } from '@/components/admin/device-sessions-sheet';
 import { AdminMobileDock } from '@/components/admin/mobile-dock';
-import { CphiaLoader } from '@/components/brand/cphia-loader';
-import { CphiaLogo, CphiaMark } from '@/components/brand/cphia-logo';
+import { BrandLoader } from '@/components/brand/brand-loader';
+import { BrandLogo, BrandMark } from '@/components/brand/brand-logo';
 import { InstallAppButton } from '@/components/pwa/install-app-button';
 import { Button } from '@/components/ui/button';
 import { requestBrandTransition } from '@/app/lib/brand-transition';
@@ -59,6 +59,7 @@ function triggerDashboardGate(pathname: string, homePath: string) {
 const ICONS: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard,
   volunteers: Users,
+  interviews: ClipboardCheck,
   teams: UsersRound,
   attendance: CalendarCheck,
   shifts: Clock3,
@@ -232,16 +233,17 @@ function AdminShellInner({
         <div className={cn('flex items-center border-b border-white/10', expanded ? 'justify-between gap-2 px-3 py-3' : 'justify-center px-3 py-4')}>
           {expanded ? (
             <div className="min-w-0 flex-1 rounded-xl px-1 py-1 transition hover:bg-white/5">
-              <CphiaLogo
+              <BrandLogo
+                tone="auto"
                 href={href(homePath)}
                 priority
                 onClick={() => triggerDashboardGate(pathname, homePath)}
                 className="h-11 w-auto max-w-full object-contain object-left"
-                alt="CPHIA desk"
+                alt="Ethiopia Volunteers desk"
               />
             </div>
           ) : (
-            <CphiaMark
+            <BrandMark
               href={href(homePath)}
               priority
               onClick={() => triggerDashboardGate(pathname, homePath)}
@@ -320,20 +322,14 @@ function AdminShellInner({
         </header>
         <main className="flex-1 p-4 pb-28 md:p-6 print:pb-0">
           {awaitingAccess || accessDenied ? (
-            <CphiaLoader size="lg" label="Opening your desk" />
+            <BrandLoader size="lg" label="Opening your desk" fullscreen />
           ) : showPractice ? <CoursePractice /> : children}
         </main>
-
-        <AttendanceFlag
-          hidden={!permissions || !hasFeature({ role, permissions }, 'attendance')}
-          active={pathname.startsWith('/admin/attendance')}
-        />
 
         <AdminMobileDock
           pathname={pathname}
           loading={permissions === null}
           priority={MOBILE_DOCK_PRIORITY}
-          excludeKeys={['attendance']}
           items={items.map((item) => ({
             key: item.key,
             label: item.label,
@@ -353,7 +349,8 @@ function AdminShellInner({
           <div className="desk-menu absolute inset-y-0 left-0 flex w-[min(100%,320px)] flex-col border-r border-white/10 bg-black/80 p-4 backdrop-blur-2xl">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <CphiaLogo
+                <BrandLogo
+                  tone="auto"
                   href={href(homePath)}
                   priority
                   onClick={() => {
@@ -361,7 +358,7 @@ function AdminShellInner({
                     setMenuOpen(false);
                   }}
                   className="h-10 w-auto max-w-full object-contain object-left"
-                  alt="CPHIA desk"
+                  alt="Ethiopia Volunteers desk"
                 />
                 <p className="mt-2 truncate text-sm text-white">{name}</p>
               </div>

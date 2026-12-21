@@ -65,6 +65,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!admin) {
       return NextResponse.json({ error: 'INVALID', message: 'Admin account not found.' }, { status: 400 });
     }
+    if (!isTeamLeadRole(admin.role_key || '')) {
+      return NextResponse.json(
+        {
+          error: 'INVALID_ROLE',
+          message: 'Only desk accounts with the Zone captain or Co-zone captain role can be assigned here.',
+        },
+        { status: 400 },
+      );
+    }
 
     if (admin.role !== 'admin' || !isTeamLeadRole(admin.role_key || '')) {
       return NextResponse.json({ error: 'ROLE_MISMATCH',

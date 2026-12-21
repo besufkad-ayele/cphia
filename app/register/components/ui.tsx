@@ -14,7 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { CphiaLogo } from '@/components/brand/cphia-logo';
+import { BrandLogo } from '@/components/brand/brand-logo';
 import {
   Dialog,
   DialogContent,
@@ -56,9 +56,9 @@ export function AppShell({
   return (
     <main lang={locale} className="register-gradient-bg min-h-screen px-3 pb-36 pt-[calc(4.75rem+env(safe-area-inset-top))] md:px-6 md:pt-[calc(5.25rem+env(safe-area-inset-top))] lg:px-10">
       <span aria-hidden className="register-gradient-orb" />
-      <header className="fixed inset-x-0 top-0 z-40 border-b border-white/50 bg-white/65 pt-[env(safe-area-inset-top)] shadow-[0_8px_30px_rgba(0,0,0,0.06)] backdrop-blur-2xl backdrop-saturate-150 supports-[backdrop-filter]:bg-white/45">
+      <header className="fixed inset-x-0 top-0 z-40 border-b border-black/5 bg-[#fbfaf6]/95 pt-[env(safe-area-inset-top)] shadow-[0_8px_30px_rgba(0,0,0,0.06)] backdrop-blur-2xl backdrop-saturate-150 supports-[backdrop-filter]:bg-[#fbfaf6]/90">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-3 md:px-6 lg:px-10">
-          <CphiaLogo
+          <BrandLogo
             href="/"
             priority
             className="h-9 w-auto max-w-[108px] object-contain object-left sm:h-11 sm:max-w-[200px]"
@@ -126,7 +126,7 @@ export function Stepper({
 }) {
   return (
     <Fragment>
-      <Card className="sticky top-[calc(5.25rem+env(safe-area-inset-top))] hidden h-fit border-white/50 bg-white/65 p-4 shadow-[0_8px_30px_rgba(0,0,0,0.05)] backdrop-blur-xl backdrop-saturate-150 lg:block supports-[backdrop-filter]:bg-white/45">
+      <Card className="sticky top-[calc(5.25rem+env(safe-area-inset-top))] hidden h-fit border-black/5 bg-[#fbfaf6]/95 p-4 shadow-[0_8px_30px_rgba(0,0,0,0.05)] backdrop-blur-xl backdrop-saturate-150 lg:block supports-[backdrop-filter]:bg-[#fbfaf6]/90">
         <ol className="m-0 grid list-none gap-3 p-0">
           {titles.map((title, index) => {
             const done = index < step;
@@ -165,7 +165,7 @@ export function StepFooter({
   disabled?: boolean;
 }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/50 bg-white/65 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_30px_rgba(0,0,0,0.06)] backdrop-blur-2xl backdrop-saturate-150 supports-[backdrop-filter]:bg-white/45">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/5 bg-[#fbfaf6]/95 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_30px_rgba(0,0,0,0.06)] backdrop-blur-2xl backdrop-saturate-150 supports-[backdrop-filter]:bg-[#fbfaf6]/90">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
         <Button type="button" variant="outline" className="h-12 border-primary/40 bg-white/80 text-foreground hover:bg-secondary" onClick={onBack} disabled={!canBack}>
           <ArrowLeft />

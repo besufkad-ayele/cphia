@@ -1,5 +1,5 @@
 // Who must install the app before using it, and how. Phones and tablets must use the
-// installed app (CPHIA Volunteer or CPHIA Admin); computers keep working in the browser.
+// installed app (COP 32 Volunteer or COP 32 Admin); computers keep working in the browser.
 
 export type Device = {
   userAgent: string;

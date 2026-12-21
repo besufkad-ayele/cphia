@@ -17,7 +17,8 @@ import {
   SubmitOverlay,
 } from './components/ui';
 import { ethiopianLanguages, unOfficialLanguages } from './constants';
-import { RegisterIntlProvider, getRegisterTranslations, type AppLocale } from './i18n';
+import { RegisterIntlProvider, appLocales, getRegisterTranslations, type AppLocale } from './i18n';
+import { savedLocale, saveLocale } from '@/app/lib/locale-pref';
 import { downloadIdAsImage } from './lib/canvasDownload';
 import { buildRegistrationFormData } from './lib/formData';
 import { readStoredBadge, storeBadge } from './lib/badge';
@@ -181,7 +182,18 @@ function RegisterScreen() {
   const setLocaleAndForm = (nextLocale: AppLocale) => {
     setLocale(nextLocale);
     form.setValue('uiLanguage', nextLocale);
+    saveLocale(nextLocale);
   };
+
+  /* the language picked on the landing page, once the draft has loaded */
+  useEffect(() => {
+    if (!hydrated) return;
+    const saved = savedLocale(appLocales);
+    if (saved) {
+      setLocale(saved);
+      form.setValue('uiLanguage', saved);
+    }
+  }, [hydrated, form]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -447,7 +459,7 @@ function RegisterScreen() {
   const shareId = async () => {
     if (!submittedId) return;
     if (navigator.share) {
-      await navigator.share({ title: 'CPHIA Registration ID', text: submittedId });
+      await navigator.share({ title: 'Ethiopia Volunteers registration ID', text: submittedId });
     }
   };
 

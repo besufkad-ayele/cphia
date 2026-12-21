@@ -26,6 +26,9 @@ export async function proxy(request: NextRequest) {
       if (request.nextUrl.searchParams.get('private') === '1') destination.searchParams.set('private', '1');
     }
     if (pathname === '/admin/courses') destination.searchParams.set('view', 'courses');
+    if (pathname === '/admin/interviews') destination.searchParams.set('view', 'interviews');
+    if (pathname === '/admin/attendance') destination.searchParams.set('view', 'attendance');
+    if (pathname === '/admin/attendance/evaluation') destination.searchParams.set('view', 'evaluation');
     if (pathname === '/admin/floor') destination.searchParams.set('tab', request.nextUrl.searchParams.get('tab') === 'checks' ? 'checks' : 'map');
     return NextResponse.redirect(destination);
   }

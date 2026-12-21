@@ -24,7 +24,7 @@ import { Banner, controlClass, Field, PageHeader } from '@/components/admin/cons
 import { ExportColumnsDialog } from '@/components/admin/export-columns-dialog';
 import { SectorMultiSelect } from '@/components/admin/sector-multi-select';
 import { VolunteerPreviewDialog } from '@/components/admin/volunteer-preview-dialog';
-import { CphiaLoader } from '@/components/brand/cphia-loader';
+import { BrandLoader } from '@/components/brand/brand-loader';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -1469,7 +1469,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
 
 export default function AttendanceReportsPage() {
   return (
-    <Suspense fallback={<CphiaLoader fullscreen size="lg" label="Loading reports" />}>
+    <Suspense fallback={<BrandLoader fullscreen size="lg" label="Loading reports" />}>
       <AttendanceReportsPageInner />
     </Suspense>
   );

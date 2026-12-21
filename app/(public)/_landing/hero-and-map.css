@@ -2,14 +2,6 @@
    (.cw-*), scoped under .cur. Its own shades follow one hue (--h), which
    landing.css sets to the page's green. */
 
-/* globals.css puts overflow-x: hidden on html and body, which makes body a
-   scroll container that never scrolls, so the sticky web would stick to
-   nothing. clip still stops sideways scroll without that. */
-html:has(.cur),
-html:has(.cur) body {
-  overflow-x: clip;
-}
-
 .cur {
   --h: 175;
   --forest: oklch(0.24 0.05 var(--h));

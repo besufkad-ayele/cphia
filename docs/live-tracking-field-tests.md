@@ -25,7 +25,7 @@ Codes: `429` a reading came faster than every 10 s, `409` a reading arrived too 
 twice, `503` the store stayed busy after its retries or the database was unavailable,
 `network` the app did not answer.
 
-Readings need migrations 043 and 044 (row-level saves, per-row locks, team-scoped screens and
+Readings need migrations 050 and 051 (row-level saves, per-row locks, team-scoped screens and
 per-team live updates). Without them the app falls back to the original whole-event save,
 which refused most readings above a few hundred volunteers.
 

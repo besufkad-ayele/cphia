@@ -3,7 +3,7 @@
 import { FormEvent, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle2, CircleAlert, Clock3, Mail, MessageCircle, Search } from 'lucide-react';
-import { CphiaLogo } from '@/components/brand/cphia-logo';
+import { BrandLogo } from '@/components/brand/brand-logo';
 import { statusButtonClass } from '@/components/status/status-screen';
 import {
   STATUS_SUPPORT_EMAIL,
@@ -26,13 +26,13 @@ function statusTone(status: PublicStatusResult['status']) {
   if (status === 'approved') return 'border-emerald-400/40 bg-emerald-500/15 text-emerald-100';
   if (status === 'review') return 'border-amber-400/40 bg-amber-500/15 text-amber-50';
   if (status === 'flagged') return 'border-rose-400/40 bg-rose-500/15 text-rose-50';
-  return 'border-[#F5C518]/35 bg-[#F5C518]/12 text-[#F5C518]';
+  return 'border-[#c8a24a]/35 bg-[#c8a24a]/12 text-[#c8a24a]';
 }
 
 function StatusIcon({ status }: { status: PublicStatusResult['status'] }) {
   if (status === 'approved') return <CheckCircle2 className="size-5 text-emerald-300" />;
   if (status === 'review' || status === 'flagged') return <CircleAlert className="size-5 text-amber-300" />;
-  return <Clock3 className="size-5 text-[#F5C518]" />;
+  return <Clock3 className="size-5 text-[#c8a24a]" />;
 }
 
 export default function StatusCheckPage() {
@@ -94,10 +94,10 @@ export default function StatusCheckPage() {
 
   return (
     <main className="relative min-h-dvh overflow-hidden text-white">
-      <div aria-hidden className="absolute inset-0 bg-[#041816]" />
+      <div aria-hidden className="absolute inset-0 bg-[#04180d]" />
       <div
         aria-hidden
-        className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(45,174,149,0.45),transparent_55%)]"
+        className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(45,174,93,0.45),transparent_55%)]"
       />
       <div
         aria-hidden
@@ -106,8 +106,9 @@ export default function StatusCheckPage() {
 
       <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 py-6 sm:px-6">
         <header className="flex items-center justify-between gap-3">
-          <CphiaLogo
+          <BrandLogo
             href="/"
+            tone="light"
             className="h-10 w-auto max-w-[170px] object-contain object-left sm:h-12 sm:max-w-[220px]"
           />
           <Link
@@ -120,22 +121,20 @@ export default function StatusCheckPage() {
         </header>
 
         <section className="mt-8 flex flex-1 flex-col">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#F5C518]">
-            New · Application status
-          </p>
+          <p className="text-sm font-medium text-[#c8a24a]">Application status</p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
             Check your volunteer status
           </h1>
           <p className="mt-3 text-base leading-7 text-white/80">
             Enter the registration ID from your confirmation and the phone number you registered with.
-            You will see if you are approved, still under review, or not selected — plus any reason we recorded.
+            You will see if you are approved, still under review, or not selected, plus any reason we recorded.
           </p>
 
           <form onSubmit={onSubmit} className="mt-8 grid gap-4 rounded-3xl border border-white/15 bg-white/8 p-5 backdrop-blur-md">
             <label className="grid gap-1.5 text-sm">
               <span className="text-white/70">Registration ID</span>
               <input
-                className="h-12 rounded-xl border border-white/20 bg-black/25 px-3 text-base text-white outline-none placeholder:text-white/35 focus:border-[#F5C518]/60"
+                className="h-12 rounded-xl border border-white/20 bg-black/25 px-3 text-base text-white outline-none placeholder:text-white/35 focus:border-[#c8a24a]/60"
                 value={registrationId}
                 onChange={(event) => setRegistrationId(event.target.value)}
                 placeholder="CPHIA-26-123456"
@@ -147,7 +146,7 @@ export default function StatusCheckPage() {
             <label className="grid gap-1.5 text-sm">
               <span className="text-white/70">Phone number</span>
               <input
-                className="h-12 rounded-xl border border-white/20 bg-black/25 px-3 text-base text-white outline-none placeholder:text-white/35 focus:border-[#F5C518]/60"
+                className="h-12 rounded-xl border border-white/20 bg-black/25 px-3 text-base text-white outline-none placeholder:text-white/35 focus:border-[#c8a24a]/60"
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
                 placeholder="+2519…"
@@ -193,7 +192,7 @@ export default function StatusCheckPage() {
               <dl className="grid gap-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm">
                 <div className="flex justify-between gap-3">
                   <dt className="text-white/55">Registration ID</dt>
-                  <dd className="font-medium text-[#F5C518]">{state.result.registrationId}</dd>
+                  <dd className="font-medium text-[#c8a24a]">{state.result.registrationId}</dd>
                 </div>
                 {state.result.sector ? (
                   <div className="flex justify-between gap-3">
@@ -230,14 +229,14 @@ export default function StatusCheckPage() {
                     href={contactOptions.whatsapp}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-sm font-semibold text-[#F5C518] underline-offset-2 hover:underline"
+                    className="inline-flex items-center gap-2 text-sm font-semibold text-[#c8a24a] underline-offset-2 hover:underline"
                   >
                     <MessageCircle className="size-4 shrink-0" />
                     WhatsApp {STATUS_SUPPORT_WHATSAPP}
                   </a>
                   <a
                     href={contactOptions.mailto}
-                    className="inline-flex items-center gap-2 break-all text-sm font-semibold text-[#F5C518] underline-offset-2 hover:underline"
+                    className="inline-flex items-center gap-2 break-all text-sm font-semibold text-[#c8a24a] underline-offset-2 hover:underline"
                   >
                     <Mail className="size-4 shrink-0" />
                     {STATUS_SUPPORT_EMAIL}
@@ -254,12 +253,12 @@ export default function StatusCheckPage() {
                   href={contactOptions.whatsapp}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-[#F5C518] underline-offset-2 hover:underline"
+                  className="font-semibold text-[#c8a24a] underline-offset-2 hover:underline"
                 >
                   {STATUS_SUPPORT_WHATSAPP}
                 </a>
                 {' '}or email{' '}
-                <a href={contactOptions.mailto} className="font-semibold text-[#F5C518] underline-offset-2 hover:underline">
+                <a href={contactOptions.mailto} className="font-semibold text-[#c8a24a] underline-offset-2 hover:underline">
                   {STATUS_SUPPORT_EMAIL}
                 </a>
                 {' '}to ask about your application or send corrected details.

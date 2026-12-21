@@ -1,8 +1,10 @@
-import { canVolunteerManage, canVolunteerUpdate } from '@/app/lib/admin/permissions';
+import { canVolunteerManage, canVolunteerUpdate, hasFeature } from '@/app/lib/admin/permissions';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
 import { requireFeature } from '@/app/lib/admin/guard';
+import { unauthorized, verifyAdminSession } from '@/app/lib/admin/session';
+import { isTeamScopedLead } from '@/app/lib/admin/team-scope';
 import { deriveAdminStatus, isAdminStatus } from '@/app/lib/admin/status';
 import { parseReviewComments } from '@/app/lib/admin/types';
 import {
@@ -136,16 +138,41 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  // Floor attendance staff need the ID card even without full volunteers access.
-  const volunteersGate = await requireFeature(request, 'volunteers');
-  const attendanceGate = volunteersGate.ok ? null : await requireFeature(request, 'attendance');
-  if (!volunteersGate.ok && !attendanceGate?.ok) {
-    return volunteersGate.error;
+  const session = await verifyAdminSession(request, true);
+  if (!session) return unauthorized();
+
+  const isLead = isTeamScopedLead(session);
+  const canVolunteers = !isLead && hasFeature(session, 'volunteers');
+  const canAttendance = hasFeature(session, 'attendance');
+  if (!canVolunteers && !canAttendance) {
+    return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
   }
 
-  if (!volunteersGate.ok && request.nextUrl.searchParams.get('view') !== 'identity') return volunteersGate.error;
+  const view = request.nextUrl.searchParams.get('view');
+  if (!canVolunteers && !isLead && view !== 'identity') {
+    return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
+  }
+
   const { id } = await params;
   const supabase = getSupabaseAdmin();
+
+  if (isLead) {
+    const { data: scoped, error: scopedError } = await supabase
+      .from('leadership_scope')
+      .select('registration_id')
+      .eq('admin_id', session.id)
+      .eq('registration_id', id)
+      .limit(1)
+      .maybeSingle();
+    if (scopedError) {
+      console.error('admin_registration_scope_error', scopedError);
+      return NextResponse.json({ error: 'FETCH_FAILED' }, { status: 500 });
+    }
+    if (!scoped) {
+      return NextResponse.json({ error: 'FORBIDDEN', message: 'Volunteer is not in your assigned roster.' }, { status: 403 });
+    }
+  }
+
   const { data, error } = await supabase
     .from('registrations')
     .select('*, registration_languages(language_group, language, proficiency)')
@@ -158,7 +185,6 @@ export async function GET(
   }
   if (!data) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
 
-  const view = request.nextUrl.searchParams.get('view');
   const cohortCode = data.cohort || 'CPHIA-26';
   const fanBackPath =
     (data as { fan_photo_back_path?: string | null }).fan_photo_back_path ?? null;
@@ -172,7 +198,49 @@ export async function GET(
     bankOwnerIdPhotoUrl: data.bank_owner_id_photo_path,
   });
 
-  if (view === 'identity') {
+  let assignment: {
+    teamName?: string;
+    cohortCode?: string;
+    supervisorName?: string;
+    captainName?: string;
+  } | null = null;
+  try {
+    const { data: teamMember } = await supabase
+      .from('ops_team_members')
+      .select('team_id, captain_lead_id, cover_lead_id, cover_until, ops_teams!inner(name, status, supervisor_admin_id, ops_cohorts(code))')
+      .eq('registration_id', id)
+      .limit(1)
+      .maybeSingle();
+    if (teamMember) {
+      const team = Array.isArray(teamMember.ops_teams) ? teamMember.ops_teams[0] : teamMember.ops_teams;
+      const cohort = team && (Array.isArray(team.ops_cohorts) ? team.ops_cohorts[0] : team.ops_cohorts);
+      const effectiveLeadId =
+        teamMember.cover_lead_id && teamMember.cover_until && Date.parse(teamMember.cover_until) > Date.now()
+          ? teamMember.cover_lead_id
+          : teamMember.captain_lead_id;
+      const [supRes, capRes] = await Promise.all([
+        team?.supervisor_admin_id
+          ? supabase.from('admins').select('full_name, email').eq('id', team.supervisor_admin_id).maybeSingle()
+          : Promise.resolve({ data: null }),
+        effectiveLeadId
+          ? supabase.from('ops_team_leads').select('admins(full_name, email)').eq('id', effectiveLeadId).maybeSingle()
+          : Promise.resolve({ data: null }),
+      ]);
+      const capAdmin = capRes.data
+        ? (Array.isArray(capRes.data.admins) ? capRes.data.admins[0] : capRes.data.admins)
+        : null;
+      assignment = {
+        teamName: team?.name || undefined,
+        cohortCode: cohort?.code || cohortCode,
+        supervisorName: supRes.data?.full_name || supRes.data?.email || undefined,
+        captainName: capAdmin?.full_name || capAdmin?.email || undefined,
+      };
+    }
+  } catch {
+    // Non-fatal: still render ID card if assignment lookup fails.
+  }
+
+  if (view === 'identity' || isLead) {
     return NextResponse.json({
       id: data.id,
       registration_id: data.registration_id,
@@ -183,9 +251,9 @@ export async function GET(
       sex: data.sex,
       age: data.age,
       fan_number: data.fan_number,
-      phone: data.phone,
-      secondary_phone: data.secondary_phone,
-      email: data.email,
+      phone: isLead ? undefined : data.phone,
+      secondary_phone: isLead ? undefined : data.secondary_phone,
+      email: isLead ? undefined : data.email,
       sector: data.sector,
       health_subsectors: data.health_subsectors,
       role_subsectors: data.role_subsectors,
@@ -194,6 +262,7 @@ export async function GET(
       profession: data.profession,
       nationality: data.nationality,
       registration_languages: data.registration_languages,
+      assignment,
       photoUrl: mediaUrls.photoUrl,
       fanPhotoUrl: mediaUrls.fanPhotoUrl,
     });

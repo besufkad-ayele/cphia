@@ -9,7 +9,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { levels } from './copy';
+import { ChevronDown } from 'lucide-react';
+import type { LandingWords } from './words';
 import map from './map-dots.json';
 import { settleAfterPass } from './settle';
 
@@ -28,10 +29,6 @@ const CAMERAS: Camera[] = [
   ...map.levels.map((l: Level) => cameraFor(l.bbox, l.key === 'community' ? 1.15 : 1.08)),
 ];
 
-const STAGES = [
-  { lead: 'It starts with', name: 'one person', text: 'You. One shift, one guest helped, one good impression.' },
-  ...levels.map((l) => ({ lead: 'Then', name: l.name, text: l.text })),
-];
 
 function still() {
   return (
@@ -42,14 +39,15 @@ function still() {
 
 const ease = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 
-export function VolunteerWeb() {
+export function VolunteerWeb({ t }: { t: LandingWords }) {
+  const stages = [t.webStart, ...t.levels.map((l) => ({ lead: t.webThen, ...l }))];
   const section = useRef<HTMLElement>(null);
   const world = useRef<SVGGElement>(null);
   const you = useRef<SVGCircleElement>(null);
   const cam = useRef<Camera>(CAMERAS[0]);
   const [stage, setStage] = useState(0);
   const [calm, setCalm] = useState(false);
-  const last = STAGES.length - 1;
+  const last = stages.length - 1;
   const community = map.levels[0];
 
   /* place the world under the camera */
@@ -76,7 +74,7 @@ export function VolunteerWeb() {
       const r = el.getBoundingClientRect();
       const travel = el.offsetHeight - window.innerHeight;
       const p = travel > 0 ? Math.min(1, Math.max(0, -r.top / travel)) : 1;
-      setStage(Math.min(last, Math.floor(p * STAGES.length)));
+      setStage(Math.min(last, Math.floor(p * (last + 1))));
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -125,7 +123,7 @@ export function VolunteerWeb() {
     return () => cancelAnimationFrame(raf);
   }, [stage, calm]);
 
-  const current = STAGES[stage];
+  const current = stages[stage];
 
   return (
     <section ref={section} className={calm ? 'cw is-calm' : 'cw'} aria-labelledby="cw-title">
@@ -133,12 +131,12 @@ export function VolunteerWeb() {
         <div className="cw-grid">
           <div className="cw-copy">
             <h2 id="cw-title" className="cw-title">
-              How far one volunteer goes.
+              {t.webTitle}
             </h2>
 
             {/* the reading order for assistive tech: every step, always */}
             <ol className="sr-only">
-              {STAGES.map((s) => (
+              {stages.map((s) => (
                 <li key={s.name}>
                   {s.lead} {s.name}. {s.text}
                 </li>
@@ -153,10 +151,13 @@ export function VolunteerWeb() {
             </div>
 
             <ol className="cw-ticks" aria-hidden="true">
-              {STAGES.map((s, i) => (
+              {stages.map((s, i) => (
                 <li key={s.name} className={i <= stage ? 'is-on' : undefined} />
               ))}
             </ol>
+            <div className="keep-scrolling" aria-hidden="true" data-on={!calm && stage < last}>
+              {t.keepScrolling} <ChevronDown strokeWidth={1.75} />
+            </div>
 
           </div>
 
@@ -180,7 +181,7 @@ export function VolunteerWeb() {
                 <circle ref={you} className="cw-you" cx={0} cy={0} r={(3.4 * CAMERAS[0].half) / VIEW} />
               </g>
             </svg>
-            <figcaption className="cw-credit">Map: Natural Earth, © OpenStreetMap contributors</figcaption>
+            <figcaption className="cw-credit">{t.mapCredit}</figcaption>
           </figure>
         </div>
       </div>

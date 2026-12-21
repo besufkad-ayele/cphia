@@ -89,8 +89,8 @@ export async function dispatch() {
                   body: JSON.stringify({
                     from: env.EMAIL_FROM,
                     to: [account.email],
-                    subject: 'CPHIA training reminder',
-                    text: alert.text + '\nOpen Courses in your CPHIA account.',
+                    subject: 'Ethiopia Volunteers training reminder',
+                    text: alert.text + '\nOpen Courses in your Ethiopia Volunteers account.',
                   }),
                 });
                 if (!response.ok) throw Error('Delivery failed');

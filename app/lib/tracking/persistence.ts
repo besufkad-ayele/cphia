@@ -122,7 +122,7 @@ export async function withTracking<T>(
 
 type Db = ReturnType<typeof getSupabaseAdmin>;
 
-// Row-level saves need migrations 043 and 044. Without them the original whole-board functions
+// Row-level saves need migrations 050 and 051. Without them the original whole-board functions
 // are used, and the check is repeated every 5 minutes so applying them needs no restart.
 let rows: { on: boolean; until: number } = { on: false, until: 0 };
 let probing: Promise<boolean> | null = null;

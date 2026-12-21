@@ -131,8 +131,8 @@ const pngSize = (file) => {
 test('two apps with their own name, colour, icons and shortcuts; leaders stay inside the Admin app', () => {
   const portal = JSON.parse(fs.readFileSync('public/manifests/portal.webmanifest', 'utf8'));
   const admin = JSON.parse(fs.readFileSync('public/manifests/admin.webmanifest', 'utf8'));
-  assert.equal(portal.name, 'CPHIA Volunteer');
-  assert.equal(admin.name, 'CPHIA Admin');
+  assert.equal(portal.name, 'COP 32 Volunteer');
+  assert.equal(admin.name, 'COP 32 Admin');
   assert.notEqual(portal.theme_color, admin.theme_color);
   assert.notEqual(portal.id, admin.id);
   assert.equal(portal.scope, '/portal');
@@ -193,3 +193,26 @@ test('the offline screens are self-contained and reconnect by themselves', () =>
     assert.doesNotMatch(html, /src="http|href="http/, 'nothing loaded from the network');
   }
 });
+
+for (const [app, fallback, paths] of [
+  ['admin', '/admin/floor', ['/leadership?view=alerts','/leadership?view=messages','/leadership?tab=checks','/leadership?tab=map','/admin/alerts','/admin/courses','/admin/floor?tab=map']],
+  ['portal', '/portal', ['/portal/alerts','/portal/courses']],
+]) {
+  test(app + ' sends taps to the intended screen and rejects external links', async () => {
+    const listeners = {};
+    let opened, data, pending;
+    const waitUntil = task => { pending = task; };
+    vm.runInNewContext(fs.readFileSync('public/sw-' + app + '.js','utf8'), { self: {
+      addEventListener: (key, fn) => { listeners[key] = fn; },
+      registration: { showNotification: async (_, opts) => { data = opts.data; } },
+      clients: { openWindow: async url => { opened = url; } },
+    } });
+    for (const path of [...paths, 'https://example.invalid']) {
+      listeners.push({ data: { json: () => ({path}) }, waitUntil });
+      await pending;
+      listeners.notificationclick({ notification: { data, close() {} }, waitUntil });
+      await pending;
+      assert.equal(opened, paths.includes(path) ? path : fallback);
+    }
+  });
+}

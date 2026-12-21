@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import AdminLayoutClient from './admin-layout-client';
 
 export const metadata: Metadata = {
-  title: 'CPHIA Admin',
+  title: 'Ethiopia Volunteers Desk',
   description: 'Operations desk for attendance, teams, volunteers, and floor control.',
   ...appMetadata('admin'),
 };

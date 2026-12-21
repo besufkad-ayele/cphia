@@ -1,5 +1,5 @@
-import { CphiaLoader } from '@/components/brand/cphia-loader';
+import { BrandLoader } from '@/components/brand/brand-loader';
 
 export default function AdminLoading() {
-  return <CphiaLoader fullscreen size="lg" label="Loading admin" />;
+  return <BrandLoader fullscreen size="lg" label="Loading admin" />;
 }

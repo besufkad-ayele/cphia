@@ -3,8 +3,8 @@ import type { Metadata, Viewport } from 'next';
 // The two installable apps. Captains and supervisors use the Admin app: its scope is "/",
 // so /leadership stays inside it.
 const apps = {
-  portal: { name: 'CPHIA Volunteer', file: 'volunteer', color: '#186059', manifest: '/manifests/portal.webmanifest' },
-  admin: { name: 'CPHIA Admin', file: 'admin', color: '#111827', manifest: '/manifests/admin.webmanifest' },
+  portal: { name: 'COP 32 Volunteer', file: 'volunteer', color: '#186059', manifest: '/manifests/portal.webmanifest' },
+  admin: { name: 'COP 32 Admin', file: 'admin', color: '#111827', manifest: '/manifests/admin.webmanifest' },
 } as const;
 
 export type InstallableApp = keyof typeof apps;

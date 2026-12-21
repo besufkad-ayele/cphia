@@ -4,9 +4,9 @@ import { appMetadata, appViewport } from '@/app/lib/pwa-metadata';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 
-// Captains and supervisors use the CPHIA Admin app: same name, icon and offline screen.
+// Captains and supervisors use the COP 32 Admin app: same name, icon and offline screen.
 export const metadata: Metadata = {
-  title: 'CPHIA Admin · My team',
+  title: 'COP 32 Admin · My team',
   ...appMetadata('admin'),
 };
 

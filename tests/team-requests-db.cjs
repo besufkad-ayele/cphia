@@ -1,17 +1,17 @@
-// Migration 042 on an isolated in-memory PostgreSQL. Never connects to Supabase.
+// Migration 049 on an isolated in-memory PostgreSQL. Never connects to Supabase.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { PGlite } = require('@electric-sql/pglite');
 
-test('042 stores supervisor requests and freezes decided ones', async () => {
+test('049 stores supervisor requests and freezes decided ones', async () => {
   const db = new PGlite();
   await db.exec(`create role service_role bypassrls; create role anon; create role authenticated;
     create table public.admins(id uuid primary key);
     create table public.ops_teams(id uuid primary key);
     insert into admins values ('00000000-0000-0000-0000-000000000001'), ('00000000-0000-0000-0000-000000000002');
     insert into ops_teams values ('00000000-0000-0000-0000-0000000000aa');`);
-  const sql = readFileSync('supabase/migrations/042_supervisor_team_requests.sql', 'utf8');
+  const sql = readFileSync('supabase/migrations/049_supervisor_team_requests.sql', 'utf8');
   await db.exec(sql);
   await db.exec(sql);
   await db.exec('grant usage on schema public to service_role; set role service_role');
