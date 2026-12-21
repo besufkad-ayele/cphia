@@ -54,8 +54,17 @@ test('iPhone Safari uses manual installation and hides the button in standalone 
   assert.equal(safari.render().installed, false);
   assert.equal(safari.render().canPrompt, false);
   assert.equal(workspace(ua, true).render().installed, true);
-  // "/" so captains' and supervisors' /leadership pages are inside the Admin app.
+  // The desk worker sits at "/" so it covers /admin, /leadership and the sign-in page.
   assert.deepEqual(safari.registrations, [{ script: '/sw-admin.js', scope: '/' }]);
+});
+
+test('each app registers the worker that covers its pages', async () => {
+  const seen = [];
+  const navigator = { serviceWorker: { register: async (script, { scope }) => seen.push(script + ' ' + scope) } };
+  const workers = load('components/pwa/workers.ts', { navigator });
+  for (const app of ['portal', 'leads', 'admin']) await workers.registerWorkspaceWorker(app);
+  // Leads and Admin share the worker at "/", which covers /leadership, /admin and the sign-in page.
+  assert.deepEqual(seen, ['/sw-portal.js /portal', '/sw-admin.js /', '/sw-admin.js /']);
 });
 
 for (const outcome of ['accepted', 'dismissed', 'unavailable']) {
@@ -128,16 +137,19 @@ const pngSize = (file) => {
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 };
 
-test('two apps with their own name, colour, icons and shortcuts; leaders stay inside the Admin app', () => {
-  const portal = JSON.parse(fs.readFileSync('public/manifests/portal.webmanifest', 'utf8'));
-  const admin = JSON.parse(fs.readFileSync('public/manifests/admin.webmanifest', 'utf8'));
-  assert.equal(portal.name, 'COP 32 Volunteer');
-  assert.equal(admin.name, 'COP 32 Admin');
-  assert.notEqual(portal.theme_color, admin.theme_color);
-  assert.notEqual(portal.id, admin.id);
+test('three apps, one per level of the chain, each with its own name, colour, icons and shortcuts', () => {
+  const read = (name) => JSON.parse(fs.readFileSync('public/manifests/' + name + '.webmanifest', 'utf8'));
+  const [portal, leads, admin] = ['portal', 'leads', 'admin'].map(read);
+  assert.deepEqual([portal.name, leads.name, admin.name], ['COP 32 Volunteer', 'COP 32 Leads', 'COP 32 Admin']);
+  assert.deepEqual([portal.theme_color, leads.theme_color, admin.theme_color], ['#ffffff', '#c8a24a', '#1a5e3a']);
+  assert.equal(new Set([portal.id, leads.id, admin.id]).size, 3, 'three separate installs');
   assert.equal(portal.scope, '/portal');
-  assert.equal(admin.scope, '/');
-  for (const m of [portal, admin]) {
+  assert.equal(admin.scope, '/admin');
+  // Leads sign in at /admin/login and work at /leadership: "/" keeps both inside the Leads app.
+  assert.equal(leads.scope, '/');
+  assert.equal(leads.start_url, '/leadership');
+  assert.ok(leads.shortcuts.every((s) => s.url.startsWith('/leadership')));
+  for (const m of [portal, leads, admin]) {
     assert.equal(m.display, 'standalone');
     assert.ok(m.start_url.startsWith(m.scope));
     assert.ok(m.icons.some((i) => i.purpose === 'maskable'), 'Android can crop it to its own shape');
@@ -148,13 +160,13 @@ test('two apps with their own name, colour, icons and shortcuts; leaders stay in
     for (const s of m.shortcuts) assert.ok(new URL(s.url, 'https://x.invalid').pathname.startsWith(m.scope), s.url);
   }
   // Every icon a layout names exists, including the iPhone home-screen icon.
-  for (const app of ['volunteer', 'admin'])
-    for (const size of [32, 180, 192, 512]) assert.deepEqual(pngSize(`public/app-icons/${app}-${size}.png`), [size, size]);
+  for (const app of ['volunteer', 'leads', 'admin'])
+    for (const size of [32, 96, 180, 192, 512]) assert.deepEqual(pngSize(`public/app-icons/${app}-${size}.png`), [size, size]);
 });
 
-for (const [app, page, inside, outside] of [
-  ['admin', '/offline/admin.html', ['/admin', '/admin/floor', '/leadership'], ['/portal', '/register']],
-  ['portal', '/offline/volunteer.html', ['/portal', '/portal/alerts'], ['/admin', '/leadership']],
+for (const [app, pages, inside, outside] of [
+  ['admin', { '/admin': '/offline/admin.html', '/admin/floor': '/offline/admin.html', '/leadership': '/offline/leads.html' }, ['/admin', '/admin/floor', '/leadership'], ['/portal', '/register']],
+  ['portal', { '/portal': '/offline/volunteer.html', '/portal/alerts': '/offline/volunteer.html' }, ['/portal', '/portal/alerts'], ['/admin', '/leadership']],
 ]) {
   test(app + ' shows its own offline screen for its pages only, and never caches pages', async () => {
     const listeners = {}, stored = {};
@@ -165,14 +177,18 @@ for (const [app, page, inside, outside] of [
       URL, Response,
       fetch: async () => { if (!online) throw new TypeError('offline'); return new Response('live page'); },
       caches: {
-        open: async () => ({ add: async (url) => { stored[url] = new Response('offline screen'); }, put() {}, match: async () => undefined }),
-        match: async (url) => stored[url] && new Response('offline screen'),
+        open: async () => ({
+          add: async (url) => { stored[url] = true; },
+          addAll: async (urls) => { for (const url of urls) stored[url] = true; },
+          put() {}, match: async () => undefined,
+        }),
+        match: async (url) => stored[url] && new Response('offline screen ' + url),
       },
     });
     let installing;
     listeners.install({ waitUntil: (task) => { installing = task; } });
     await installing;
-    assert.deepEqual(Object.keys(stored), [page], 'the offline screen is saved on install');
+    assert.deepEqual(Object.keys(stored).sort(), [...new Set(Object.values(pages))].sort(), 'the offline screens are saved on install');
     const open = (path) => {
       let task;
       listeners.fetch({ request: { url: origin + path, method: 'GET', mode: 'navigate', destination: 'document' }, respondWith: (p) => task = p });
@@ -180,13 +196,14 @@ for (const [app, page, inside, outside] of [
     };
     for (const path of inside) assert.equal(await (await open(path)).text(), 'live page', 'online: the real page');
     online = false;
-    for (const path of inside) assert.equal(await (await open(path)).text(), 'offline screen', 'offline: ' + path);
+    // Each app shows its own offline screen: the Leads app gets the gold one.
+    for (const path of inside) assert.equal(await (await open(path)).text(), 'offline screen ' + pages[path], 'offline: ' + path);
     for (const path of outside) assert.equal(open(path), undefined, 'not this app: ' + path);
   });
 }
 
 test('the offline screens are self-contained and reconnect by themselves', () => {
-  for (const app of ['volunteer', 'admin']) {
+  for (const app of ['volunteer', 'leads', 'admin']) {
     const html = fs.readFileSync('public/offline/' + app + '.html', 'utf8');
     assert.match(html, /You're offline/);
     assert.match(html, /addEventListener\('online'/);

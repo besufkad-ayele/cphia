@@ -570,7 +570,7 @@ function Workspace() {
             </div>
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               <ThemeToggle />
-              <InstallAppButton app="admin" detailed={false} variant="ghost" />
+              <InstallAppButton app="leads" detailed={false} variant="ghost" />
               {desk?.alerts && <AlertIndicator leadership inboxOpen={view === 'alerts'} />}
               <Button variant="ghost" size="sm" className="text-zinc-300 hover:text-white md:hidden" onClick={() => void signOut()}>
                 Sign out

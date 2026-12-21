@@ -7,8 +7,8 @@
   "scope": "/portal",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#186059",
-  "theme_color": "#186059",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "/app-icons/volunteer-192.png",
@@ -31,12 +31,11 @@
   ],
   "shortcuts": [
     {
-      "name": "Share location",
-      "short_name": "Share",
+      "name": "Home",
       "url": "/portal",
       "icons": [
         {
-          "src": "/app-icons/volunteer-share-96.png",
+          "src": "/app-icons/volunteer-96.png",
           "sizes": "96x96",
           "type": "image/png"
         }
@@ -47,7 +46,7 @@
       "url": "/portal/alerts",
       "icons": [
         {
-          "src": "/app-icons/volunteer-alerts-96.png",
+          "src": "/app-icons/volunteer-96.png",
           "sizes": "96x96",
           "type": "image/png"
         }

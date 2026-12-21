@@ -5,18 +5,29 @@ import { usePathname } from 'next/navigation';
 import { isStandalone, usePwaInstall, type PwaApp } from './use-pwa-install';
 import { installNeed, type InstallNeed } from './install-rules';
 
+// Each app's install screen shows its real icon. The screen colour is a darker shade
+// where needed so the white text stays readable (the gold icon is too light for it).
 const look = {
   portal: {
     name: 'COP 32 Volunteer',
     color: '#186059',
+    icon: '/app-icons/volunteer-192.png',
+    button: 'Install Volunteer app',
     why: 'Location checks, alerts and shift reminders work only in the app.',
-    glyph: <><path d="M20 22l30 58 30-58" stroke="#ffffff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" fill="none" /><circle cx="50" cy="30" r="8" fill="#f2a93b" /></>,
+  },
+  leads: {
+    name: 'COP 32 Leads',
+    color: '#7a5c1c',
+    icon: '/app-icons/leads-192.png',
+    button: 'Install Leads app',
+    why: 'Your team, the live map, alerts and messages work only in the app.',
   },
   admin: {
     name: 'COP 32 Admin',
-    color: '#111827',
-    why: 'The live map, alerts and your team screens work only in the app.',
-    glyph: <><path d="M20 80l30-58 30 58" stroke="#ffffff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" fill="none" /><circle cx="50" cy="62" r="8" fill="#f2a93b" /></>,
+    color: '#1a5e3a',
+    icon: '/app-icons/admin-192.png',
+    button: 'Install Admin app',
+    why: 'The live map, alerts and desk screens work only in the app.',
   },
 } as const;
 
@@ -59,7 +70,7 @@ export function InstallGate({ app, children }: { app: PwaApp; children: ReactNod
     if (gated) heading.current?.focus();
   }, [gated, done]);
 
-  const { name, color, why, glyph } = look[app];
+  const { name, color, why, icon, button: buttonText } = look[app];
   // Colours are inline on purpose: the site's light and dark themes recolour Tailwind's
   // white text and background classes, which made this screen unreadable.
   const step = 'flex gap-3 rounded-2xl p-4 text-left';
@@ -84,7 +95,7 @@ export function InstallGate({ app, children }: { app: PwaApp; children: ReactNod
           style={{ background: color, color: '#ffffff', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
           <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center gap-5 px-6 py-10 text-center">
-            <svg width="88" height="88" viewBox="0 0 100 100" aria-hidden="true">{glyph}</svg>
+            <img src={icon} width={88} height={88} alt="" className="rounded-[22px] shadow-lg" style={{ boxShadow: '0 0 0 2px rgba(255,255,255,0.45)' }} />
             {need.kind === 'switch' ? (
               <>
                 <h1 id="install-gate-title" ref={heading} tabIndex={-1} className="text-2xl font-semibold leading-tight outline-none" style={white}>
@@ -135,7 +146,7 @@ export function InstallGate({ app, children }: { app: PwaApp; children: ReactNod
                     className="min-h-12 w-full rounded-full px-6 text-lg font-semibold" style={button}
                     onClick={() => void install().then((r) => setDone(r.ok))}
                   >
-                    {app === 'admin' ? 'Install Admin app' : 'Install Volunteer app'}
+                    {buttonText}
                   </button>
                 ) : (
                   <ol className="grid w-full gap-3">

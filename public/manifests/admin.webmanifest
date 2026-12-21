@@ -2,13 +2,13 @@
   "id": "/admin",
   "name": "COP 32 Admin",
   "short_name": "COP 32 Admin",
-  "description": "COP 32 staff app: live map, alerts, attendance, teams and volunteers. Captains and supervisors see their own teams.",
+  "description": "COP 32 desk for admins: live map, alerts, attendance, teams, courses and volunteers.",
   "start_url": "/admin",
-  "scope": "/",
+  "scope": "/admin",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#111827",
-  "theme_color": "#111827",
+  "background_color": "#1a5e3a",
+  "theme_color": "#1a5e3a",
   "icons": [
     {
       "src": "/app-icons/admin-192.png",
@@ -35,7 +35,7 @@
       "url": "/admin/floor?tab=map",
       "icons": [
         {
-          "src": "/app-icons/admin-map-96.png",
+          "src": "/app-icons/admin-96.png",
           "sizes": "96x96",
           "type": "image/png"
         }
@@ -46,7 +46,7 @@
       "url": "/admin/alerts",
       "icons": [
         {
-          "src": "/app-icons/admin-alerts-96.png",
+          "src": "/app-icons/admin-96.png",
           "sizes": "96x96",
           "type": "image/png"
         }
