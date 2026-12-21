@@ -68,6 +68,8 @@ export default function InterviewsPage() {
   const [busy, setBusy] = useState(false);
   const [spread, setSpread] = useState<string[]>([]);
   const [limit, setLimit] = useState('');
+  /* finished interviews pile up, so the list opens on the ones still waiting */
+  const [showDone, setShowDone] = useState(false);
 
   async function load(next = view) {
     const payload = await adminFetch<Payload>(`/api/admin/interviews?view=${next}`);
@@ -122,7 +124,8 @@ export default function InterviewsPage() {
     if (ok) setOpen(null);
   }
 
-  const list = results ?? data.items;
+  const doneCount = data.items.filter((item) => item.interview?.status === 'done').length;
+  const list = results ?? data.items.filter((item) => (item.interview?.status === 'done') === showDone);
 
   return (
     <div className="grid gap-5 p-4 text-white">
@@ -192,7 +195,18 @@ export default function InterviewsPage() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
         <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2">
-          {results ? <p className="text-sm text-zinc-400">{results.length} match{results.length === 1 ? '' : 'es'} for “{q}”</p> : null}
+          {results ? (
+            <p className="text-sm text-zinc-400">{results.length} match{results.length === 1 ? '' : 'es'} for “{q}”</p>
+          ) : (
+            <div className="flex gap-2">
+              <Button type="button" variant={showDone ? 'outline' : 'default'} className="h-9" onClick={() => setShowDone(false)}>
+                Waiting ({data.items.length - doneCount})
+              </Button>
+              <Button type="button" variant={showDone ? 'default' : 'outline'} className="h-9" onClick={() => setShowDone(true)}>
+                Done ({doneCount})
+              </Button>
+            </div>
+          )}
           {list.map((item) => (
             <article
               key={item.registration.id}
@@ -230,7 +244,13 @@ export default function InterviewsPage() {
           ))}
           {!list.length ? (
             <p className="rounded-xl border border-dashed border-white/15 px-4 py-6 text-center text-sm text-zinc-400">
-              {results ? 'No applicant matches that search.' : view === 'mine' ? 'Nobody is assigned to you yet. Search for an applicant to interview them.' : 'No interviews yet. Share out the queue above.'}
+              {results
+                ? 'No applicant matches that search.'
+                : showDone
+                  ? 'No finished interviews yet.'
+                  : view === 'mine'
+                    ? 'Nothing waiting for you. Search for an applicant to interview them.'
+                    : 'Nothing waiting. Share out the queue above.'}
             </p>
           ) : null}
         </section>

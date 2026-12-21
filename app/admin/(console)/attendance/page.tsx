@@ -834,6 +834,12 @@ function AttendanceDesk() {
         method: 'POST',
         body: JSON.stringify({ action }),
       });
+      // show the new state at once; the reload below confirms it
+      const next = action === 'submit' ? 'submitted' : action === 'verify' ? 'verified' : action === 'reopen' ? 'open' : null;
+      if (next) {
+        setSheet((current) => (current ? { ...current, sheetStatus: next } : current));
+        setAllShifts((list) => list.map((shift) => (shift.id === shiftId ? { ...shift, sheet_status: next } : shift)));
+      }
       toast.success(
         action === 'submit' ? 'Sheet submitted.'
           : action === 'verify' ? 'Sheet verified.'
@@ -936,6 +942,17 @@ function AttendanceDesk() {
                   {sheet?.teamName ? ` · ${sheet.teamName}` : ''}
                   {selected.is_floor_default || selected.id === defaultShiftId ? ' · floor default shift' : ''}
                 </p>
+              ) : null}
+              {/* the end-of-day steps, out where leads see them; the menu keeps the rarer actions */}
+              {selected && canSubmit && (sheet?.sheetStatus || selected.sheet_status || 'open') === 'open' ? (
+                <Button type="button" className="mt-2 h-10" onClick={() => void sheetAction('submit')}>
+                  Submit sheet for review
+                </Button>
+              ) : null}
+              {selected && canVerify && (sheet?.sheetStatus || selected.sheet_status) === 'submitted' ? (
+                <Button type="button" className="mt-2 h-10" onClick={() => void sheetAction('verify')}>
+                  Verify sheet
+                </Button>
               ) : null}
             </div>
             {attendanceOnly && locked ? (

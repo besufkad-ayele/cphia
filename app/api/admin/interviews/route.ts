@@ -129,6 +129,23 @@ export async function GET(request: NextRequest) {
     const interviewers = await loadInterviewers();
     const names = new Map(interviewers.map((i) => [i.id, i.name]));
 
+    // One person's interview, for the volunteer page where the desk decides.
+    // Interviewers who can't assign only see the ones they ran.
+    const registration = request.nextUrl.searchParams.get('registration');
+    if (registration) {
+      const [person, row] = await Promise.all([
+        supabase.from('registrations').select(PROFILE_COLUMNS).eq('id', registration).maybeSingle(),
+        supabase.from('ops_interviews').select('*').eq('registration_id', registration).maybeSingle(),
+      ]);
+      if (person.error) return dbError(person.error);
+      if (row.error) return dbError(row.error);
+      const interview = (row.data ?? undefined) as InterviewRow | undefined;
+      if (interview && !canAssign && interview.interviewer_id !== session.id) {
+        return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
+      }
+      return NextResponse.json({ item: person.data ? shape(person.data as Profile, interview, names) : null });
+    }
+
     // Search: any registration, with its interview if it has one.
     if (q) {
       const people = await supabase.from('registrations').select(PROFILE_COLUMNS).order('created_at', { ascending: false }).limit(10000);
