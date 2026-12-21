@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 import { isStandalone, usePwaInstall, type PwaApp } from './use-pwa-install';
 import { installNeed, type InstallNeed } from './install-rules';
 
@@ -29,7 +30,7 @@ function ShareIcon() {
 
 /**
  * On phones and tablets, the volunteer and staff pages are used only inside the installed
- * app. In a browser tab they are covered by this screen, which shows how to install it
+ * app. Sign-in stays open; after it, in a browser tab, the pages are covered by this screen, which shows how to install it
  * (or, in a browser built into another app, how to open the page in Chrome or Safari).
  * Computers keep working in the browser. NEXT_PUBLIC_REQUIRE_INSTALL=off turns it off.
  */
@@ -51,7 +52,9 @@ export function InstallGate({ app, children }: { app: PwaApp; children: ReactNod
     );
   }, []);
 
-  const gated = process.env.NEXT_PUBLIC_REQUIRE_INSTALL !== 'off' && !!need && need.kind !== 'none';
+  // Sign-in pages stay open: people sign in first, then install.
+  const signIn = /\/login\/?$/.test(usePathname() ?? '');
+  const gated = process.env.NEXT_PUBLIC_REQUIRE_INSTALL !== 'off' && !signIn && !!need && need.kind !== 'none';
   useEffect(() => {
     if (gated) heading.current?.focus();
   }, [gated, done]);
@@ -109,7 +112,7 @@ export function InstallGate({ app, children }: { app: PwaApp; children: ReactNod
                 <h1 id="install-gate-title" ref={heading} tabIndex={-1} className="text-2xl font-semibold leading-tight outline-none" style={white}>
                   {name} is installed
                 </h1>
-                <p style={soft}>Open it from your home screen to sign in and continue. You can close this browser tab.</p>
+                <p style={soft}>Open it from your home screen to continue. You can close this browser tab.</p>
               </>
             ) : (
               <>
@@ -124,7 +127,7 @@ export function InstallGate({ app, children }: { app: PwaApp; children: ReactNod
                   <ol className="grid w-full gap-3">
                     <li className={step} style={stepStyle}><span className={num} style={numStyle}>1</span><span>Tap <strong>Share</strong> <ShareIcon /> at the bottom of Safari (in Chrome, at the top right).</span></li>
                     <li className={step} style={stepStyle}><span className={num} style={numStyle}>2</span><span>Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</span></li>
-                    <li className={step} style={stepStyle}><span className={num} style={numStyle}>3</span><span>Open <strong>{name}</strong> from your home screen and sign in there. Signing in here doesn&apos;t carry over.</span></li>
+                    <li className={step} style={stepStyle}><span className={num} style={numStyle}>3</span><span>Open <strong>{name}</strong> from your home screen. On iPhone you sign in once more inside the app.</span></li>
                   </ol>
                 ) : canPrompt ? (
                   <button
