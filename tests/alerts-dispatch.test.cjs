@@ -52,6 +52,7 @@ function setup({ incidents, optIns = [], admins = {}, scope = [] }) {
     '@/app/lib/admin/team-scope': { isTeamScopedLead: (s) => s.roleKey === 'supervisor' },
     '@/app/lib/tracking/persistence': { withTracking: async (_scope, fn) => fn({ all: () => optIns }) },
     '@/app/lib/tracking/notify': { deliver: async (task, path) => sent.push({ ...task, path }) },
+    '@/app/lib/drills/server': { drillTick: async () => {} },
     './model': model,
   });
   return { dispatch, sent };

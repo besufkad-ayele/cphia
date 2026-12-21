@@ -12,6 +12,7 @@ import {
 } from '@/components/portal/location-consent';
 import { href } from '@/lib/app-href';
 import { VolunteerMessages } from '@/components/messages/messages';
+import { VolunteerDrill } from '@/components/drills/drills';
 
 type PortalMe = {
   profile: {
@@ -156,6 +157,7 @@ export default function PortalHomePage() {
         </p>
       ) : null}
 
+      <VolunteerDrill />
       <VolunteerMessages />
 
       <PortalLocationConsentCard

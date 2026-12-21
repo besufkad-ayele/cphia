@@ -4,6 +4,7 @@ import { assignments, assignmentIndex } from '../admin/leadership';
 import { isTeamScopedLead } from '@/app/lib/admin/team-scope';
 import { withTracking } from '@/app/lib/tracking/persistence';
 import { deliver } from '@/app/lib/tracking/notify';
+import { drillTick } from '@/app/lib/drills/server';
 import { overdue, canWork, reporterNotice, type Incident, type Actor, type Role } from './model';
 
 export function deliveryEnabled() {
@@ -31,6 +32,7 @@ export async function dispatchAlerts() {
   try {
     const db = getSupabaseAdmin();
     await tellReporters(db, Date.now());
+    await drillTick(db, Date.now());
     const people = await withTracking({ view: 'subscribers' }, (store) =>
       store.all<string>('incident-opt-in'),
     );

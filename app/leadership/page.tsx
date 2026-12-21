@@ -14,6 +14,7 @@ import { LocationPrompt } from '@/components/tracking/prompt';
 import { AlertCenter } from '@/components/alerts/center';
 import { Courses } from '@/components/courses/courses';
 import { MessageDesk } from '@/components/messages/messages';
+import { LeadDrill } from '@/components/drills/drills';
 import { TrackingDesk } from '@/components/tracking/desk';
 import { controlClass } from '@/components/admin/console';
 import { href } from '@/lib/app-href';
@@ -125,6 +126,7 @@ function Workspace() {
         <a href="/api/admin/logout" className="flex min-h-11 items-center gap-2 text-sm" aria-label="Sign out"><LogOut size={18} /><span className="hidden sm:inline">Sign out</span></a>
       </header>
       {desk?.live && <LocationPrompt view="lead" />}
+      {desk && <LeadDrill />}
       {(loadError || error) && <p role="alert" className="mb-4 text-rose-300">{loadError || error} <button className="underline" onClick={() => { warn(''); void load(); }}>Refresh</button></p>}
       {!desk ? !loadError && 'Loading your assignments…' :
         unavailable ? <section className="rounded-2xl border border-white/10 bg-black/25 p-5" role="status">
