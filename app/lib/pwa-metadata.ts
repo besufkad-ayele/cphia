@@ -22,10 +22,10 @@ export function appMetadata(app: InstallableApp): Metadata {
       statusBarStyle: 'black',
     },
     icons: {
+      // the browser tab shows the Ethiopia mark; the installed app keeps its own icon below and in the manifest
       icon: [
-        { url: `/app-icons/${file}-32.png`, sizes: '32x32', type: 'image/png' },
-        { url: `/app-icons/${file}-192.png`, sizes: '192x192', type: 'image/png' },
-        { url: `/app-icons/${file}-512.png`, sizes: '512x512', type: 'image/png' },
+        { url: '/icons/portal-192.png', sizes: '192x192', type: 'image/png' },
+        { url: '/icons/portal-512.png', sizes: '512x512', type: 'image/png' },
       ],
       apple: [{ url: `/app-icons/${file}-180.png`, sizes: '180x180', type: 'image/png' }],
     },
