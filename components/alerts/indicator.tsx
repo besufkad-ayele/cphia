@@ -26,6 +26,18 @@ export function AlertProvider({
   portal?: boolean;
 }) {
   const state = useAlertState(practice, portal);
+  const pending = state.summary?.pending;
+  // The number of alerts awaiting a response, on the installed app's icon where the phone
+  // supports it (Android, and iPhone 16.4+ once notifications are allowed).
+  useEffect(() => {
+    if (state.demo || pending === undefined) return;
+    const nav = navigator as Navigator & {
+      setAppBadge?: (count: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    const done = pending > 0 ? nav.setAppBadge?.(pending) : nav.clearAppBadge?.();
+    done?.catch(() => {});
+  }, [pending, state.demo]);
   return <AlertContext.Provider value={state}>{children}</AlertContext.Provider>;
 }
 export function AlertButton({
@@ -76,13 +88,17 @@ export function AlertMenuBadge() {
   );
 }
 
-export function AlertIndicator() {
+export function AlertIndicator({ leadership = false, inboxOpen = false }: {
+  leadership?: boolean; inboxOpen?: boolean;
+} = {}) {
   const path = usePathname();
   const { portal, summary, setSummary, demo, role, openInbox } = useContext(AlertContext)!;
   const dest = portal ? '/portal/alerts' : '/admin/alerts';
+  const target = leadership ? '/leadership?view=alerts' : dest;
+  const inCenter = inboxOpen || path === dest;
   const hidden = path === '/portal/login' || path === '/admin/login';
   useEffect(() => {
-    if (hidden || path === dest) return;
+    if (hidden || inCenter) return;
     let active = true;
     async function check() {
       if (document.hidden) return;
@@ -113,14 +129,14 @@ export function AlertIndicator() {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', check);
     };
-  }, [demo, role, path, dest, hidden, setSummary]);
+  }, [demo, role, path, dest, inCenter, hidden, setSummary]);
   if (hidden) return null;
   return (
     <>
-      {path !== dest && summary?.notices?.length ? (
+      {!inCenter && summary?.notices?.length ? (
         <Link
           role="alert"
-          href={href(dest)}
+          href={href(target)}
           className="fixed left-1/2 top-16 z-50 grid w-[min(90vw,45rem)] -translate-x-1/2 gap-2 rounded-xl border border-red-500 bg-red-950 p-3 text-sm text-white shadow-lg"
         >
           {summary.notices.map((n) => (
@@ -133,7 +149,7 @@ export function AlertIndicator() {
       ) : null}
       <AlertButton
         summary={summary}
-        url={path === dest ? undefined : dest + (summary?.privatePending ? '?private=1' : '')}
+        url={inCenter ? undefined : target + (summary?.privatePending ? (leadership ? '&private=1' : '?private=1') : '')}
         onClick={() => openInbox.current?.()}
       />
     </>

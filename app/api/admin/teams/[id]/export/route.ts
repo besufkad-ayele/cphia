@@ -1,3 +1,9 @@
+import { readAll } from '@/app/lib/supabase/read-all';
+type TeamMemberRow = {
+  captain_lead_id: string | null; cover_lead_id: string | null; cover_until: string | null;
+  id?: string; role: string; assignment_role?: string | null; registration_id: string;
+  registrations: Record<string, unknown> | Record<string, unknown>[] | null;
+};
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import ExcelJS from 'exceljs';
@@ -42,13 +48,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     const adminIds = [team.supervisor_admin_id, team.co_supervisor_admin_id].filter(Boolean) as string[];
     const [members, leads, admins, shifts] = await Promise.all([
-      supabase
-        .from('ops_team_members')
-        .select(
-          'role, captain_lead_id, cover_lead_id, cover_until, registrations(registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
-        )
-        .eq('team_id', id)
-        .order('created_at', { ascending: true }),
+      // Page by page: an export must never stop at the API's 1,000 rows per request.
+      readAll<TeamMemberRow>((from, to) =>
+        supabase
+          .from('ops_team_members')
+          .select(
+            'registration_id, role, captain_lead_id, cover_lead_id, cover_until, registrations(registration_id, first_name, middle_name, last_name, sector, health_subsectors, role_subsectors, email, phone, review_status)',
+          )
+          .eq('team_id', id)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)),
       supabase
         .from('ops_team_leads')
         .select('id, role, admins(full_name, email, role_key)')
@@ -63,7 +73,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         .eq('team_id', id)
         .order('shift_date', { ascending: true }),
     ]);
-    if (members.error) return dbError(members.error);
+    if (members.error) return dbError(members.error as never);
     if (leads.error) return dbError(leads.error);
     if (admins.error) return dbError(admins.error);
     if (shifts.error) return dbError(shifts.error);
@@ -76,6 +86,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       }),
     );
     const nowMs = Date.now();
+    if (scopedTeamIds) {
+      const scope = await readAll<{ registration_id: string }>((from, to) =>
+        supabase.from('leadership_scope').select('registration_id')
+          .eq('admin_id', gate.session.id).eq('team_id', id)
+          .order('registration_id').range(from, to));
+      if (scope.error) return dbError(scope.error as never);
+      const allowed = new Set(scope.data.map(row => row.registration_id));
+      members.data = members.data.filter(row => allowed.has(row.registration_id));
+    }
     const unassignedCount = (members.data ?? []).filter((member) => !member.captain_lead_id && !(member.cover_lead_id && member.cover_until && Date.parse(member.cover_until) > nowMs)).length;
     const cohort = one(team.ops_cohorts as { name: string; code: string } | { name: string; code: string }[] | null);
     const workbook = new ExcelJS.Workbook();

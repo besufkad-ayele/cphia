@@ -1,4 +1,4 @@
-import { Countdown, SharePosition } from './operations';
+import { Countdown, Ladder, SharePosition } from './operations';
 import { nextStep } from './next-step';
 import { CircleCheck, CircleX, ChevronDown, MessageCircle, MapPin } from 'lucide-react';
 import { Photo } from './photo';
@@ -105,6 +105,7 @@ export function Detail({
           </p>
         )}
         <Countdown item={i} now={data.now} />
+        <Ladder item={i} now={data.now} />
         {i.canShare && <SharePosition item={i} send={send} practice={!endpoint} />}
         {i.position && (
           <p>

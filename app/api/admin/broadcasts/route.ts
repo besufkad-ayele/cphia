@@ -1,8 +1,10 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logActivity } from '@/app/lib/admin/activity';
 import { dbError, requireCapability } from '@/app/lib/admin/guard';
-import { sendRegistrationEmail } from '@/app/lib/email/registration';
+import { deliverBroadcast } from '@/app/lib/broadcasts/deliver';
+import { noticeEmailConfigured } from '@/app/lib/email/notice';
+import { chunks, readAll } from '@/app/lib/supabase/read-all';
 import { getSupabaseAdmin } from '@/app/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -57,39 +59,55 @@ export async function POST(request: NextRequest) {
       { status: 400 },
     );
   }
+  if (channel === 'email' && !noticeEmailConfigured()) {
+    return NextResponse.json(
+      { error: 'EMAIL_NOT_CONFIGURED', message: 'Email delivery is not configured on this server.' },
+      { status: 503 },
+    );
+  }
 
   try {
     const supabase = getSupabaseAdmin();
     const recipients: Array<{ registration_id: string; destination: string }> = [];
+    const pick = (person: { email?: string | null; phone?: string | null } | null | undefined) =>
+      (channel === 'email' ? person?.email : person?.phone)?.trim() || '';
 
+    // Every recipient is read. The database returns at most 1,000 rows per request.
     if (shiftId) {
-      let marksQuery = supabase
-        .from('ops_attendance')
-        .select('registration_id, status, registrations(email, phone)')
-        .eq('shift_id', shiftId);
-      if (presentOnly) marksQuery = marksQuery.in('status', ['present', 'late']);
-      const { data: marks, error } = await marksQuery;
-      if (error) return dbError(error);
-      for (const mark of marks ?? []) {
+      const marks = await readAll<{
+        registration_id: string;
+        registrations: { email: string | null; phone: string | null } | { email: string | null; phone: string | null }[] | null;
+      }>((from, to) => {
+        let q = supabase
+          .from('ops_attendance')
+          .select('registration_id, registrations(email, phone)')
+          .eq('shift_id', shiftId);
+        if (presentOnly) q = q.in('status', ['present', 'late']);
+        return q.order('registration_id').range(from, to);
+      });
+      if (marks.error) return dbError(marks.error);
+      for (const mark of marks.data) {
         const person = Array.isArray(mark.registrations) ? mark.registrations[0] : mark.registrations;
-        if (!person || !mark.registration_id) continue;
-        const destination = channel === 'email' ? person.email : person.phone;
-        if (destination) recipients.push({ registration_id: mark.registration_id, destination });
+        const destination = pick(person);
+        if (mark.registration_id && destination) recipients.push({ registration_id: mark.registration_id, destination });
       }
     } else if (cohortId) {
       const { data: cohort } = await supabase.from('ops_cohorts').select('code').eq('id', cohortId).maybeSingle();
       if (!cohort?.code) {
         return NextResponse.json({ error: 'UNKNOWN_COHORT' }, { status: 404 });
       }
-      const { data: people, error } = await supabase
-        .from('registrations')
-        .select('id, email, phone')
-        .eq('cohort', cohort.code)
-        .eq('review_status', 'approved')
-        .limit(2000);
-      if (error) return dbError(error);
-      for (const person of people ?? []) {
-        const destination = channel === 'email' ? person.email : person.phone;
+      const people = await readAll<{ id: string; email: string | null; phone: string | null }>((from, to) =>
+        supabase
+          .from('registrations')
+          .select('id, email, phone')
+          .eq('cohort', cohort.code)
+          .eq('review_status', 'approved')
+          .order('id')
+          .range(from, to),
+      );
+      if (people.error) return dbError(people.error);
+      for (const person of people.data) {
+        const destination = pick(person);
         if (destination) recipients.push({ registration_id: person.id, destination });
       }
     }
@@ -109,47 +127,23 @@ export async function POST(request: NextRequest) {
     if (broadcastError) return dbError(broadcastError);
     if (!broadcast) return NextResponse.json({ error: 'SAVE_FAILED' }, { status: 500 });
 
-    const recipientRows = recipients.slice(0, 500).map((row) => ({
-      broadcast_id: broadcast.id,
-      registration_id: row.registration_id,
-      destination: row.destination,
-      status: channel === 'sms' ? 'queued' : 'queued',
-      error: '',
-    }));
-
-    if (recipientRows.length) {
-      const { error: recipientsError } = await supabase.from('ops_broadcast_recipients').insert(recipientRows);
-      if (recipientsError) return dbError(recipientsError);
-    }
-
-    let sent = 0;
-    let failed = 0;
-    let skipped = 0;
-    if (channel === 'email') {
-      for (const row of recipients.slice(0, 50)) {
-        if (!row.destination) {
-          skipped += 1;
-          continue;
-        }
-        const ok = await sendRegistrationEmail({
-          to: row.destination,
-          registrationId: 'NOTICE',
-          firstName: 'Volunteer',
-          lastName: '',
-          sector: subject || 'Ethiopia Volunteers notice',
-        }).catch(() => false);
-        // Reuse registration mailer as a simple delivery path; update recipient row.
-        await supabase
-          .from('ops_broadcast_recipients')
-          .update({ status: ok ? 'sent' : 'failed', error: ok ? '' : 'send_failed' })
-          .eq('broadcast_id', broadcast.id)
-          .eq('registration_id', row.registration_id);
-        if (ok) sent += 1;
-        else failed += 1;
-      }
-      if (recipients.length > 50) {
-        // Remainder stay queued for a future job.
-      }
+    // SMS has no provider yet. Its rows are recorded as skipped instead of waiting forever.
+    const rows: { id: string; destination: string }[] = [];
+    for (const part of chunks(recipients, 500)) {
+      const { data, error } = await supabase
+        .from('ops_broadcast_recipients')
+        .insert(
+          part.map((row) => ({
+            broadcast_id: broadcast.id,
+            registration_id: row.registration_id,
+            destination: row.destination,
+            status: channel === 'sms' ? 'skipped' : 'queued',
+            error: channel === 'sms' ? 'sms_not_connected' : '',
+          })),
+        )
+        .select('id, destination');
+      if (error) return dbError(error);
+      rows.push(...(data ?? []));
     }
 
     await logActivity({
@@ -158,17 +152,27 @@ export async function POST(request: NextRequest) {
       summary: `${gate.session.fullName} created a ${channel} broadcast (${recipients.length} recipients)`,
       entityType: 'broadcast',
       entityId: broadcast.id,
-      metadata: { channel, recipients: recipients.length, sent, failed, skipped, shiftId, cohortId },
+      metadata: { channel, recipients: recipients.length, shiftId, cohortId },
       request,
     });
+
+    // Emails go out after the reply, so a large event does not hold the page open.
+    if (channel === 'email' && rows.length) {
+      const title = subject || 'Ethiopia Volunteers notice';
+      after(() =>
+        deliverBroadcast(
+          broadcast.id,
+          rows.map((row) => ({ id: row.id, to: row.destination, subject: title, text })),
+        ),
+      );
+    }
 
     return NextResponse.json({
       ok: true,
       id: broadcast.id,
       recipients: recipients.length,
-      sent,
-      failed,
-      skipped,
+      sending: channel === 'email' ? rows.length : 0,
+      skipped: channel === 'sms' ? rows.length : 0,
     });
   } catch (error) {
     return dbError(error as { message?: string });

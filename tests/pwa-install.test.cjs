@@ -54,7 +54,8 @@ test('iPhone Safari uses manual installation and hides the button in standalone 
   assert.equal(safari.render().installed, false);
   assert.equal(safari.render().canPrompt, false);
   assert.equal(workspace(ua, true).render().installed, true);
-  assert.deepEqual(safari.registrations, [{ script: '/sw-admin.js', scope: '/admin' }]);
+  // "/" so captains' and supervisors' /leadership pages are inside the Admin app.
+  assert.deepEqual(safari.registrations, [{ script: '/sw-admin.js', scope: '/' }]);
 });
 
 for (const outcome of ['accepted', 'dismissed', 'unavailable']) {
@@ -118,5 +119,100 @@ for (const app of ['admin', 'portal']) {
     headers={'cache-control':'public'};
     await load('/_next/static/demo.js','script');
     assert.deepEqual(saved,[origin+'/_next/static/demo.js']);
+  });
+}
+
+const pngSize = (file) => {
+  const b = fs.readFileSync(file);
+  assert.equal(b.toString('ascii', 1, 4), 'PNG', file + ' is a PNG');
+  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+};
+
+test('two apps with their own name, colour, icons and shortcuts; leaders stay inside the Admin app', () => {
+  const portal = JSON.parse(fs.readFileSync('public/manifests/portal.webmanifest', 'utf8'));
+  const admin = JSON.parse(fs.readFileSync('public/manifests/admin.webmanifest', 'utf8'));
+  assert.equal(portal.name, 'COP 32 Volunteer');
+  assert.equal(admin.name, 'COP 32 Admin');
+  assert.notEqual(portal.theme_color, admin.theme_color);
+  assert.notEqual(portal.id, admin.id);
+  assert.equal(portal.scope, '/portal');
+  assert.equal(admin.scope, '/');
+  for (const m of [portal, admin]) {
+    assert.equal(m.display, 'standalone');
+    assert.ok(m.start_url.startsWith(m.scope));
+    assert.ok(m.icons.some((i) => i.purpose === 'maskable'), 'Android can crop it to its own shape');
+    for (const icon of [...m.icons, ...m.shortcuts.flatMap((s) => s.icons)]) {
+      const [w, h] = pngSize('public' + icon.src);
+      assert.equal(w + 'x' + h, icon.sizes, icon.src);
+    }
+    for (const s of m.shortcuts) assert.ok(new URL(s.url, 'https://x.invalid').pathname.startsWith(m.scope), s.url);
+  }
+  // Every icon a layout names exists, including the iPhone home-screen icon.
+  for (const app of ['volunteer', 'admin'])
+    for (const size of [32, 180, 192, 512]) assert.deepEqual(pngSize(`public/app-icons/${app}-${size}.png`), [size, size]);
+});
+
+for (const [app, page, inside, outside] of [
+  ['admin', '/offline/admin.html', ['/admin', '/admin/floor', '/leadership'], ['/portal', '/register']],
+  ['portal', '/offline/volunteer.html', ['/portal', '/portal/alerts'], ['/admin', '/leadership']],
+]) {
+  test(app + ' shows its own offline screen for its pages only, and never caches pages', async () => {
+    const listeners = {}, stored = {};
+    let online = true;
+    const origin = 'https://practice.invalid';
+    vm.runInNewContext(fs.readFileSync('public/sw-' + app + '.js', 'utf8'), {
+      self: { location: { origin }, addEventListener: (name, fn) => listeners[name] = fn, skipWaiting() {} },
+      URL, Response,
+      fetch: async () => { if (!online) throw new TypeError('offline'); return new Response('live page'); },
+      caches: {
+        open: async () => ({ add: async (url) => { stored[url] = new Response('offline screen'); }, put() {}, match: async () => undefined }),
+        match: async (url) => stored[url] && new Response('offline screen'),
+      },
+    });
+    let installing;
+    listeners.install({ waitUntil: (task) => { installing = task; } });
+    await installing;
+    assert.deepEqual(Object.keys(stored), [page], 'the offline screen is saved on install');
+    const open = (path) => {
+      let task;
+      listeners.fetch({ request: { url: origin + path, method: 'GET', mode: 'navigate', destination: 'document' }, respondWith: (p) => task = p });
+      return task;
+    };
+    for (const path of inside) assert.equal(await (await open(path)).text(), 'live page', 'online: the real page');
+    online = false;
+    for (const path of inside) assert.equal(await (await open(path)).text(), 'offline screen', 'offline: ' + path);
+    for (const path of outside) assert.equal(open(path), undefined, 'not this app: ' + path);
+  });
+}
+
+test('the offline screens are self-contained and reconnect by themselves', () => {
+  for (const app of ['volunteer', 'admin']) {
+    const html = fs.readFileSync('public/offline/' + app + '.html', 'utf8');
+    assert.match(html, /You're offline/);
+    assert.match(html, /addEventListener\('online'/);
+    assert.doesNotMatch(html, /src="http|href="http/, 'nothing loaded from the network');
+  }
+});
+
+for (const [app, fallback, paths] of [
+  ['admin', '/admin/floor', ['/leadership?view=alerts','/leadership?view=messages','/leadership?tab=checks','/leadership?tab=map','/admin/alerts','/admin/courses','/admin/floor?tab=map']],
+  ['portal', '/portal', ['/portal/alerts','/portal/courses']],
+]) {
+  test(app + ' sends taps to the intended screen and rejects external links', async () => {
+    const listeners = {};
+    let opened, data, pending;
+    const waitUntil = task => { pending = task; };
+    vm.runInNewContext(fs.readFileSync('public/sw-' + app + '.js','utf8'), { self: {
+      addEventListener: (key, fn) => { listeners[key] = fn; },
+      registration: { showNotification: async (_, opts) => { data = opts.data; } },
+      clients: { openWindow: async url => { opened = url; } },
+    } });
+    for (const path of [...paths, 'https://example.invalid']) {
+      listeners.push({ data: { json: () => ({path}) }, waitUntil });
+      await pending;
+      listeners.notificationclick({ notification: { data, close() {} }, waitUntil });
+      await pending;
+      assert.equal(opened, paths.includes(path) ? path : fallback);
+    }
   });
 }

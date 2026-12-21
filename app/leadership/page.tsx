@@ -2,6 +2,11 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { MessageSquare, LockKeyhole } from 'lucide-react';
+import { InstallAppButton } from '@/components/pwa/install-app-button';
+import { MessageDesk } from '@/components/messages/messages';
+import { LeadDrill } from '@/components/drills/drills';
+import { SpaceEditor } from '@/components/leadership/space-editor';
 import Link from 'next/link';
 import {
   CalendarCheck,
@@ -66,6 +71,8 @@ type CoverRequest = {
   untilAt: string; reason: string; status: 'pending' | 'approved' | 'declined'; createdAt: string;
 };
 type Desk = {
+  captains?: Record<string, { name: string; role: string; assigned: number }[]>;
+  liveReason?: string | null; alertReason?: string | null;
   name: string; role: string; adminId?: string; teams: Team[]; mark: boolean; submit: boolean;
   attendance: boolean; alerts: boolean; courses: boolean; live: boolean; interviews?: boolean;
   handovers?: Handover[]; coverRequests?: CoverRequest[];
@@ -209,6 +216,9 @@ function Workspace() {
   const captainGroups = useMemo(() => {
     if (!team || !isSupervisor) return [];
     const groups = new Map<string, { label: string; total: number; expiring: boolean }>();
+    for (const captain of desk?.captains?.[team.id] ?? []) {
+      groups.set(captain.name, { label: captain.name, total: 0, expiring: false });
+    }
     for (const m of team.members) {
       const key = m.captain || 'Unassigned';
       const entry = groups.get(key) ?? { label: key, total: 0, expiring: false };
@@ -217,7 +227,7 @@ function Workspace() {
       groups.set(key, entry);
     }
     return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label));
-  }, [team, isSupervisor]);
+  }, [team, isSupervisor, desk?.captains]);
 
   const hasNamedCaptains = captainGroups.some((g) => g.label !== 'Unassigned');
 
@@ -315,6 +325,11 @@ function Workspace() {
 
   // Discard cached learner/incident details when the roster changes during a session.
   const scopeKey = desk?.teams.map((t) => [t.id, ...t.members.map((m) => m.id + ':' + m.captain)].join(',')).join('|');
+  const liveTab = !view && params.has('tab');
+  const locked = !desk ? null
+    : liveTab && !desk.live ? desk.liveReason || 'Live tracking unavailable.'
+    : view === 'alerts' && !desk.alerts ? desk.alertReason || 'Alerts unavailable.'
+    : view === 'courses' && !desk.courses ? 'Ask your administrator for course access.' : null;
   const items: NavItem[] = [
     {
       key: 'team',
@@ -336,21 +351,21 @@ function Workspace() {
     },
     {
       key: 'live',
-      label: 'Live floor',
+      label: 'Live tracking',
       detail: 'Live locations and boundary checks',
       icon: MapPinned,
       url: '/leadership?tab=map',
-      active: params.has('tab'),
-      show: desk?.live,
+      active: liveTab,
+      show: true,
     },
     {
       key: 'alerts',
-      label: 'Alert Center',
+      label: 'Alerts',
       detail: 'Report incidents and coordinate',
       icon: Siren,
       url: '/leadership?view=alerts',
       active: view === 'alerts',
-      show: desk?.alerts,
+      show: true,
     },
     {
       key: 'courses',
@@ -359,7 +374,11 @@ function Workspace() {
       icon: GraduationCap,
       url: '/leadership?view=courses',
       active: view === 'courses',
-      show: desk?.courses,
+      show: true,
+    },
+    {
+      key: 'messages', label: 'Messages', detail: 'Team updates and read receipts',
+      icon: MessageSquare, url: '/leadership?view=messages', active: view === 'messages', show: true,
     },
     {
       key: 'evaluation',
@@ -551,7 +570,8 @@ function Workspace() {
             </div>
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               <ThemeToggle />
-              {desk?.alerts && <AlertIndicator />}
+              <InstallAppButton app="admin" detailed={false} variant="ghost" />
+              {desk?.alerts && <AlertIndicator leadership inboxOpen={view === 'alerts'} />}
               <Button variant="ghost" size="sm" className="text-zinc-300 hover:text-white md:hidden" onClick={() => void signOut()}>
                 Sign out
               </Button>
@@ -560,6 +580,7 @@ function Workspace() {
         </header>
 
         <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 pt-5 pb-28 sm:px-6 md:pb-12 print:pb-6">
+          {desk && <LeadDrill />}
           {desk?.live && <div className="mb-4 print:hidden"><LocationPrompt view="lead" /></div>}
           {(loadError || error) && (
             <p role="alert" className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
@@ -575,6 +596,12 @@ function Workspace() {
 
           {!desk ? (
             !loadError && <div className="py-12 text-center text-sm text-zinc-400">Loading your assignments…</div>
+          ) : locked ? (
+            <section role="status" className="flex gap-3 rounded-2xl border border-white/15 p-5">
+              <LockKeyhole size={20} aria-hidden />{locked}
+            </section>
+          ) : view === 'messages' ? (
+            <MessageDesk key={scopeKey} title="Messages to me" />
           ) : view === 'attendance' && desk.attendance ? (
             <AdminAttendancePage key={scopeKey} />
           ) : view === 'alerts' && desk.alerts ? (
@@ -585,7 +612,7 @@ function Workspace() {
             <EvaluationPage />
           ) : view === 'interviews' && desk.interviews ? (
             <InterviewsPage />
-          ) : params.has('tab') && desk.live ? (
+          ) : liveTab && desk.live ? (
             <TrackingDesk key={scopeKey} leadership>{null}</TrackingDesk>
           ) : !team ? (
             <section className="rounded-3xl border border-white/10 bg-black/35 p-6 backdrop-blur-xl">
@@ -594,6 +621,7 @@ function Workspace() {
             </section>
           ) : (
             <div className="grid gap-5">
+              {isSupervisor && <SpaceEditor key={team.id} teamId={team.id} onChanged={() => void load()} />}
               <section className="rounded-3xl border border-white/10 bg-black/35 p-5 backdrop-blur-xl">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -862,7 +890,7 @@ function Workspace() {
       {/* Mobile bottom dock matching AdminShell */}
       <nav
         aria-label="Quick navigation"
-        className="fixed inset-x-3 bottom-[calc(.6rem+env(safe-area-inset-bottom))] z-30 flex gap-1 rounded-2xl border border-white/10 bg-black/75 p-1.5 backdrop-blur-xl print:hidden md:hidden"
+        className="fixed inset-x-3 bottom-[calc(.6rem+env(safe-area-inset-bottom))] z-30 flex gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-black/75 p-1.5 backdrop-blur-xl print:hidden md:hidden"
       >
         {visibleItems.map((item) => {
           const Icon = item.icon;
@@ -872,7 +900,7 @@ function Workspace() {
               href={href(item.url)}
               aria-current={item.active ? 'page' : undefined}
               className={cn(
-                'flex flex-1 flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] font-medium transition',
+                'flex shrink-0 grow flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] font-medium transition',
                 item.active
                   ? 'bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(231,193,90,0.45)]'
                   : 'text-zinc-400 hover:text-white',

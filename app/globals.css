@@ -801,3 +801,22 @@ html.admin-dark [data-slot='dialog-content'],
     padding-inline: 1px;
   }
 }
+
+/* Installed apps (CPHIA Volunteer, CPHIA Admin): behave like an app, not a web page. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+@media (display-mode: standalone) {
+  html,
+  body {
+    /* No rubber-band bounce or pull-to-refresh: the screens refresh themselves. */
+    overscroll-behavior: none;
+  }
+  body {
+    /* Keep content clear of the notch when the phone is turned sideways. */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    -webkit-tap-highlight-color: transparent;
+  }
+}

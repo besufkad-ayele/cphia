@@ -30,6 +30,7 @@ const tables = {
     { admin_id: medical, responsibility: 'Medical' },
   ].map((r) => ({ ...r, admins: { full_name: r.responsibility, permissions: ['alerts.view'] } })),
 };
+const filters = [];
 const db = {
   from(table) {
     let rows = tables[table],
@@ -49,7 +50,8 @@ const db = {
       in() {
         return this;
       },
-      or() {
+      or(filter) {
+        filters.push(table + ' ' + filter);
         return this;
       },
       neq() {
@@ -212,6 +214,23 @@ test('Alert Center API lifecycle, role gates and sample isolation', async () => 
     const settings = { action: 'Settings', settings: { phone: '', extra: [] } };
     assert.equal((await request(admin, settings)).status, 403);
     assert.equal((await request(boss, settings)).status, 200);
+  } finally {
+    process.env = env;
+  }
+});
+
+test('A captain reads only alerts from their own teams', async () => {
+  const env = { ...process.env };
+  process.env.TRACKING_MODE = 'test';
+  process.env.ALERT_CENTER = 'live';
+  try {
+  filters.length = 0;
+  assert.equal((await request(captain)).status, 200);
+  const reads = filters.filter((f) => f.startsWith('alert_incidents '));
+  assert.ok(reads.includes('alert_incidents record->area->>id.in.("' + team + '"),record->>reporter.eq."a:' + captain + '"'), reads.join(' | '));
+  filters.length = 0;
+  await request(admin);
+  assert.ok(!filters.some((f) => f.includes('record->area->>id')));
   } finally {
     process.env = env;
   }

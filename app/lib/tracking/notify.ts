@@ -24,12 +24,21 @@ export function notices(rows: Row[], now: number, allowed?: Set<string>) {
         tasks.push({ person: r.person, id: id + r.monitor, text: r.monitor === 'Stale'
           ? 'Location updates paused. Open your shift to resume or stop sharing.'
           : 'You appear outside your assigned area. Please check with your lead.' });
-      const leads = rows.filter(l => l.team === r.team && assigned(l, r) && l.person !== r.person && l.duty === 'On duty');
-      if (r.monitor === 'Captain review' || r.monitor === 'Supervisor review') {
-        const role = r.monitor === 'Captain review' && r.role === 'Volunteer' && leads.some(l => l.role === 'Zone captain')
-          ? 'Zone captain' : 'Supervisor';
-        for (const l of leads.filter(l => l.role === role && r.role !== 'Supervisor'))
-          tasks.push({ person: l.person, id: id + ':' + l.person, text: 'Repeated readings outside an assigned zone. Review Live Floor.' });
+      // Every lead of the team is alerted, on duty or not (on break or checked out of their
+      // own shift). Captains still only for the volunteers assigned to them.
+      const leads = rows.filter(l => l.team === r.team && assigned(l, r) && l.person !== r.person && l.role !== 'Volunteer');
+      if ((r.monitor === 'Captain review' || r.monitor === 'Supervisor review') && r.role !== 'Supervisor') {
+        const captains = leads.filter(l => l.role === 'Zone captain');
+        // Captain review goes to the captains; supervisors join when no captain is on duty,
+        // as they did before off-duty leads were included.
+        const toCaptains = r.monitor === 'Captain review' && r.role === 'Volunteer' && captains.length > 0;
+        const withSupervisors = !toCaptains || !captains.some(l => l.duty === 'On duty');
+        const people = new Set([
+          ...(toCaptains ? captains : []),
+          ...(withSupervisors ? leads.filter(l => l.role === 'Supervisor') : []),
+        ].map(l => l.person));
+        for (const person of people)
+          tasks.push({ person, id: id + ':' + person, text: 'Repeated readings outside an assigned zone. Review Live Floor.' });
       }
     }
     const c = r.pending;
@@ -39,8 +48,7 @@ export function notices(rows: Row[], now: number, allowed?: Set<string>) {
       for (const lead of rows)
         if (
           lead.team === r.team && assigned(lead, r) &&
-          lead.duty !== 'Break' &&
-          lead.duty !== 'Checked out' &&
+          // On break or checked out, a lead still hears about escalations in their team.
           lead.end > now &&
           lead.role !== 'Volunteer' &&
           lead.person !== r.person &&
@@ -65,14 +73,15 @@ export function notices(rows: Row[], now: number, allowed?: Set<string>) {
 }
 export async function deliver(
   task: ReturnType<typeof notices>[number],
-  destination?: '/admin/alerts' | '/leadership?view=alerts' | '/leadership?tab=checks',
+  destination?: '/leadership?view=alerts' | '/leadership?tab=checks' | '/admin/alerts' | '/portal/alerts' | '/portal' | '/leadership' | '/leadership?view=messages' | '/leadership?tab=map' | '/admin/floor?tab=map',
 ) {
   const env = process.env,
     path = destination ?? (task.person.startsWith('a:') ? '/leadership?tab=checks' : '/portal');
   const scope = { view: 'device' as const, key: task.person, sent: ['tg' + task.id, 'push' + task.id] };
   // Reserve delivery before contacting providers. A retried transaction never sends twice.
   const { tm, sub } = await withTracking(scope, (store) => {
-    const allowed = !destination || !!store.get('incident-opt-in', task.person);
+    // Incident notices need an explicit opt-in. Other destinations follow the linked channels.
+    const allowed = (destination !== '/admin/alerts' && destination !== '/leadership?view=alerts') || !!store.get('incident-opt-in', task.person);
     const tm =
       allowed &&
       env.TRACKING_BOT_TOKEN &&

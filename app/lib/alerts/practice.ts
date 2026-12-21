@@ -23,6 +23,8 @@ const space = {
   active: true,
   shift: 'Practice shift',
   hasLeads: true,
+  hasCaptain: true,
+  hasSupervisor: true,
 };
 const gate = { ...space, hasCaptain: false, hasSupervisor: true, id: 'gate', name: 'AICC · North gate' };
 export const cast: Actor[] = [

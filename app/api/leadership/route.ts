@@ -352,7 +352,33 @@ async function handle(request: NextRequest) {
     }
   }
 
+  // Supervisors see every active captain placed in their spaces, including captains who
+  // have no volunteers assigned yet. Captains never receive this list.
+  const captains: Record<string, { name: string; role: string; assigned: number }[]> = {};
+  if (s.roleKey === 'supervisor' || s.roleKey === 'co_supervisor') {
+    const ids = (rawTeams as { id: string }[]).map((t) => t.id);
+    const leads = ids.length
+      ? await db.from('ops_team_leads').select('team_id,role,admins!inner(full_name,role_key,status)')
+          .in('team_id', ids).eq('admins.status', 'active').in('admins.role_key', ['zone_captain', 'co_zone_captain'])
+      : { data: [], error: null };
+    if (leads.error) return reply({ message: 'Captain list unavailable. Please retry.' }, 503);
+    for (const team of rawTeams as { id: string; members: { captain: string | null }[] | null }[]) {
+      captains[team.id] = (leads.data ?? [])
+        .filter((l) => l.team_id === team.id)
+        .map((l) => {
+          const admin = (Array.isArray(l.admins) ? l.admins[0] : l.admins) as { full_name: string | null } | null;
+          const name = admin?.full_name || 'Captain';
+          return { name, role: l.role, assigned: (team.members ?? []).filter((m) => m.captain === name).length };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+    }
+  }
+  const floor = hasFeature(s, 'floor');
+  const alerts = hasFeature(s, 'alerts');
+  const live = process.env.TRACKING_MODE === 'live';
+  const inbox = process.env.ALERT_CENTER === 'live' && process.env.TRACKING_MODE !== 'sample';
   const response = reply({
+    captains,
     name: s.fullName,
     role: s.roleKey,
     adminId: s.id,
@@ -362,10 +388,14 @@ async function handle(request: NextRequest) {
     teams: attendance ? rawTeams : rawTeams.map((team: object) => ({ ...team, shifts: [] })),
     handovers,
     coverRequests,
-    alerts: hasFeature(s, 'alerts'),
+    alerts: alerts && inbox,
     courses: hasFeature(s, 'courses'),
     interviews: hasCapability(s, 'interviews.conduct'),
-    live: hasFeature(s, 'floor') && process.env.TRACKING_MODE === 'live',
+    live: floor && live,
+    liveReason: !floor ? 'Ask your administrator for Live Floor access on your leadership account.'
+      : !live ? 'Live tracking is off on this server. Ask your administrator to enable live tracking for this event.' : null,
+    alertReason: !alerts ? 'Ask your administrator for Alert Center access on your leadership account.'
+      : !inbox ? 'Live alerts are off on this server. Use the event’s designated contact channel for assistance.' : null,
   });
   setAdminCookie(response, await signAdminJwt(s));
   return response;

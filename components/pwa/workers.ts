@@ -1,6 +1,7 @@
 export type PwaApp = 'admin' | 'portal';
 
 export function registerWorkspaceWorker(app: PwaApp) {
-  // Include the exact manifest start_url as well as nested routes.
-  return navigator.serviceWorker.register(`/sw-${app}.js`, { scope: `/${app}` });
+  // The Admin app's scope is "/" so captains' and supervisors' /leadership pages are inside
+  // it too. The Volunteer app stays at /portal, which wins there as the closer scope.
+  return navigator.serviceWorker.register(`/sw-${app}.js`, { scope: app === 'admin' ? '/' : '/portal' });
 }

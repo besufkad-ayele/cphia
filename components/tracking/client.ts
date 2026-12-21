@@ -32,8 +32,10 @@ export function useBoard(view: string, history = false, realtime = false) {
   useEffect(() => {
     let stopped = false,
       running = false,
-      again = false;
+      again = false,
+      lastRun = 0;
     let source: EventSource | undefined;
+    let later: ReturnType<typeof setTimeout> | undefined;
     async function run() {
       if (stopped || document.hidden) return;
       if (running) {
@@ -41,6 +43,7 @@ export function useBoard(view: string, history = false, realtime = false) {
         return;
       }
       running = true;
+      lastRun = Date.now();
       await refresh();
       running = false;
       if (again) {
@@ -57,7 +60,16 @@ export function useBoard(view: string, history = false, realtime = false) {
       source = new EventSource('/api/tracking/events');
       source.onmessage = (event) => {
         setConnected(true);
-        if (event.data === 'changed' || !running) void run();
+        if (event.data !== 'changed') return void (!running && run());
+        // Under heavy GPS traffic, reload the board at most every 3 s.
+        if (later) return;
+        const wait = lastRun + 3000 - Date.now();
+        if (wait <= 0) void run();
+        else
+          later = setTimeout(() => {
+            later = undefined;
+            void run();
+          }, wait);
       };
       source.onerror = () => setConnected(false);
     }
@@ -68,22 +80,27 @@ export function useBoard(view: string, history = false, realtime = false) {
     return () => {
       stopped = true;
       generation.current++;
+      if (later) clearTimeout(later);
       source?.close();
       clearInterval(timer);
       document.removeEventListener('visibilitychange', connect);
     };
   }, [refresh, realtime]);
+  // Why the last send failed: a lost connection or a busy server can be retried; a refusal can't.
+  const failure = useRef<'retry' | 'refused' | null>(null);
   async function send(body: Record<string, unknown>) {
     setBusy(true);
     setMessage('');
+    failure.current = null;
     try {
       const r = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const result = await r.json();
+      const result = await r.json().catch(() => ({}));
       if (!r.ok) {
+        failure.current = r.status >= 500 || r.status === 429 ? 'retry' : 'refused';
         setMessage(result.message || 'Action unavailable. Please retry.');
         return;
       }
@@ -91,10 +108,11 @@ export function useBoard(view: string, history = false, realtime = false) {
       await refresh();
       return result;
     } catch {
+      failure.current = 'retry';
       setMessage('Connection interrupted. Please retry.');
     } finally {
       setBusy(false);
     }
   }
-  return { connected, data, message, error, busy, send, refresh, setMessage };
+  return { connected, data, message, error, busy, send, refresh, setMessage, retryable: () => failure.current === 'retry' };
 }

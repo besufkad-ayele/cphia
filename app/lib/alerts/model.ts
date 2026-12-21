@@ -136,6 +136,8 @@ export const photoSchema = z
 const routes = ['Both leads', 'Zone captain', 'Supervisor', 'Management', 'Admin', 'Super admin'] as const;
 export type Recipient = (typeof routes)[number];
 export function recipients(role: Role, space: Area, priority: Priority): Recipient[] {
+  // A captain reports up to their own supervisor first. Critical reports reach admins at once too.
+  if (role === 'Zone captain' && space.hasSupervisor === true) return ['Supervisor'];
   if (isLead(role) && priority !== 'Critical') return ['Management', 'Admin', 'Super admin'];
   if (role !== 'Volunteer' || !space.hasLeads) return ['Management'];
   if (space.hasCaptain === false) return ['Supervisor'];
@@ -209,6 +211,8 @@ export type Incident = Omit<z.infer<typeof createSchema>, 'action' | 'area'> & {
   confirmedAt?: number;
   cycle: number;
   specialist?: Role;
+  /** Set once the supervisor has joined an alert sent to zone captains. */
+  supervised?: boolean;
 };
 export type View = Incident & {
   position?: Position;
@@ -254,6 +258,8 @@ export function overdue(i: Incident, now: number) {
   );
 }
 export const responseMinutes: Record<Priority, number> = { Critical: 1, High: 1, Medium: 5, Normal: 10 };
+/** When the supervisor joins an unanswered alert that a volunteer sent to zone captains. */
+export const supervisorMinutes: Record<Priority, number> = { Critical: 0, High: 0.5, Medium: 2, Normal: 5 };
 export function deadline(i: Incident) {
   if (i.confidential) return;
   if (i.status === 'Resolved' && !i.confirmedAt && i.resolved !== undefined)
@@ -273,11 +279,20 @@ export function duplicates(i: Incident, items: Incident[]) {
       Math.abs(r.created - i.created) <= 900000,
   );
 }
+function waited(i: Incident, now: number) {
+  return (now - (i.ack ?? i.cycle)) / 60000 - (i.ack ? 4 : 0);
+}
+/** The chain is captain, then supervisor, then admins, then super admin. */
+export function supervisorJoined(i: Incident, now: number) {
+  if (i.source !== 'Volunteer' || i.recipient !== 'Zone captain' || i.area.hasSupervisor === false) return false;
+  if (i.supervised || i.escalated || stage(i, now) >= 1) return true;
+  return open(i) && waited(i, now) >= supervisorMinutes[i.priority];
+}
 function elapsedTier(i: Incident, now: number) {
   if (!open(i)) return 0;
   const first = responseMinutes[i.priority],
     second = { Critical: 1, High: 3, Medium: 10, Normal: 20 }[i.priority];
-  const elapsed = (now - (i.ack ?? i.cycle)) / 60000 - (i.ack ? 4 : 0);
+  const elapsed = waited(i, now);
   return elapsed >= second ? 2 : elapsed >= first ? 1 : 0;
 }
 export function stage(i: Incident, now: number) {
@@ -286,7 +301,7 @@ export function stage(i: Incident, now: number) {
     overdue(i, now) ||
     i.direct ||
     i.escalated ||
-    isLead(i.source) ||
+    (isLead(i.source) && !(i.source === 'Zone captain' && i.recipient === 'Supervisor' && i.priority !== 'Critical')) ||
     management(i.source) ||
     !i.area.hasLeads ||
     (i.priority === 'Critical' && i.status === 'Resolved')
@@ -299,12 +314,17 @@ export function canWork(i: Incident, a: Actor, now: number) {
   if (i.reporter === a.id) return false;
   if (i.confidential) return a.role === 'Safeguarding' && i.officer === a.id;
   if (a.assigned && i.source === 'Volunteer' && !a.assigned.has(i.area.id + ':' + i.reporter)) return false;
-  if (isLead(a.role))
+  if (isLead(a.role)) {
+    if (!a.areas.some((t) => t.id === i.area.id && t.event === i.area.event)) return false;
+    if (i.source === 'Zone captain') return a.role === 'Supervisor' && i.recipient === 'Supervisor';
     return (
       i.source === 'Volunteer' &&
-      (!i.recipient || i.recipient === 'Both leads' || i.recipient === a.role) &&
-      a.areas.some((t) => t.id === i.area.id && t.event === i.area.event)
+      (!i.recipient ||
+        i.recipient === 'Both leads' ||
+        i.recipient === a.role ||
+        (a.role === 'Supervisor' && supervisorJoined(i, now)))
     );
+  }
   if (management(a.role) || a.role === 'Incident manager') {
     if (
       isLead(i.source) &&
@@ -543,6 +563,7 @@ export function change(i: Incident, input: unknown, a: Actor, contacts: Contact[
   )
     r.managementExpanded = true;
   r.tier = stage(i, now);
+  if (supervisorJoined(i, now)) r.supervised = true;
   r.timeline.push(entry);
   r.revision++;
   return r;
@@ -656,4 +677,63 @@ export function visiblePosition(i: Incident, a: Actor, rows: Coordination[], now
     now - pos.point.at < 45000
   )
     return pos.point;
+}
+
+export type Rung = { role: Role; label: string; state: 'now' | 'next' | 'later'; at?: number };
+const rungLabels: Partial<Record<Role, string>> = {
+  'Zone captain': 'Zone captains',
+  Supervisor: 'Supervisors',
+  Admin: 'Admins',
+  'Super admin': 'Super admin',
+};
+/**
+ * Who has an open alert now, and who joins next and when. It asks the same rule the server
+ * uses (canWork), so the ladder can never promise something the inbox will not do.
+ */
+export function ladder(i: Incident, now: number): Rung[] {
+  if (i.confidential || !open(i)) return [];
+  const roles: Role[] =
+    i.source === 'Volunteer'
+      ? ['Zone captain', 'Supervisor', 'Admin', 'Super admin']
+      : i.source === 'Zone captain'
+        ? ['Supervisor', 'Admin', 'Super admin']
+        : ['Admin', 'Super admin'];
+  const base = i.ack !== undefined ? i.ack + 4 * 60000 : i.cycle;
+  const times = [0.5, 1, 2, 3, 5, 10, 20]
+    .map((m) => base + m * 60000)
+    .filter((t) => t > now);
+  const rungs: Rung[] = [];
+  for (const role of roles) {
+    const probe: Actor = { id: 'probe:' + role, name: '', role, areas: [i.area] };
+    if (canWork(i, probe, now)) rungs.push({ role, label: rungLabels[role]!, state: 'now' });
+    else {
+      const at = times.find((t) => canWork(i, probe, t));
+      if (at !== undefined) rungs.push({ role, label: rungLabels[role]!, state: 'later', at });
+    }
+  }
+  const first = rungs.filter((r) => r.state === 'later').sort((a, b) => a.at! - b.at!)[0];
+  if (first) first.state = 'next';
+  return rungs;
+}
+
+const reporterSteps: Record<string, string> = { Acknowledged: 'Acknowledge', Responding: 'Respond', Resolved: 'Resolve' };
+/** The push a reporter gets when their alert moves on. Names only; never the details. */
+export function reporterNotice(i: Incident, now: number) {
+  const step = reporterSteps[i.status];
+  if (!step || (i.status === 'Resolved' && i.confirmedAt)) return;
+  const entry = [...i.timeline].reverse().find((t) => t.action === step);
+  // Only fresh changes: turning the feature on must not replay old alerts.
+  if (!entry || now - entry.at > 10 * 60000) return;
+  const text = i.confidential
+    ? 'Your private report has an update. Open the CPHIA app.'
+    : i.status === 'Acknowledged'
+      ? entry.by + ' acknowledged your alert ' + ref(i) + '.'
+      : i.status === 'Responding'
+        ? (i.owner?.name || entry.by) + ' is on the way for your alert ' + ref(i) + '.'
+        : 'Your alert ' + ref(i) + ' is marked fixed. Please confirm in the app.';
+  return {
+    person: i.reporter,
+    id: 'reporter:' + i.id + ':' + i.status + ':' + i.cycle,
+    text,
+  };
 }

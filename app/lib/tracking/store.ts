@@ -2,6 +2,7 @@ import { coverage, monitoring, outsideStart } from './automation';
 import { isDeepStrictEqual } from 'node:util';
 import { teamCenter, participantPoint, venueName, sampleRadius } from './venue';
 import { DatabaseSync } from 'node:sqlite';
+import { checkZones } from './zones';
 import { mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import {
@@ -92,7 +93,7 @@ export abstract class TrackingStore {
             fix,
             ...evaluate(
               fix,
-              this.all<Zone>('zone').filter((z) => z.team === m.team),
+              checkZones(this.all<Zone>('zone'), m.team, now),
               this.settings().accuracy,
             ),
           });
@@ -172,7 +173,7 @@ export abstract class TrackingStore {
       now - f.captured > 5 * minute
     )
       throw Error('Expired or duplicate reading');
-    const zones = this.all<Zone>('zone').filter((z) => z.team === m.team);
+    const zones = checkZones(this.all<Zone>('zone'), m.team, now);
     const verdict = evaluate(f, zones, this.settings().accuracy);
     const prior = this.get<string>('previous', m.id);
     const previous = prior ? this.get<Check>('check', prior) : undefined;
@@ -247,7 +248,8 @@ export abstract class TrackingStore {
           this.save({ ...c, result: 'Excused', received: now });
     }
   }
-  tick(now: number) {
+  // staffing=false when the store holds one person's rows: coverage needs the whole board.
+  tick(now: number, staffing = true) {
     const s = this.settings();
     this.prune(now - s.retention * 86400000);
     const all = this.members().filter((m) => m.start <= now && m.end > now && m.duty !== 'Checked out');
@@ -310,7 +312,7 @@ export abstract class TrackingStore {
       rows.push(row);
     }
     const bucket = Math.floor(now / (5 * minute));
-    if (rows.length && this.get<number>('sync','staffing') !== bucket) {
+    if (staffing && rows.length && this.get<number>('sync','staffing') !== bucket) {
       const targets = Object.fromEntries([...new Set(rows.map(r=>r.team))].map(team=>
         [team,this.get<number>('config','target:'+team)]));
       for(const g of coverage(rows,targets,now,s))

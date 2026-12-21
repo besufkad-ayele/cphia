@@ -24,6 +24,7 @@ import {
 import { Editor } from './editor';
 import { Learner } from './learner';
 import { Report } from './report';
+import { FollowUp } from './followup';
 import './courses.css';
 
 export type Send = (body: Record<string, unknown>) => Promise<boolean>;
@@ -125,7 +126,11 @@ export function Courses({
   const selected = courses.find((c) => c.id === focus);
   const personal = mine.find((r) => r.course_id === focus);
   const options = courses.filter(
-    (c) => c.status !== 'draft' && (manage || rows.some((r) => r.learner !== me && r.course_id === c.id)),
+    (c) =>
+      c.status !== 'draft' &&
+      (manage ||
+        (data.assign && c.status === 'published') ||
+        rows.some((r) => r.learner !== me && r.course_id === c.id)),
   );
   const report = options.find((c) => c.id === focus) || options[0];
   const library = courses.filter((c) => manage || c.author === me.slice(2));
@@ -356,6 +361,7 @@ export function Courses({
           </>
         ) : active === 'Team training' ? (
           <>
+            {!practice && desk && monitor && <FollowUp endpoint={endpoint} />}
             {!report ? (
               <p data-slot="card" className="panel">
                 No published courses available for your teams.

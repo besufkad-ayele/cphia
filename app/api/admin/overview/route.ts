@@ -1,3 +1,4 @@
+import { withAttendance } from '@/app/lib/admin/shift-attendance';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { dbError, isMissingTable, requireFeature } from '@/app/lib/admin/guard';
@@ -137,7 +138,7 @@ export async function GET(request: NextRequest) {
 
     let shiftsQuery = supabase
       .from('ops_shifts')
-      .select('id, name, location, start_time, end_time, capacity, sector, sectors, kind, team_id, ops_cohorts(code), ops_attendance(status, registration_id)')
+      .select('id, name, location, start_time, end_time, capacity, sector, sectors, kind, team_id, ops_cohorts(code)')
       .eq('shift_date', today)
       .order('start_time', { ascending: true });
 
@@ -146,9 +147,14 @@ export async function GET(request: NextRequest) {
       shiftsQuery = shiftsQuery.eq('kind', 'ops').in('team_id', scopedTeamIds);
     }
 
-    const shiftResult = emptyFloorScope
-      ? { data: [] as never[], error: null }
-      : await shiftsQuery;
+    const shiftRows = emptyFloorScope ? { data: [] as never[], error: null } : await shiftsQuery;
+    // Attendance is read page by page: embedded in the shift query it stopped at 1,000 per shift.
+    const marked = shiftRows.error || !shiftRows.data?.length
+      ? null
+      : await withAttendance(supabase, shiftRows.data, 'status, registration_id');
+    const shiftResult = marked
+      ? marked.error ? { data: null, error: marked.error as never } : { data: marked.data, error: null }
+      : shiftRows;
 
     if (shiftResult.error && isMissingTable(shiftResult.error)) {
       migrationRequired = true;

@@ -16,6 +16,9 @@ import {
   stage,
   configSchema,
   defaultSettings,
+  ladder,
+  reporterNotice,
+  supervisorJoined,
 } from '../app/lib/alerts/model.ts';
 const now = 1000000;
 const hall = { id: 'hall', event: 'aicc', name: 'Hall', active: false, hasLeads: true };
@@ -311,4 +314,100 @@ test('duplicates ignore other areas, closed reports and confidential cases', () 
     [other],
   );
   assert.equal(deadline(i), now + 60000);
+});
+
+const min = 60000;
+const team = { ...hall, hasCaptain: true, hasSupervisor: true };
+const inTeam = (a) => ({ ...a, areas: [team] });
+const [vT, capT, supT] = [volunteer, lead, sup].map(inTeam);
+const sees = (i, a, at) => !!present(i, a, at);
+test('a captain reports to their supervisor first; admins join on the timer', () => {
+  const i = send({ category: 'Equipment failure', priority: 'Medium' }, capT);
+  assert.equal(i.recipient, 'Supervisor');
+  assert.ok(sees(i, supT, now));
+  assert.ok(!sees(i, admin, now + 5 * min - 1));
+  assert.ok(sees(i, admin, now + 5 * min));
+  assert.ok(!sees(i, boss, now + 10 * min - 1));
+  assert.ok(sees(i, boss, now + 10 * min));
+  assert.throws(() => send({ category: 'Equipment failure', priority: 'Medium', recipient: 'Admin' }, capT));
+  assert.ok(act(i, supT, 'Acknowledge').status === 'Acknowledged');
+  // A supervisor of another team never sees it.
+  assert.ok(!sees(i, { ...sup, id: 'other', areas: [{ ...team, id: 'elsewhere' }] }, now + 60 * min));
+});
+test("a captain's critical report reaches the supervisor and admins at once", () => {
+  const i = send({}, capT);
+  assert.equal(i.recipient, 'Supervisor');
+  for (const a of [supT, admin, boss]) assert.ok(sees(i, a, now));
+});
+test('without a supervisor, a captain still reports to management as before', () => {
+  const i = send({ category: 'Equipment failure', priority: 'Medium', recipient: 'Admin' }, { ...lead, areas: [{ ...team, hasSupervisor: false }] });
+  assert.equal(i.recipient, 'Admin');
+  assert.ok(sees(i, admin, now));
+});
+test('an unanswered volunteer alert climbs captain, supervisor, admins, super admin', () => {
+  for (const [priority, category, s, a, b] of [
+    ['High', 'Overcrowding', 0.5, 1, 3],
+    ['Medium', 'Long queue', 2, 5, 10],
+    ['Normal', 'General assistance', 5, 10, 20],
+  ]) {
+    const i = send({ category, priority, recipient: 'Zone captain' }, vT);
+    assert.ok(sees(i, capT, now), priority);
+    assert.ok(!sees(i, supT, now + s * min - 1), priority);
+    assert.ok(sees(i, supT, now + s * min), priority);
+    assert.ok(!sees(i, admin, now + a * min - 1) && sees(i, admin, now + a * min), priority);
+    assert.ok(!sees(i, boss, now + b * min - 1) && sees(i, boss, now + b * min), priority);
+  }
+});
+test('acknowledging restarts the supervisor timer, and a joined supervisor stays in', () => {
+  const i = send({ category: 'Long queue', priority: 'Medium', recipient: 'Zone captain' }, vT);
+  const ack = act(i, capT, 'Acknowledge', {}, now + min);
+  assert.ok(!sees(ack, supT, now + 6 * min));
+  assert.ok(sees(ack, supT, now + 7 * min));
+  const noted = act(ack, capT, 'Message', { text: 'On it' }, now + 7 * min);
+  assert.equal(noted.supervised, true);
+  assert.ok(supervisorJoined(noted, now + 7 * min));
+});
+test('a team without a supervisor skips that step', () => {
+  const area = { ...team, hasSupervisor: false };
+  const i = send({ category: 'Long queue', priority: 'Medium', recipient: 'Zone captain' }, { ...volunteer, areas: [area] });
+  assert.ok(!sees(i, { ...sup, areas: [area] }, now + 4 * min));
+  assert.deepEqual(ladder(i, now).map((r) => r.label), ['Zone captains', 'Admins', 'Super admin']);
+});
+test('the ladder shows who has it now and who joins next, using the real rules', () => {
+  const i = send({ category: 'Long queue', priority: 'Medium', recipient: 'Zone captain' }, vT);
+  assert.deepEqual(
+    ladder(i, now).map((r) => [r.label, r.state, r.at && (r.at - now) / min]),
+    [
+      ['Zone captains', 'now', undefined],
+      ['Supervisors', 'next', 2],
+      ['Admins', 'later', 5],
+      ['Super admin', 'later', 10],
+    ],
+  );
+  assert.deepEqual(
+    ladder(i, now + 3 * min).map((r) => r.state),
+    ['now', 'now', 'next', 'later'],
+  );
+  const cap = send({ category: 'Equipment failure', priority: 'Medium' }, capT);
+  assert.deepEqual(ladder(cap, now).map((r) => r.label), ['Supervisors', 'Admins', 'Super admin']);
+  assert.deepEqual(ladder(act(i, vT, 'Cancel', { text: 'x' }), now), []);
+});
+test('the reporter hears about acknowledgement, a responder and a fix, only once each', () => {
+  const i = send({ category: 'Long queue', priority: 'Medium', recipient: 'Zone captain' }, vT);
+  assert.equal(reporterNotice(i, now), undefined);
+  const ack = act(i, capT, 'Acknowledge', {}, now + min);
+  const n = reporterNotice(ack, now + min);
+  assert.equal(n.person, 'Abebe');
+  assert.match(n.text, /^Zone captain acknowledged your alert ALT-/);
+  assert.equal(reporterNotice(ack, now + 12 * min), undefined);
+  const going = act(ack, capT, 'Respond', {}, now + 2 * min);
+  assert.match(reporterNotice(going, now + 2 * min).text, /is on the way/);
+  assert.notEqual(reporterNotice(going, now + 2 * min).id, n.id);
+  const fixed = act(going, capT, 'Resolve', { text: 'Done' }, now + 3 * min);
+  assert.match(reporterNotice(fixed, now + 3 * min).text, /Please confirm/);
+  const confirmed = act(fixed, vT, 'Issue resolved', {}, now + 4 * min);
+  assert.equal(reporterNotice(confirmed, now + 4 * min), undefined);
+  const secret = send({ category: 'Sexual harassment', priority: 'High', officer: officer.id }, vT);
+  const seen = act(secret, officer, 'Acknowledge', {}, now + min);
+  assert.equal(reporterNotice(seen, now + min).text, 'Your private report has an update. Open the CPHIA app.');
 });

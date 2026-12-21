@@ -157,7 +157,7 @@ export default function TeamDetailPage() {
     if (detail?.team.co_supervisor_admin_id) ids.add(detail.team.co_supervisor_admin_id);
     return ids;
   }, [detail]);
-  const leadCandidates = (detail?.admins ?? []).filter((admin) => !assignedLeadIds.has(admin.id));
+  const leadCandidates = (detail?.admins ?? []).filter((admin) => ['zone_captain', 'co_zone_captain'].includes(admin.role_key || '') && !assignedLeadIds.has(admin.id));
   const readOnly = Boolean(detail?.readOnly);
 
   function patchTeam(partial: Partial<Detail['team']>) {
@@ -444,7 +444,7 @@ export default function TeamDetailPage() {
               {!readOnly ? (
                 <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
                   <select className={controlClass} value={newLeadAdminId} onChange={(event) => setNewLeadAdminId(event.target.value)}>
-                    <option value="">Pick a desk account</option>
+                    <option value="">Pick a captain account</option>
                     {leadCandidates.map((admin) => (
                       <option key={admin.id} value={admin.id}>
                         {admin.full_name || admin.email}{roleHint(admin.role_key)}
@@ -467,7 +467,9 @@ export default function TeamDetailPage() {
                   <div key={lead.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/25 px-3 py-3">
                     <div>
                       <p className="text-sm font-medium text-white">{lead.admin?.full_name || lead.admin?.email || 'Lead'}</p>
-                      <p className="text-xs text-zinc-400">{lead.admin?.email}{roleHint(lead.admin?.role_key)}</p>
+                      <p className="text-xs text-zinc-400"> {lead.admin?.email}{roleHint(lead.admin?.role_key)}</p>
+                      {!['zone_captain','co_zone_captain'].includes(lead.admin?.role_key || '') &&
+                        <p className="text-sm text-rose-400">Role mismatch. Replace this assignment with a captain account.</p>}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <select

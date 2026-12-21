@@ -16,7 +16,7 @@ function isIos() {
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
-function isStandalone() {
+export function isStandalone() {
   if (typeof window === 'undefined') return false;
   const media = window.matchMedia('(display-mode: standalone)').matches;
   const iosStandalone = 'standalone' in navigator

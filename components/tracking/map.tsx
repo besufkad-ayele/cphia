@@ -7,7 +7,8 @@ import { zoneColor } from '@/app/lib/tracking/geometry';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-import { clock, colors, type Row, type Zone } from '@/app/lib/tracking/model';
+import { clock, colors, type BoardZone, type Row, type Zone } from '@/app/lib/tracking/model';
+import { need } from '@/app/lib/tracking/attention';
 import { AICC, demoPoint, venueName } from '@/app/lib/tracking/venue';
 import { Maximize, Minimize, LocateFixed, Layers, Pause, Play, X } from 'lucide-react';
 const mapButton = cn(
@@ -47,6 +48,10 @@ export default function MapView({
     [playing, setPlaying] = useState(true);
   const [follow, setFollow] = useState(false);
   const [showNames, names] = useState(false);
+  // With hundreds of people on the map: show only those needing attention, or one captain's.
+  const [problems, setProblems] = useState(false);
+  const [captain, setCaptain] = useState('');
+  const captains = [...new Set(rows.map((r) => r.captain).filter((c): c is string => !!c))].sort();
   const layer = useRef<LayerGroup | null>(null);
   const first = useRef(true);
   const people = useRef(new Map<string, { marker: Marker; row: Row; ring?: Circle }>());
@@ -110,11 +115,12 @@ export default function MapView({
         const g = heat && !draw ? staffing.find(g => g.team === z.team) : undefined;
         const tint = !g || g.required === undefined ? undefined :
           g.gap ? '#ba4f4b' : g.inside < g.required ? '#ba8525' : '#318274';
+        const review = ['proposed', 'endorsed'].includes((z as BoardZone).state ?? '');
         const options = {
           color: tint ?? zoneColor(z),
-          weight: 2,
-          fillOpacity: tint ? 0.32 : 0.11,
-          dashArray: '6 5',
+          weight: z.kind === 'sub' ? 1.5 : 2,
+          fillOpacity: tint ? 0.32 : review ? 0.04 : z.kind === 'sub' ? 0.07 : 0.11,
+          dashArray: review ? '2 6' : z.kind === 'sub' ? '3 3' : '6 5',
           interactive: false,
         };
         const shape =
@@ -123,13 +129,19 @@ export default function MapView({
             : L.polygon(z.points, options);
         shape.addTo(group);
         const title = document.createElement('span');
-        title.textContent = z.name + (g && g.required !== undefined ? ' · Team ' + g.inside + '/' + g.required : '') + (z.locked ? ' · Locked' : '');
+        title.textContent = z.name + (g && g.required !== undefined ? ' · Team ' + g.inside + '/' + g.required : '') + (z.locked ? ' · Locked' : '') + (review ? ' · In review' : z.kind === 'sub' ? ' · Posting' : '');
         title.style.borderLeft = '4px solid ' + zoneColor(z);
         title.style.paddingLeft = '5px';
         if (z.name) shape.bindTooltip(title, { permanent: true, direction: 'top', className: 'area-label' });
       }
       if (draw) return;
-      const valid = rows.filter((r) => r.last?.fix);
+      const now = Date.now();
+      const valid = rows.filter(
+        (r) =>
+          r.last?.fix &&
+          (!problems || r.role !== 'Volunteer' || need(r, now).rank <= 3 || r.id === selected) &&
+          (!captain || r.captain === captain || r.id === selected),
+      );
       if (first.current && valid.length && !sample) {
         first.current = false;
         map.fitBounds(L.latLngBounds(valid.map((r) => r.last!.fix!)), { padding: [40, 40], maxZoom: 18 });
@@ -148,7 +160,16 @@ export default function MapView({
           cluster = g.length > 1;
         const iconNode = document.createElement('span');
         iconNode.className = 'person-pin' + (selected === r.id ? ' is-selected' : '');
-        iconNode.style.background = cluster ? '#123e4c' : colors[r.monitor ?? r.status] || '#64748b';
+        // A group takes the colour of its most urgent person, so problems stay visible zoomed out.
+        const urgent = cluster ? g.filter((x) => x.role === 'Volunteer' && need(x, now).rank <= 1).length : 0;
+        const waiting = cluster ? g.filter((x) => x.role === 'Volunteer' && need(x, now).rank <= 3).length : 0;
+        iconNode.style.background = cluster
+          ? urgent
+            ? '#dc2626'
+            : waiting
+              ? '#ca8a04'
+              : '#123e4c'
+          : colors[r.monitor ?? r.status] || '#64748b';
         iconNode.textContent = cluster
           ? String(g.length)
           : r.role === 'Supervisor'
@@ -158,7 +179,7 @@ export default function MapView({
               : '●';
         const label = document.createElement('span');
         label.textContent = cluster
-          ? g.length + ' people'
+          ? g.length + ' people' + (waiting ? ' · ' + waiting + ' need attention' : '')
           : r.name + ' · ' + (r.monitor ?? r.status) + ' · ' + clock(f.captured);
         const icon = L.divIcon({ className: '', iconSize: [30, 30], html: iconNode });
         const marker = L.marker(f, {
@@ -192,7 +213,7 @@ export default function MapView({
     return () => {
       active = false;
     };
-  }, [map, staffing, heat, rows, zones, selected, onSelect, draw, zoom, showZones, showNames, sample]);
+  }, [map, staffing, heat, rows, zones, selected, onSelect, draw, zoom, showZones, showNames, sample, problems, captain]);
   useEffect(() => {
     if (!map || !sample || !playing || draw) return;
     const id = setInterval(() => {
@@ -264,6 +285,26 @@ export default function MapView({
         <button className={mapButton} aria-pressed={showNames} onClick={() => names(!showNames)}>
           Names
         </button>
+        {!draw && (
+          <button className={mapButton} aria-pressed={problems} onClick={() => setProblems(!problems)}>
+            Problems
+          </button>
+        )}
+        {!draw && captains.length > 1 && (
+          <select
+            className={cn(mapButton, 'max-w-40')}
+            aria-label="Show one captain's volunteers"
+            value={captain}
+            onChange={(e) => setCaptain(e.target.value)}
+          >
+            <option value="">All captains</option>
+            {captains.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        )}
         {sample && (
           <button
             className={mapButton}

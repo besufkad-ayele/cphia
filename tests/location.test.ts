@@ -500,3 +500,34 @@ test('withdrawal hides a fast phone clock reading even after immediate re-consen
     store.db.close();
   }
 });
+
+test('leads on break or checked out still hear escalations in their team; captains only for their volunteers', () => {
+  const s = setup();
+  const row = s.tick(start)[0];
+  const lead = { ...row, person: 'a:sup', id: 's', role: 'Supervisor' as const, pending: undefined, duty: 'Checked out' as const };
+  const captain = { ...lead, person: 'a:cap', id: 'c', role: 'Zone captain' as const, duty: 'Break' as const };
+  const late = t(31); // past the 30 minute escalation
+  const escalated = notices([row, lead, captain], late).filter((x) => x.id.includes(':escalate:')).map((x) => x.person);
+  assert.deepEqual(escalated.sort(), ['a:cap', 'a:sup']);
+  // A captain not assigned to this volunteer is not told, on duty or not.
+  const allowed = new Set(['a:sup:' + row.team + ':' + row.person]);
+  assert.deepEqual(notices([row, lead, captain], late, allowed).filter((x) => x.id.includes(':escalate:')).map((x) => x.person), ['a:sup']);
+});
+
+test('a zone review with the captain off duty reaches the captain and the supervisors', () => {
+  const store = setup();
+  store.put('zone', 'gate', { team: member.team, id: 'gate', name: 'Gate', points: [fix], radius: 80 });
+  store.put('stream', member.id, true);
+  store.put('consent', member.id, true);
+  store.record(member, store.tick(start)[0].pending!, fix, start);
+  const read = (n: number) => {
+    store.record(member, store.create(member, 'Foreground', t(n)), { ...fix, lat: 9.01, accuracy: 10, captured: t(n) }, t(n));
+    return store.tick(t(n))[0];
+  };
+  for (const n of [1, 4, 8]) read(n);
+  const at11 = read(11);
+  assert.equal(at11.monitor, 'Captain review');
+  const captain = { ...member, status: 'Inside', role: 'Zone captain' as const, person: 'c', duty: 'Break' as const };
+  const supervisor = { ...captain, role: 'Supervisor' as const, person: 's', duty: 'Checked out' as const };
+  assert.deepEqual(notices([at11, captain, supervisor], t(11)).map((x) => x.person).sort(), ['c', 's']);
+});
