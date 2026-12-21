@@ -86,7 +86,9 @@ const db = {
       select() {
         return q;
       },
-      or() {
+      or(filter) {
+        const recent = /^reminded_at\.is\.null,reminded_at\.lt\.(.+)$/.exec(filter ?? '');
+        if (recent) matches = matches.filter((r) => !r.reminded_at || r.reminded_at < recent[1]);
         return q;
       },
       match(filter) {
@@ -107,6 +109,11 @@ const db = {
       },
       in(k, vs) {
         matches = matches.filter((r) => vs.includes(r[k]));
+        return q;
+      },
+      not(k, op, v) {
+        assert.equal(op + v, 'isnull');
+        matches = matches.filter((r) => r[k] !== null && r[k] !== undefined);
         return q;
       },
       overlaps(k, vs) {
@@ -437,6 +444,48 @@ test('A lead reads only the directory of their own teams', async () => {
   }
   assert.deepEqual(seen, [[team]]);
 });
+test('A supervisor assigns published courses to their own people only; a captain cannot', async () => {
+  await call(boss, { action: 'publish', id: courseId, revision: 1 });
+  const view = await call(supervisor);
+  assert.equal(view.assign, true);
+  assert.ok(view.courses.some((c) => c.id === courseId), 'published course offered before anyone is assigned');
+  assert.equal((await call(zone)).assign, false);
+  const assign = (who, learners, status) =>
+    call(who, { action: 'assign', id: courseId, revision: 2, learners }, status);
+  await assign(zone, ['v:' + volunteer], 403);
+  await assign(supervisor, ['v:' + outsider], 409);
+  await assign(supervisor, ['v:' + volunteer, 'a:' + captain]);
+  assert.deepEqual(tables.training_enrollments.map((r) => r.learner).sort(), ['a:' + captain, 'v:' + volunteer].sort());
+});
+async function followUp(actor) {
+  const req = new NextRequest('http://localhost/courses?followup=1');
+  req.actor = actor;
+  const res = await coursesRequest(req, true);
+  return [res.status, await res.json()];
+}
+test('Overdue training is grouped by team and captain, and nudges reach only a lead\'s own people', async () => {
+  tables.training_courses[0].content = { ...content, deadline: '2020-01-01' };
+  const rows = await enroll();
+  tables.leadership_scope.forEach((r) => (r.captain_name = 'Abel'));
+  const [, boss_] = await followUp(boss);
+  const [course] = boss_.followUp;
+  assert.equal(course.total, 4);
+  const hall = course.groups.find((g) => g.team === team && g.captain === 'Abel');
+  assert.deepEqual(hall.people.map((p) => p.learner), ['v:' + volunteer]);
+  assert.ok(course.groups.some((g) => g.captain === 'Leads'));
+  const [, zone_] = await followUp(zone);
+  assert.deepEqual(zone_.followUp[0].groups.flatMap((g) => g.people.map((p) => p.learner)), ['v:' + volunteer]);
+  const [denied] = await followUp(student.registrationUuid ? { ...zone, permissions: [] } : zone);
+  assert.equal(denied, 403);
+  // Nudge: a captain cannot reach outside their volunteers, and each person once per 12 hours.
+  await call(zone, { action: 'nudge', id: courseId, learners: ['v:' + outsider] }, 409);
+  const first = await call(zone, { action: 'nudge', id: courseId, learners: ['v:' + volunteer] });
+  assert.equal(first.nudged, 1);
+  assert.ok(rows.find((r) => r.learner === 'v:' + volunteer).reminded_at);
+  const again = await call(supervisor, { action: 'nudge', id: courseId, learners: ['v:' + volunteer] });
+  assert.deepEqual([again.nudged, again.skipped], [0, 1]);
+  await call(student, { action: 'nudge', id: courseId, learners: ['v:' + volunteer] }, 403);
+});
 test('Private media upload intent, streaming and download checks use local storage double', async () => {
   let key;
   db.storage = {
@@ -506,6 +555,7 @@ test('Reminder worker respects opt-in and deduplicates email and push without an
   ];
   tables.registrations = [{ id: volunteer, review_status: 'approved', email: 'learner@example.invalid' }];
   tables.training_delivery = [{ learner: row.learner, email: false, push: false }];
+  tables.tracking_entries = [];
   const deps = {
     './model': mocks['./model'],
     '@/app/lib/supabase/server': { getSupabaseAdmin: () => local },
@@ -542,6 +592,75 @@ test('Reminder worker respects opt-in and deduplicates email and push without an
   await worker.dispatch();
   await worker.dispatch();
   assert.deepEqual(messages, ['learner@example.invalid', '/portal/courses']);
+});
+test('Course pushes are on by default for anyone with a registered phone; a saved choice wins', async () => {
+  const pushed = [];
+  const [row] = await enroll();
+  tables.training_enrollments = [
+    {
+      ...row,
+      assigned_at: new Date().toISOString(),
+      training_courses: { ...tables.training_courses[0], content: { ...content, session: null } },
+    },
+  ];
+  tables.registrations = [{ id: volunteer, review_status: 'approved', email: 'learner@example.invalid' }];
+  tables.training_delivery = [];
+  tables.tracking_entries = [{ kind: 'push', key: row.learner }];
+  const local = {
+    from(table) {
+      if (table === 'training_dispatch') return { insert: () => ({}) };
+      if (table === 'tracking_entries') {
+        const q = db.from(table);
+        const eq = q.eq;
+        q.eq = (k, v) => (k === 'kind' ? ((q.kind = v), q) : eq(k, v));
+        return q;
+      }
+      return db.from(table);
+    },
+  };
+  const env = {
+    COURSE_NOTIFICATIONS: 'live',
+    TRACKING_MODE: 'live',
+    TRACKING_VAPID_PUBLIC: 'test',
+    TRACKING_VAPID_PRIVATE: 'test',
+    TRACKING_VAPID_SUBJECT: 'test',
+  };
+  const { outputText } = ts.transpileModule(readFileSync('app/lib/courses/dispatch.ts', 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  });
+  const run = async () => {
+    const worker = {};
+    new Function('exports', 'require', 'process', 'fetch', outputText)(
+      worker,
+      (k) =>
+        ({
+          './model': mocks['./model'],
+          '@/app/lib/supabase/server': { getSupabaseAdmin: () => local },
+          '@/app/lib/tracking/persistence': {
+            withTracking: async (_, work) => work({ get: () => ({ endpoint: 'https://example.invalid' }) }),
+          },
+          'web-push': { default: { sendNotification: async (_, body) => pushed.push(JSON.parse(body).path) } },
+        })[k],
+      { env },
+      async () => assert.fail('No email without opting in'),
+    );
+    await worker.dispatch();
+  };
+  await run();
+  assert.deepEqual(pushed, ['/portal/courses']);
+  tables.training_delivery = [{ learner: row.learner, email: false, push: false }];
+  pushed.length = 0;
+  await run();
+  assert.deepEqual(pushed, []);
+  // The learner's own page shows push as on until they turn it off.
+  tables.training_delivery = [];
+  const env2 = process.env.COURSE_NOTIFICATIONS;
+  process.env.COURSE_NOTIFICATIONS = 'live';
+  try {
+    assert.deepEqual((await call(student)).delivery, { email: false, push: true });
+  } finally {
+    process.env.COURSE_NOTIFICATIONS = env2;
+  }
 });
 test('Audience selection is manager-only, checked against the event and hidden from learners', async () => {
   const audience = {

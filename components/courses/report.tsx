@@ -29,7 +29,7 @@ export function Report({ data, course, send }: { data: Workspace; course: Course
       (!team || p.teams.includes(team)) &&
       (!sector || sector === p.sector) &&
       (p.name + ' ' + p.code).toLowerCase().includes(search.trim().toLowerCase()) &&
-      (data.manage || rows.has(p.learner)),
+      (data.manage || data.assign || rows.has(p.learner)),
   );
   const available = visible.filter((p) => !rows.has(p.learner)).map((p) => p.learner);
   const previous = new Set(
@@ -234,7 +234,7 @@ export function Report({ data, course, send }: { data: Workspace; course: Course
         {assigned.length} assigned · {finished.length} completed · {assigned.length - finished.length}{' '}
         outstanding
       </p>
-      {data.manage && active && (
+      {(data.manage || data.assign) && active && (
         <div className="row">
           <label className="check">
             <input
@@ -282,7 +282,7 @@ export function Report({ data, course, send }: { data: Workspace; course: Course
           <div className="row divider" key={person.learner}>
             <div>
               <label className="check">
-                {!r && active && data.manage && (
+                {!r && active && (data.manage || data.assign) && (
                   <input
                     type="checkbox"
                     checked={selected.includes(person.learner)}

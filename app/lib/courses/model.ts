@@ -167,6 +167,8 @@ export type Enrollment = {
   assigned_at: string;
 };
 export type Workspace = {
+  /** Supervisors may assign published courses to their own people. */
+  assign?: boolean;
   boards?: Record<string, ReturnType<typeof standings>>;
   captain?: boolean;
   delivery?: { email: boolean; push: boolean };
@@ -657,4 +659,64 @@ export function audienceSummary(a?: Audience) {
       .filter(([, n]) => n > 0)
       .map(([label, n]) => n + ' ' + label + (n === 1 ? '' : 's')),
   ].join(' · ');
+}
+
+export type FollowUp = {
+  course: { id: string; title: string; deadline: string };
+  total: number;
+  groups: {
+    team: string | null;
+    teamName: string;
+    captain: string | null;
+    people: { learner: string; name: string; reminded: string | null }[];
+  }[];
+}[];
+export function isOverdue(c: Course, now: number) {
+  return (
+    c.status === 'published' &&
+    c.content.mandatory &&
+    !!c.content.deadline &&
+    Date.parse(c.content.deadline + 'T23:59:59+03:00') < now
+  );
+}
+/**
+ * Overdue mandatory training, grouped by team and then by the captain each volunteer reports to.
+ * Captains and supervisors who are overdue themselves are listed under "Leads". Only people
+ * in `people` count, so a lead sees only their own.
+ */
+export function overdueGroups(
+  courses: Course[],
+  rows: Pick<Enrollment, 'course_id' | 'learner' | 'completed_at' | 'reminded_at'>[],
+  people: Person[],
+  captains: Map<string, string>,
+  teamNames: Map<string, string>,
+  now: number,
+): FollowUp {
+  const directory = new Map(people.map((p) => [p.cohort_id + p.learner, p]));
+  const out: FollowUp = [];
+  for (const c of courses.filter((x) => isOverdue(x, now))) {
+    const groups = new Map<string, FollowUp[number]['groups'][number]>();
+    for (const r of rows) {
+      if (r.course_id !== c.id || r.completed_at) continue;
+      const person = directory.get(c.cohort_id + r.learner);
+      if (!person) continue;
+      const team = person.teams.find((t) => teamNames.has(t)) ?? null;
+      const captain = person.role === 'Volunteer' ? (team && captains.get(team + ':' + r.learner)) || null : 'Leads';
+      const key = team + '|' + captain;
+      const group = groups.get(key) ?? {
+        team,
+        teamName: (team && teamNames.get(team)) || 'No team',
+        captain,
+        people: [],
+      };
+      group.people.push({ learner: r.learner, name: person.name, reminded: r.reminded_at ?? null });
+      groups.set(key, group);
+    }
+    const list = [...groups.values()]
+      .map((g) => ({ ...g, people: g.people.sort((a, b) => a.name.localeCompare(b.name)) }))
+      .sort((a, b) => b.people.length - a.people.length || a.teamName.localeCompare(b.teamName));
+    const total = list.reduce((n, g) => n + g.people.length, 0);
+    if (total) out.push({ course: { id: c.id, title: c.content.title, deadline: c.content.deadline }, total, groups: list });
+  }
+  return out;
 }

@@ -25,6 +25,8 @@ import {
   type Enrollment,
   type Person,
   type Workspace,
+  isOverdue,
+  overdueGroups,
 } from './model';
 
 const uuid = z.string().uuid();
@@ -62,6 +64,7 @@ const command = z.object({
     'accept',
     'finish',
     'position',
+    'nudge',
   ]),
   id: uuid.optional(),
   revision: z.number().int().positive().optional(),
@@ -85,7 +88,7 @@ const command = z.object({
     .optional(),
 });
 type Input = z.infer<typeof command>;
-type Access = Pick<Workspace, 'manage' | 'author' | 'monitor' | 'mark' | 'me' | 'name'> & {
+type Access = Pick<Workspace, 'manage' | 'author' | 'monitor' | 'mark' | 'me' | 'name' | 'assign'> & {
   scope: string[] | null;
   assigned?: Set<string>;
   captain: boolean;
@@ -192,8 +195,18 @@ async function workspace(a: Access) {
   );
   const visible = new Set(rows.map((r) => r.course_id));
   const personal = new Set(rows.filter((r) => r.learner === a.me).map((r) => r.course_id));
+  // A supervisor who may assign sees every published course in the events they lead in.
+  const leadEvents = new Set(
+    (teams ? (check(teams) ?? []) : []).filter((t) => a.scope?.includes(t.id)).map((t) => t.cohort_id),
+  );
   const courses = catalog
-    .filter((c) => a.manage || (a.author && c.author === a.me.slice(2)) || visible.has(c.id))
+    .filter(
+      (c) =>
+        a.manage ||
+        (a.author && c.author === a.me.slice(2)) ||
+        visible.has(c.id) ||
+        (a.assign && c.status === 'published' && leadEvents.has(c.cohort_id)),
+    )
     .map((c) => {
       if (a.manage) return c;
       if (a.author && c.author === a.me.slice(2) && c.status === 'draft')
@@ -229,9 +242,10 @@ async function workspace(a: Access) {
   );
   const delivery =
     process.env.COURSE_NOTIFICATIONS === 'live'
-      ? (check(await db.from('training_delivery').select('email,push').eq('learner', a.me).maybeSingle()) ?? {
+      ? // Push is on unless the learner turned it off; email stays opt-in.
+        (check(await db.from('training_delivery').select('email,push').eq('learner', a.me).maybeSingle()) ?? {
           email: false,
-          push: false,
+          push: true,
         })
       : undefined;
   const boards: NonNullable<Workspace['boards']> = {};
@@ -258,6 +272,7 @@ async function workspace(a: Access) {
   const result: Workspace = {
     boards,
     captain: a.captain,
+    assign: a.assign,
     delivery,
     me: a.me,
     name: a.name,
@@ -420,8 +435,37 @@ async function mutate(a: Access, b: Input) {
     return check(await q.select('id').maybeSingle()) ? ok : conflict();
   }
   if (!b.id) return fail('Choose a course or learner.', 400);
+  if (b.action === 'nudge') {
+    if (!a.monitor || !b.learners) return fail();
+    const course = check(
+      await db.from('training_courses').select('id,cohort_id,status').eq('id', b.id).maybeSingle(),
+    ) as Pick<Course, 'id' | 'cohort_id' | 'status'> | null;
+    if (!course || course.status !== 'published') return fail();
+    if (!a.manage) {
+      const allowed = new Set((await directory(a, course.cohort_id)).map((p) => p.learner));
+      if (b.learners.some((id) => !allowed.has(id))) return fail('The roster changed. Refresh and try again.', 409);
+    }
+    // One nudge per person every 12 hours, so a lead cannot flood a volunteer's phone.
+    const since = new Date(Date.now() - 12 * 3600000).toISOString();
+    let nudged = 0;
+    const learners = [...new Set(b.learners)];
+    for (let i = 0; i < learners.length; i += 150) {
+      const done = check(
+        await db
+          .from('training_enrollments')
+          .update({ reminded_at: now })
+          .eq('course_id', course.id)
+          .in('learner', learners.slice(i, i + 150))
+          .is('completed_at', null)
+          .or('reminded_at.is.null,reminded_at.lt.' + since)
+          .select('id'),
+      ) as unknown[] | null;
+      nudged += done?.length ?? 0;
+    }
+    return NextResponse.json({ ok: true, nudged, skipped: learners.length - nudged });
+  }
   if (['version', 'schedule', 'publish', 'archive', 'assign'].includes(b.action)) {
-    if (!a.manage) return fail();
+    if (!a.manage && !(b.action === 'assign' && a.assign)) return fail();
     const course = check(
       await db.from('training_courses').select('*').eq('id', b.id).maybeSingle(),
     ) as Course | null;
@@ -638,6 +682,63 @@ async function mutate(a: Access, b: Input) {
     ? ok
     : conflict();
 }
+/** Overdue mandatory training for the people this account leads, grouped by team and captain. */
+async function followUp(a: Access) {
+  if (!a.monitor) return fail();
+  const db = getSupabaseAdmin();
+  const [catalog, people, teams] = await Promise.all([
+    pages<Course>((i) =>
+      db.from('training_courses').select('*').eq('status', 'published').order('id').range(i, i + 499),
+    ),
+    directory(a),
+    pages<{ id: string; name: string }>((i) =>
+      db.from('ops_teams').select('id,name').eq('status', 'active').order('id').range(i, i + 499),
+    ),
+  ]);
+  const now = Date.now();
+  const due = catalog.filter((c) => isOverdue(c, now));
+  const teamNames = new Map(teams.filter((t) => a.manage || a.scope?.includes(t.id)).map((t) => [t.id, t.name]));
+  const rows: Enrollment[] = [];
+  if (due.length) {
+    const ids = due.map((c) => c.id);
+    const mine = a.manage ? null : [...new Set(people.map((p) => p.learner))];
+    for (let i = 0; i < (mine?.length ?? 1); i += 150) {
+      rows.push(
+        ...(await pages<Enrollment>((offset) => {
+          let q = db
+            .from('training_enrollments')
+            .select('id,course_id,learner,completed_at,reminded_at')
+            .in('course_id', ids)
+            .is('completed_at', null);
+          if (mine) q = q.in('learner', mine.slice(i, i + 150));
+          return q.order('id').range(offset, offset + 499);
+        })),
+      );
+    }
+  }
+  // Which captain each overdue volunteer reports to, from the same relation as the roster.
+  const volunteers = [...new Set(rows.filter((r) => r.learner.startsWith('v:')).map((r) => r.learner.slice(2)))];
+  const captains = new Map<string, string>();
+  for (let i = 0; i < volunteers.length; i += 150) {
+    const scope = await pages<{ team_id: string; registration_id: string; captain_name: string | null }>((offset) =>
+      db
+        .from('leadership_scope')
+        .select('team_id,registration_id,captain_name')
+        .in('registration_id', volunteers.slice(i, i + 150))
+        .not('captain_id', 'is', null)
+        .order('registration_id')
+        .order('team_id')
+        .order('admin_id')
+        .range(offset, offset + 499),
+    );
+    for (const r of scope) if (r.captain_name) captains.set(r.team_id + ':v:' + r.registration_id, r.captain_name);
+  }
+  return NextResponse.json(
+    { followUp: overdueGroups(due, rows, people, captains, teamNames, now) },
+    { headers: { 'Cache-Control': 'private, no-store' } },
+  );
+}
+
 export async function coursesRequest(request: NextRequest, desk: boolean) {
   try {
     let access: Access;
@@ -654,6 +755,7 @@ export async function coursesRequest(request: NextRequest, desk: boolean) {
         name: s.fullName,
         manage,
         captain,
+        assign: scoped && !captain && hasCapability(s, 'courses.monitor'),
         author: manage || (scoped && !captain && s.permissions.includes('courses.author')),
         monitor: manage || (scoped && hasCapability(s, 'courses.monitor')),
         mark: manage || (scoped && hasCapability(s, 'courses.attendance')),
@@ -676,6 +778,7 @@ export async function coursesRequest(request: NextRequest, desk: boolean) {
     }
     if (request.method === 'GET') {
       const params = request.nextUrl.searchParams;
+      if (params.has('followup')) return await followUp(access);
       if (!params.has('lesson')) return await workspace(access);
       const id = uuid.safeParse(params.get('course'));
       if (!id.success) return fail();

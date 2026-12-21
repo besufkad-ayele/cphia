@@ -10,14 +10,33 @@ export async function dispatch() {
   running = true;
   try {
     const db = getSupabaseAdmin();
-    for (let i = 0; ; i += 200) {
-      const { data: prefs, error } = await db
-        .from('training_delivery')
-        .select('*')
-        .or('push.eq.true,email.eq.true')
-        .order('learner')
-        .range(i, i + 199);
+    // Everyone with a registered phone gets push by default; a saved choice overrides that.
+    const saved = new Map<string, { learner: string; email: boolean; push: boolean }>();
+    for (let i = 0; ; i += 1000) {
+      const { data, error } = await db.from('training_delivery').select('*').order('learner').range(i, i + 999);
       if (error) throw error;
+      for (const row of data ?? []) saved.set(row.learner, row);
+      if (!data || data.length < 1000) break;
+    }
+    const phones: string[] = [];
+    if (env.TRACKING_MODE === 'live')
+      for (let i = 0; ; i += 1000) {
+        const { data, error } = await db
+          .from('tracking_entries')
+          .select('key')
+          .eq('kind', 'push')
+          .order('key')
+          .range(i, i + 999);
+        if (error) throw error;
+        phones.push(...(data ?? []).map((r) => r.key as string));
+        if (!data || data.length < 1000) break;
+      }
+    const everyone = [...new Set([...saved.keys(), ...phones])].sort();
+    for (let i = 0; i < everyone.length; i += 200) {
+      const prefs = everyone
+        .slice(i, i + 200)
+        .map((learner) => saved.get(learner) ?? { learner, email: false, push: true })
+        .filter((p) => p.push || p.email);
       for (const pref of prefs) {
         const person = pref.learner as string;
         const admin = person.startsWith('a:');
@@ -95,7 +114,6 @@ export async function dispatch() {
           }
         }
       }
-      if (prefs.length < 200) break;
     }
   } finally {
     running = false;
