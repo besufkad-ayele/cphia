@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { adminFetch } from '@/app/lib/admin/messages';
 import { Button } from '@/components/ui/button';
+import { MessageDesk } from '@/components/messages/messages';
 
 type Broadcast = {
   id: string;
@@ -67,6 +68,16 @@ export default function BroadcastsPage() {
         <h1 className="text-2xl font-semibold">Broadcasts</h1>
         <p className="text-sm text-zinc-400">Email every approved volunteer in a cohort. They receive your subject and message exactly as written. SMS is not connected yet.</p>
       </div>
+      <section className="grid gap-3">
+        <div>
+          <h2 className="text-lg font-medium">Team messages</h2>
+          <p className="text-sm text-zinc-400">
+            In the app and by push, with read receipts. Supervisors and captains can message their own people from the leadership desk.
+          </p>
+        </div>
+        <MessageDesk title="Messages to me" />
+      </section>
+      <h2 className="text-lg font-medium">Email broadcast</h2>
       <section className="grid max-w-xl gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
         <select
           className="h-11 rounded-md border border-white/15 bg-black/40 px-3"

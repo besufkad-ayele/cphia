@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { GraduationCap, LockKeyhole, LogOut, MapPinned, Siren, Users } from 'lucide-react';
+import { GraduationCap, LockKeyhole, LogOut, MapPinned, Siren, Users, MessageSquare } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { CphiaLogo } from '@/components/brand/cphia-logo';
 import { SpaceEditor } from '@/components/leadership/space-editor';
@@ -13,6 +13,7 @@ import { InstallAppButton } from '@/components/pwa/install-app-button';
 import { LocationPrompt } from '@/components/tracking/prompt';
 import { AlertCenter } from '@/components/alerts/center';
 import { Courses } from '@/components/courses/courses';
+import { MessageDesk } from '@/components/messages/messages';
 import { TrackingDesk } from '@/components/tracking/desk';
 import { controlClass } from '@/components/admin/console';
 import { href } from '@/lib/app-href';
@@ -98,6 +99,7 @@ function Workspace() {
     { label: 'Live tracking', icon: MapPinned, url: '/leadership?tab=map', active: liveTab, show: desk?.live },
     { label: 'Alerts', icon: Siren, url: '/leadership?view=alerts', active: view === 'alerts', show: desk?.alerts },
     { label: 'Courses', icon: GraduationCap, url: '/leadership?view=courses', active: view === 'courses', show: desk?.courses },
+    { label: 'Messages', icon: MessageSquare, url: '/leadership?view=messages', active: view === 'messages', show: true },
   ];
   const members = team?.members.filter(m => [m.name,m.code,m.sector,m.captain].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="admin-dark portal-shell min-h-screen bg-[#101921] text-zinc-100 md:flex">
@@ -135,6 +137,7 @@ function Workspace() {
         </section> :
         view === 'alerts' && desk.alerts ? <AlertCenter key={scopeKey} desk practice={false} /> :
         view === 'courses' && desk.courses ? <Courses key={scopeKey} desk /> :
+        view === 'messages' ? <MessageDesk key={scopeKey} title="Messages to me" /> :
         liveTab && desk.live ? <TrackingDesk key={scopeKey} leadership>{null}</TrackingDesk> :
         !team ? <section className="rounded-2xl border border-white/10 bg-black/25 p-6">
           <h2 className="text-xl font-semibold">No current assignments</h2>
