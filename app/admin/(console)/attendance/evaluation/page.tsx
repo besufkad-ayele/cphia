@@ -75,7 +75,8 @@ export default function EvaluationPage() {
           {!shifts.length ? <option value="">No shifts yet</option> : null}
           {shifts.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.date} · {s.team || s.name} · {s.rated}/{s.onDuty} rated
+              {/* the shift's own name tells morning from afternoon; the team goes first unless the name has it */}
+              {s.team && !s.name.includes(s.team) ? `${s.team} · ${s.name}` : s.name} · {s.rated}/{s.onDuty} rated
             </option>
           ))}
         </select>
