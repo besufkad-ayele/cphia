@@ -458,12 +458,13 @@ function AttendanceDesk() {
   const shifts = useMemo(() => {
     const pool = shiftsInBlock;
     if (!attendanceOnly) return pool;
-    const open = pool.filter((shift) => (shift.sheet_status || 'open') === 'open');
+    // open sheets, plus the one on screen so it stays put after its lead submits it
+    const open = pool.filter((shift) => (shift.sheet_status || 'open') === 'open' || shift.id === shiftId);
     if (open.length) {
       return [...open].sort((a, b) => Number(Boolean(b.is_floor_default)) - Number(Boolean(a.is_floor_default)));
     }
     return [];
-  }, [shiftsInBlock, attendanceOnly]);
+  }, [shiftsInBlock, attendanceOnly, shiftId]);
 
   const hasUngrouped = useMemo(
     () => allShifts.some((shift) => !shift.block_id),
