@@ -174,7 +174,7 @@ async function copyPhotoLink(volunteerId: string) {
       return;
     }
     await navigator.clipboard.writeText(url);
-    toast.success('Photo link copied. It expires in 24 hours.');
+    toast.success('Photo link copied. It expires in 20 days.');
   } catch {
     toast.error('Could not copy photo URL.');
   }

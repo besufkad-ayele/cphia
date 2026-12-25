@@ -20,8 +20,8 @@ export function adminRegistrationMediaUrl(
   return `/api/admin/registrations/${registrationId}/media/${encodeURIComponent(safe)}?slot=${encodeURIComponent(slot)}`;
 }
 
-/** Shared links issued after this change expire after one day. */
-export const EXPORT_SIGNED_URL_TTL_SECONDS = 60 * 60 * 24;
+/** Shared/exported links expire after 20 days. */
+export const EXPORT_SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 20;
 
 /** Short-lived signed URLs for in-app viewing (identity dialog, volunteer detail). */
 export const VIEW_SIGNED_URL_TTL_SECONDS = 60 * 60;
